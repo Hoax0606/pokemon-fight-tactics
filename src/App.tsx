@@ -174,6 +174,7 @@ function Game({ match, view, saveFailed, dispatch, settings, onSettings, openSet
             units={units}
             fight={fight}
             speed={settings.battleSpeed}
+            quality={settings.quality}
             selected={selected}
             onMove={mine ? (uid, to) => send({ t: 'move', uid, to }) : undefined}
             onSelect={select}

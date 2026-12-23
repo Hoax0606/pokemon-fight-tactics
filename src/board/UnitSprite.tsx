@@ -5,6 +5,7 @@ import { CONFIG } from '../data/config'
 import { unitDef } from '../data/units'
 import { type UnitView, sizeOf } from './player'
 import { frameOf } from './sprites'
+import { STATUS_ORDER, statusMaterial } from './statusIcons'
 
 /** 카메라가 내려다보는 각도만큼 그림을 눕혀 정면을 보게 한다. */
 export const CAMERA_TILT = 0.94
@@ -22,6 +23,8 @@ const ringMaterials = {
   b: new THREE.MeshBasicMaterial({ color: ENEMY }),
 }
 const barGeometry = new THREE.PlaneGeometry(1.5, 0.62)
+
+const iconGeometry = new THREE.PlaneGeometry(0.46, 0.46).translate(-0.98, -0.1, 0)
 
 const barMaterial = (color: string, star: number) =>
   new THREE.ShaderMaterial({
@@ -74,6 +77,7 @@ export function UnitSprite({ view, now, selected = false, onPointerDown }: Props
   const root = useRef<THREE.Group>(null)
   const body = useRef<THREE.Mesh>(null)
   const bar = useRef<THREE.Mesh>(null)
+  const icon = useRef<THREE.Mesh>(null)
   const { defId, star, side } = view
   const def = unitDef(defId)
   const size = sizeOf(def, star)
@@ -85,7 +89,7 @@ export function UnitSprite({ view, now, selected = false, onPointerDown }: Props
     for (let i = 0; i < uv.count; i++) uv.setXY(i, f.u + uv.getX(i) * f.w, f.v + uv.getY(i) * f.h)
     return {
       geometry,
-      material: new THREE.MeshBasicMaterial({ map: f.texture, alphaTest: 0.4, side: THREE.DoubleSide }),
+      material: new THREE.MeshBasicMaterial({ map: f.texture, alphaTest: 0.5, alphaToCoverage: true, side: THREE.DoubleSide }),
       bars: barMaterial(side === 'a' ? '#2fa84f' : ENEMY, star),
     }
   }, [defId, star, side])
@@ -99,8 +103,8 @@ export function UnitSprite({ view, now, selected = false, onPointerDown }: Props
   )
 
   useFrame(({ clock }) => {
-    const [g, m, b] = [root.current, body.current, bar.current]
-    if (!g || !m || !b) return
+    const [g, m, b, i] = [root.current, body.current, bar.current, icon.current]
+    if (!g || !m || !b || !i) return
     const time = now?.() ?? clock.elapsedTime
     const t = time - view.animFrom / CONFIG.tickRate
     const beat = Math.sin(time * 3 + view.id * 1.7)
@@ -124,6 +128,9 @@ export function UnitSprite({ view, now, selected = false, onPointerDown }: Props
     )
     b.position.set(0, HEIGHT * s * Math.cos(CAMERA_TILT) + 0.2, 0.3 - HEIGHT * s * Math.sin(CAMERA_TILT))
     b.visible = view.alive
+    const status = STATUS_ORDER.find((s) => view.statuses.has(s))
+    i.visible = !!status
+    if (status) i.material = statusMaterial(status)
     const u = bars.uniforms
     u.uHp.value = view.hp / view.maxHp
     u.uShield.value = view.shield / view.maxHp
@@ -138,7 +145,9 @@ export function UnitSprite({ view, now, selected = false, onPointerDown }: Props
         <mesh geometry={side === 'a' ? ALLY_RING : ENEMY_RING} material={ringMaterials[side]} position-y={0.04} />
       )}
       <mesh ref={body} geometry={geometry} material={material} onPointerDown={onPointerDown} />
-      <mesh ref={bar} geometry={barGeometry} material={bars} rotation-x={-CAMERA_TILT} renderOrder={10} />
+      <mesh ref={bar} geometry={barGeometry} material={bars} rotation-x={-CAMERA_TILT} renderOrder={10}>
+        <mesh ref={icon} geometry={iconGeometry} visible={false} renderOrder={11} />
+      </mesh>
     </group>
   )
 }

@@ -5,14 +5,18 @@ import { CONFIG } from '../data/config'
 import { COLS, ROWS } from '../game/hex'
 import type { Fight, Pos, Unit } from '../game/types'
 import { samePos } from '../game/units'
+import type { Settings } from '../save/save'
 import { BENCH_STEP, BENCH_Z, HEX_RADIUS, hexToWorld, posToWorld, worldToPos } from './coords'
 import { BattlePlayer, type UnitView } from './player'
+import { Effects, type EffectsApi } from './Effects'
+import { AutoScale, QUALITY, pixelRatio } from './quality'
 import { CAMERA_TILT, UnitSprite } from './UnitSprite'
 
 export interface BoardProps {
   units: Unit[]
   fight: Fight | null
   speed: 1 | 2
+  quality: Settings['quality']
   selected: number | null
   /** 없으면 구경만 한다. */
   onMove?: (uid: number, to: Pos) => void
@@ -152,7 +156,7 @@ interface Drag {
   y: number
 }
 
-function Idle({ units, fight, selected, onMove, onSelect }: Omit<BoardProps, 'speed' | 'onDone'>) {
+function Idle({ units, fight, selected, onMove, onSelect }: Omit<BoardProps, 'speed' | 'quality' | 'onDone'>) {
   const { camera, gl } = useThree()
   const shown = useMemo(() => units.filter((u) => !fight || u.pos.zone === 'bench'), [units, fight])
   const views = useMemo(() => new Map(shown.map((u) => [u.uid, viewOfUnit(u)])), [shown])
@@ -235,11 +239,18 @@ function Idle({ units, fight, selected, onMove, onSelect }: Omit<BoardProps, 'sp
   )
 }
 
-function Battle({ fight, speed, onDone }: { fight: Fight; speed: number; onDone: () => void }) {
+interface BattleProps {
+  fight: Fight
+  speed: number
+  effects: React.RefObject<EffectsApi | null>
+  onDone: () => void
+}
+
+function Battle({ fight, speed, effects, onDone }: BattleProps) {
   const player = useMemo(() => new BattlePlayer(fight.result.events), [fight])
   const finished = useRef(false)
   useFrame((_, dt) => {
-    player.step(dt, speed)
+    effects.current?.play(player.step(dt, speed), player.views)
     if (player.done && !finished.current) {
       finished.current = true
       onDone()
@@ -249,13 +260,35 @@ function Battle({ fight, speed, onDone }: { fight: Fight; speed: number; onDone:
   return [...player.views.values()].map((v) => <UnitSprite key={v.id} view={v} now={now} />)
 }
 
-export default function Board({ fight, speed, onDone, ...rest }: BoardProps) {
+/** 화면 크기와 화질 설정에 맞춰 해상도를 정하고, 자동이면 프레임을 보며 조절한다. */
+function Resolution({ quality, onChange }: { quality: Settings['quality']; onChange: (dpr: number) => void }) {
+  const { width, height } = useThree((s) => s.size)
+  const auto = useRef(new AutoScale())
+  const apply = () => {
+    const scale = quality === 'auto' ? auto.current.scale : 1
+    onChange(pixelRatio(width, height, window.devicePixelRatio, QUALITY[quality].maxPixels, scale))
+  }
+  useEffect(apply, [quality, width, height])
+  useFrame((_, dt) => {
+    if (quality === 'auto' && auto.current.sample(dt * 1000)) apply()
+  })
+  return null
+}
+
+export default function Board({ fight, speed, quality, onDone, ...rest }: BoardProps) {
+  const [dpr, setDpr] = useState(1)
+  const world = useRef<THREE.Group>(null)
+  const effects = useRef<EffectsApi>(null)
   return (
-    <Canvas flat dpr={[1, 2]} camera={{ fov: 26 }} onPointerMissed={() => rest.onSelect(null)}>
+    <Canvas flat dpr={dpr} camera={{ fov: 26 }} onPointerMissed={() => rest.onSelect(null)}>
       <FitCamera />
-      <Field />
-      <Idle fight={fight} {...rest} />
-      {fight && <Battle fight={fight} speed={speed} onDone={onDone} />}
+      <Resolution quality={quality} onChange={setDpr} />
+      <group ref={world}>
+        <Field />
+        <Idle fight={fight} {...rest} />
+        {fight && <Battle fight={fight} speed={speed} effects={effects} onDone={onDone} />}
+        <Effects key={quality} ref={effects} world={world} max={QUALITY[quality].particles} />
+      </group>
     </Canvas>
   )
 }
