@@ -81,6 +81,7 @@ export class Sim {
   winner: Side | 'draw' | null = null
   /** 켜진 시너지 단계. 전투 중에는 바뀌지 않는다. */
   readonly tiers: Record<Side, Partial<Record<TypeId, number>>>
+  private readonly active: Record<Side, [TypeEffect, number, TypeId][]>
   private readonly record: boolean
   /** 먼저 움직이는 쪽. 틱마다 바꿔 한쪽이 계속 유리하지 않게 한다. */
   private first: Side
@@ -93,6 +94,12 @@ export class Sim {
     const units = [...onBoard(a).map((u) => [u, 'a'] as const), ...onBoard(b).map((u) => [u, 'b'] as const)]
     this.fighters = units.map(([u, side], id) => toFighter(u, side, id))
     this.tiers = { a: tiersOf(a), b: tiersOf(b) }
+    const activeOf = (side: Side) =>
+      START_ORDER.flatMap((type): [TypeEffect, number, TypeId][] => {
+        const tier = this.tiers[side][type]
+        return tier ? [[TYPE_EFFECTS[type], tier, type]] : []
+      })
+    this.active = { a: activeOf('a'), b: activeOf('b') }
     for (const type of START_ORDER)
       for (const side of ['a', 'b'] as const) {
         const tier = this.tiers[side][type]
@@ -139,10 +146,7 @@ export class Sim {
 
   /** 한쪽에 켜진 모든 시너지의 효과를 차례로 부른다. */
   private eachSynergy(side: Side, call: (e: TypeEffect, tier: number, type: TypeId) => void): void {
-    for (const type of START_ORDER) {
-      const tier = this.tiers[side][type]
-      if (tier) call(TYPE_EFFECTS[type], tier, type)
-    }
+    for (const [effect, tier, type] of this.active[side]) call(effect, tier, type)
   }
 
   addClone(src: Fighter, at: Hex, ratio: number): void {
@@ -338,16 +342,18 @@ export class Sim {
 
   private expireStatuses(): void {
     for (const f of this.fighters)
-      for (const status of Object.keys(f.statuses) as Status[])
+      for (const name in f.statuses) {
+        const status = name as Status
         if (f.statuses[status]!.until <= this.tick) {
           delete f.statuses[status]
           if (f.alive) this.emit({ k: 'status', id: f.id, status, on: false })
         }
+      }
   }
 
   private checkEnd(): void {
-    const a = this.team('a').length
-    const b = this.team('b').length
+    let [a, b] = [0, 0]
+    for (const f of this.fighters) if (f.alive) f.side === 'a' ? a++ : b++
     if (a && b && this.tick < LIMIT) return
     this.winner = a && !b ? 'a' : b && !a ? 'b' : 'draw'
     this.emit({ k: 'end', winner: this.winner })
@@ -358,7 +364,8 @@ export class Sim {
     this.damageOverTime()
     this.expireStatuses()
     for (const side of [this.first, other(this.first)])
-      this.eachSynergy(side, (e, tier, type) => e.onTick?.(this, side, tier, this.bearers(side, type)))
+      for (const [effect, tier, type] of this.active[side])
+        if (effect.onTick) effect.onTick(this, side, tier, this.bearers(side, type))
     for (const side of [this.first, other(this.first)])
       for (const f of this.fighters) if (f.side === side) this.act(f)
     this.first = other(this.first)

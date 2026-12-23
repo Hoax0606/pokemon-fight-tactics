@@ -1,0 +1,117 @@
+import { useEffect, useMemo, useState } from 'react'
+import { PERSONALITIES } from './ai/personalities'
+import Board from './board/Board'
+import { CONFIG } from './data/config'
+import { UNITS } from './data/units'
+import { createMatch } from './game/match'
+import type { BattleEvent, Fight, Star } from './game/types'
+import { playAiTurns, proceed } from './session'
+
+const WARMUP = 1500
+const MEASURE = 10_000
+const PER_SIDE = 15
+
+/** 30마리가 쉬지 않고 공격하고 기술을 쓰며 2초마다 불비가 내리는 전투. 아무도 쓰러지지 않는다. */
+function stressFight(): Fight {
+  const events: BattleEvent[] = Array.from({ length: PER_SIDE * 2 }, (_, id) => {
+    const a = id < PER_SIDE
+    const n = id % PER_SIDE
+    const row = Math.floor(n / 7)
+    return {
+      t: 0, k: 'spawn', id, side: a ? 'a' : 'b', defId: UNITS[id % UNITS.length].id, star: ((id % 3) + 1) as Star,
+      at: { r: a ? 4 + row : 3 - row, c: n % 7 }, hp: 1000, scale: 1, clone: false,
+    }
+  })
+  const end = ((WARMUP + MEASURE) / 1000 + 3) * CONFIG.tickRate
+  for (let t = 1; t < end; t++) {
+    for (let id = 0; id < PER_SIDE * 2; id++) {
+      const target = (id + PER_SIDE) % (PER_SIDE * 2)
+      if ((t + id * 3) % 15 === 0) {
+        events.push({ t, k: 'attack', id, target, miss: false })
+        events.push({ t, k: 'hp', id: target, hp: 300 + ((t * 37 + id * 91) % 700), shield: 0, delta: -50, crit: false })
+      }
+      if ((t + id * 7) % 60 === 0) events.push({ t, k: 'cast', id, targets: [target] })
+    }
+    if (t % 60 === 0) for (const side of ['a', 'b'] as const) events.push({ t, k: 'field', effect: 'firestorm', side })
+  }
+  events.push({ t: end, k: 'end', winner: 'draw' })
+  return { a: 0, b: 1, ghost: false, result: { winner: 'draw', survivors: { a: 15, b: 15 }, ticks: end, events } }
+}
+
+/** AI 8명 판의 20라운드부터 한 단계 진행에 걸린 가장 긴 시간(ms) */
+function worstProceed(): number {
+  const names = PERSONALITIES.map((p) => p.name)
+  let s = playAiTurns(createMatch(1, [...names, names[0]]))
+  let worst = 0
+  while (s.phase !== 'over') {
+    const from = performance.now()
+    const next = proceed(s)
+    if (s.round >= 20) worst = Math.max(worst, performance.now() - from)
+    s = next
+  }
+  return worst
+}
+
+function gpuName(): string {
+  const gl = document.createElement('canvas').getContext('webgl2')
+  const info = gl?.getExtension('WEBGL_debug_renderer_info')
+  return gl && info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '알 수 없음'
+}
+
+export default function PerfTest() {
+  const fight = useMemo(stressFight, [])
+  const [result, setResult] = useState<Record<string, string | number> | null>(null)
+  const quality = (['high', 'low'] as const).find((q) => location.search.includes(q)) ?? 'auto'
+
+  useEffect(() => {
+    const frames: number[] = []
+    const start = performance.now()
+    let last = start
+    let hidden = false
+    let raf = requestAnimationFrame(function tick(now) {
+      hidden ||= document.hidden
+      if (last - start > WARMUP) frames.push(now - last)
+      last = now
+      if (now - start < WARMUP + MEASURE) {
+        raf = requestAnimationFrame(tick)
+        return
+      }
+      const sorted = frames.toSorted((a, b) => b - a)
+      const slowest = sorted.slice(0, Math.max(1, Math.round(frames.length / 100)))
+      const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length
+      const canvas = document.querySelector('canvas')!
+      setResult({
+        '평균 fps': (1000 / mean(frames)).toFixed(1),
+        '가장 느린 1% fps': (1000 / mean(slowest)).toFixed(1),
+        '가장 긴 프레임(ms)': sorted[0].toFixed(1),
+        '50ms 이상 횟수': sorted.filter((ms) => ms >= 50).length,
+        '한 단계 진행 최대(ms)': worstProceed().toFixed(1),
+        '화질 배율': (canvas.width / canvas.clientWidth).toFixed(2),
+        '그린 크기': `${canvas.width}×${canvas.height}`,
+        그래픽: gpuName(),
+        ...(hidden && { 주의: '측정 중에 탭이 숨겨져 믿을 수 없습니다. 새로고침해 다시 재세요.' }),
+      })
+    })
+    return () => cancelAnimationFrame(raf)
+  }, [])
+
+  return (
+    <div className="perf">
+      <Board units={[]} fight={fight} speed={1} quality={quality} selected={null} onSelect={() => {}} onDone={() => {}} />
+      <dl id="perf-result" data-done={!!result}>
+        {result ? (
+          Object.entries(result).map(([name, value]) => (
+            <div key={name}>
+              <dt>{name}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))
+        ) : (
+          <div>
+            <dt>약 12초 동안 재고 있습니다. 이 탭을 그대로 두세요.</dt>
+          </div>
+        )}
+      </dl>
+    </div>
+  )
+}
