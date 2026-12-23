@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { CONFIG } from '../data/config'
 import { unitDef } from '../data/units'
 import { type UnitView, sizeOf } from './player'
-import { frameOf } from './sprites'
+import { frameOf, isOpaque } from './sprites'
 import { STATUS_ORDER, statusMaterial } from './statusIcons'
 
 /** 카메라가 내려다보는 각도만큼 그림을 눕혀 정면을 보게 한다. */
@@ -25,6 +25,15 @@ const ringMaterials = {
 const barGeometry = new THREE.PlaneGeometry(1.5, 0.62)
 
 const iconGeometry = new THREE.PlaneGeometry(0.46, 0.46).translate(-0.98, -0.1, 0)
+
+/** 그림이 그려진 곳만 누를 수 있다. */
+function hitDrawn(this: THREE.Mesh, ray: THREE.Raycaster, hits: THREE.Intersection[]) {
+  const all: THREE.Intersection[] = []
+  THREE.Mesh.prototype.raycast.call(this, ray, all)
+  hits.push(...all.filter((h) => h.uv && isOpaque(h.uv.x, h.uv.y)))
+}
+
+export const calm = window.matchMedia('(prefers-reduced-motion: reduce)')
 
 const barMaterial = (color: string, star: number) =>
   new THREE.ShaderMaterial({
@@ -112,14 +121,15 @@ export function UnitSprite({ view, now, selected = false, onPointerDown }: Props
     if (view.anim === 'walk') lift = Math.abs(Math.sin(time * 12)) * 0.16
     if (view.anim === 'attack') push = Math.sin(Math.min(1, t / 0.3) * Math.PI) * 0.38
     if (view.anim === 'hurt') lean = Math.sin(t * 50) * 0.06
+    if (calm.matches) lift = lean = push = 0
     if (view.anim === 'faint') {
       fade = Math.max(0, 1 - t / 0.45)
-      lean = (1 - fade) * 1.2
+      if (!calm.matches) lean = (1 - fade) * 1.2
     }
     g.visible = fade > 0
     g.position.set(view.x + push * view.face, 0, view.z)
     const s = size * view.scale * fade
-    m.scale.set(s * view.face, s * (1 + beat * 0.02), s)
+    m.scale.set(s * view.face, s * (calm.matches ? 1 : 1 + beat * 0.02), s)
     m.position.set(0, 0.06 + lift, 0.3)
     m.rotation.set(-CAMERA_TILT, 0, lean)
     const dazed = view.statuses.has('stun')
@@ -144,7 +154,7 @@ export function UnitSprite({ view, now, selected = false, onPointerDown }: Props
       {(now || selected) && (
         <mesh geometry={side === 'a' ? ALLY_RING : ENEMY_RING} material={ringMaterials[side]} position-y={0.04} />
       )}
-      <mesh ref={body} geometry={geometry} material={material} onPointerDown={onPointerDown} />
+      <mesh ref={body} geometry={geometry} material={material} raycast={hitDrawn} onPointerDown={onPointerDown} />
       <mesh ref={bar} geometry={barGeometry} material={bars} rotation-x={-CAMERA_TILT} renderOrder={10}>
         <mesh ref={icon} geometry={iconGeometry} visible={false} renderOrder={11} />
       </mesh>

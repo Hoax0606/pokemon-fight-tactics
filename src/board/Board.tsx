@@ -10,7 +10,7 @@ import { BENCH_STEP, BENCH_Z, HEX_RADIUS, hexToWorld, posToWorld, worldToPos } f
 import { BattlePlayer, type UnitView } from './player'
 import { Effects, type EffectsApi } from './Effects'
 import { AutoScale, QUALITY, pixelRatio } from './quality'
-import { CAMERA_TILT, UnitSprite } from './UnitSprite'
+import { CAMERA_TILT, UnitSprite, calm } from './UnitSprite'
 
 export interface BoardProps {
   units: Unit[]
@@ -109,7 +109,8 @@ function Field() {
 /** 양옆 패널 사이에 보드와 벤치가 모두 들어오도록 카메라 거리를 맞춘다. */
 const SIDE_PANEL = 236
 const CORNERS = [-1, 1].flatMap((s) => [
-  new THREE.Vector3(s * 6.7, 1.6, -5.6),
+  // 맨 뒷줄 유닛의 별 표시까지
+  new THREE.Vector3(s * 6.7, 1.7, -6.9),
   new THREE.Vector3(s * 6.9, 0, BENCH_Z + 0.8),
 ])
 
@@ -127,6 +128,7 @@ function FitCamera() {
     cam.fov = 26
     cam.aspect = size.width / size.height
     cam.updateProjectionMatrix()
+    const [ceiling, floor] = [0.98, -0.98]
     let [near, far, z] = [8, 90, 0.8]
     for (let i = 0; i < 24; i++) {
       const d = (near + far) / 2
@@ -134,9 +136,8 @@ function FitCamera() {
       const ys = CORNERS.map((c) => p.copy(c).project(cam).y)
       const xs = CORNERS.map((c) => Math.abs(p.copy(c).project(cam).x))
       const [top, bottom] = [Math.max(...ys), Math.min(...ys)]
-      // 위쪽에는 상대 이름표가 놓일 자리를 남긴다.
-      z -= ((top + bottom) / 2 + 0.06) * d * 0.25
-      if (Math.max(...xs) < roomX && (top - bottom) / 2 < 0.9) far = d
+      z -= ((top + bottom) / 2 - (ceiling + floor) / 2) * d * 0.25
+      if (Math.max(...xs) < roomX && top - bottom < ceiling - floor) far = d
       else near = d
     }
     place(far, z)
@@ -242,14 +243,16 @@ function Idle({ units, fight, selected, onMove, onSelect }: Omit<BoardProps, 'sp
 interface BattleProps {
   fight: Fight
   speed: number
+  paused: boolean
   effects: React.RefObject<EffectsApi | null>
   onDone: () => void
 }
 
-function Battle({ fight, speed, effects, onDone }: BattleProps) {
+function Battle({ fight, speed, paused, effects, onDone }: BattleProps) {
   const player = useMemo(() => new BattlePlayer(fight.result.events), [fight])
   const finished = useRef(false)
   useFrame((_, dt) => {
+    if (paused) return
     effects.current?.play(player.step(dt, speed), player.views)
     if (player.done && !finished.current) {
       finished.current = true
@@ -279,16 +282,36 @@ export default function Board({ fight, speed, quality, onDone, ...rest }: BoardP
   const [dpr, setDpr] = useState(1)
   const world = useRef<THREE.Group>(null)
   const effects = useRef<EffectsApi>(null)
+  const [lost, setLost] = useState(false)
   return (
-    <Canvas flat dpr={dpr} camera={{ fov: 26 }} onPointerMissed={() => rest.onSelect(null)}>
-      <FitCamera />
-      <Resolution quality={quality} onChange={setDpr} />
-      <group ref={world}>
-        <Field />
-        <Idle fight={fight} {...rest} />
-        {fight && <Battle fight={fight} speed={speed} effects={effects} onDone={onDone} />}
-        <Effects key={quality} ref={effects} world={world} max={QUALITY[quality].particles} />
-      </group>
-    </Canvas>
+    <>
+      <Canvas
+        flat
+        dpr={dpr}
+        camera={{ fov: 26 }}
+        onPointerMissed={() => rest.onSelect(null)}
+        onCreated={({ gl }) => {
+          gl.domElement.addEventListener('webglcontextlost', () => setLost(true))
+          gl.domElement.addEventListener('webglcontextrestored', () => setLost(false))
+        }}
+      >
+        <FitCamera />
+        <Resolution quality={quality} onChange={setDpr} />
+        <group ref={world}>
+          <Field />
+          <Idle fight={fight} {...rest} />
+          {fight && <Battle fight={fight} speed={speed} paused={lost} effects={effects} onDone={onDone} />}
+          <Effects key={quality} ref={effects} world={world} max={calm.matches ? QUALITY.low.particles : QUALITY[quality].particles} />
+        </group>
+      </Canvas>
+      {lost && (
+        <div className="lost" role="alert">
+          <p>그래픽 연결이 끊겼습니다. 잠시 기다려도 돌아오지 않으면 다시 불러오세요.</p>
+          <button className="btn primary" onClick={() => location.reload()}>
+            다시 불러오기
+          </button>
+        </div>
+      )}
+    </>
   )
 }

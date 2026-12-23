@@ -6,6 +6,7 @@ import type { BattleEvent, TypeId } from '../game/types'
 import { TYPE_COLORS } from './art'
 import { type At, Particles, type ParticlesApi } from './Particles'
 import type { UnitView } from './player'
+import { calm } from './UnitSprite'
 
 export interface EffectsApi {
   play: (events: BattleEvent[], views: Map<number, UnitView>) => void
@@ -15,7 +16,6 @@ const FIELD: Record<Extract<BattleEvent, { k: 'field' }>['effect'], TypeId> = {
   firestorm: 'fire', tidal: 'water', tree: 'grass', freeze: 'ice',
 }
 const chest = (v: UnitView): At => ({ x: v.x, y: 0.7, z: v.z })
-const calm = window.matchMedia('(prefers-reduced-motion: reduce)')
 
 interface Props {
   max: number

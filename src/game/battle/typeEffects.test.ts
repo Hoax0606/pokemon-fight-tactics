@@ -161,6 +161,11 @@ test('강철: 방어가 오르고 6단계는 피해를 한 번만 반사한다',
   s.hit(a, b, 100, 'true')
   near(1000 - b.hp, 100)
   near(1000 - a.hp, 100 * EFFECT.steelReflect)
+  // 연장전에는 피해가 2배지만 반사 비율은 그대로다.
+  const [hpA, hpB] = [a.hp, b.hp]
+  s.tick = seconds(CONFIG.battleSeconds)
+  s.hit(a, b, 100, 'true')
+  near(hpA - a.hp, (hpB - b.hp) * EFFECT.steelReflect)
 })
 
 test('바위: 보호막으로 시작하고 6단계는 깨질 때 옆 적을 기절시킨다', () => {

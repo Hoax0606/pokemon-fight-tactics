@@ -51,10 +51,14 @@ export function StartScreen({ canLoad, message, onNew, onLoad, onSettings }: Sta
 
 export function ResultScreen({ players, onNew, onQuit }: { players: Player[]; onNew: () => void; onQuit: () => void }) {
   const rows = [...players].sort((a, b) => a.place! - b.place!)
+  const title = useRef<HTMLHeadingElement>(null)
+  useEffect(() => title.current?.focus(), [])
   const mine = players.find((p) => p.human)!.place!
   return (
     <main className="start result">
-      <h1>{mine === 1 ? '우승했습니다!' : `${mine}위로 마쳤습니다`}</h1>
+      <h1 ref={title} tabIndex={-1}>
+        {mine === 1 ? '우승했습니다!' : `${mine}위로 마쳤습니다`}
+      </h1>
       <ol>
         {rows.map((p) => (
           <li key={p.id} data-me={p.human}>

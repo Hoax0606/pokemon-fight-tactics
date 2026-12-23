@@ -8,7 +8,7 @@ import { ResultScreen, SettingsDialog, StartScreen } from './ui/Screens'
 import { Shop } from './ui/Shop'
 import { Synergies } from './ui/Synergies'
 import { TopBar } from './ui/TopBar'
-import { UnitInfo } from './ui/UnitInfo'
+import { UnitInfo, UnitList } from './ui/UnitInfo'
 import { type Action, type MatchView, useMatch } from './useMatch'
 
 // 3D는 커서 따로 받는다. 시작 화면을 먼저 보여 주고 그동안 미리 받는다.
@@ -29,7 +29,7 @@ export function App() {
   const { match } = view
   const [settings, setSettings] = useState(() => loadSettings())
   const [open, setOpen] = useState(false)
-  useEffect(() => void loadBoard(), [])
+  useEffect(() => void loadBoard().catch(() => {}), []) // 실패는 보드를 열 때 Recover가 알린다.
   const change = (s: Settings) => {
     setSettings(s)
     saveSettings(s)
@@ -83,7 +83,10 @@ function Start({ start, load, settings }: { start: () => void; load: (m: MatchSt
     <StartScreen
       canLoad={typeof saved === 'object'}
       message={saved === 'broken' ? '저장된 판을 불러올 수 없어 새 판을 시작합니다.' : null}
-      onNew={start}
+      onNew={() => {
+        const lose = typeof saved === 'object'
+        if (!lose || confirm(`${saved.round}라운드까지 진행한 판이 지워집니다. 새 게임을 시작할까요?`)) start()
+      }}
       onLoad={() => typeof saved === 'object' && load(saved)}
       onSettings={settings}
     />
@@ -118,6 +121,12 @@ function Game({ match, view, saveFailed, dispatch, settings, onSettings, openSet
   const [selected, setSelected] = useState<number | null>(null)
   const [picked, setPicked] = useState<number | null>(null)
   const [viewing, setViewing] = useState(0)
+  // 구경하던 중에 라운드가 바뀌면 내 보드로 돌아온다.
+  const [round, setRound] = useState(match.round)
+  if (round !== match.round) {
+    setRound(match.round)
+    setViewing(0)
+  }
   const me = match.players[0]
   const fight = match.phase === 'battle' ? (match.fights.find((f) => f.a === 0) ?? null) : null
   const mine = viewing === 0 || !!fight || match.players[viewing].place !== null
@@ -206,6 +215,7 @@ function Game({ match, view, saveFailed, dispatch, settings, onSettings, openSet
                   }
             }
           />
+          <UnitList units={units} selected={selected} onSelect={select} />
           <UnitInfo unit={unit} onSell={canSell ? sell : undefined} />
         </aside>
         <div className="banner">

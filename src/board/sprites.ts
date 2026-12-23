@@ -16,6 +16,7 @@ const CELL = 128
 const COLS = 16
 const ROWS = Math.ceil((UNITS.length * 3) / COLS)
 let atlas: Texture | null = null
+let pixels: ImageData
 
 function load(): Texture {
   const canvas = document.createElement('canvas')
@@ -28,10 +29,18 @@ function load(): Texture {
       drawUnit(ctx, u.id, star, (n % COLS) * CELL, Math.floor(n / COLS) * CELL, CELL)
     }
   })
+  pixels = ctx.getImageData(0, 0, canvas.width, canvas.height)
   const texture = new CanvasTexture(canvas)
   texture.colorSpace = SRGBColorSpace
   texture.anisotropy = 4
   return texture
+}
+
+/** 그림에서 투명하지 않은 곳인지. 빈 곳을 눌러 앞 유닛이 잡히지 않게 한다. */
+export function isOpaque(u: number, v: number): boolean {
+  const x = Math.min(pixels.width - 1, Math.floor(u * pixels.width))
+  const y = Math.min(pixels.height - 1, Math.floor((1 - v) * pixels.height))
+  return pixels.data[(y * pixels.width + x) * 4 + 3] > 128
 }
 
 /** 지금은 동작마다 그림이 하나다. 움직임은 UnitSprite가 만든다. */

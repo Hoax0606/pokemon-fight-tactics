@@ -15,8 +15,8 @@ const [MIN, STEP] = [0.5, 0.1]
 const [SLOW_FRAMES, SLOW_MS] = [60, 18]
 // 60Hz 화면은 아무리 빨라도 16.7ms이므로 그보다 조금 높게 잡는다.
 const [FAST_FRAMES, FAST_MS] = [300, 17.2]
-/** 탭 전환처럼 한 번 크게 튄 프레임이 평균을 흔들지 않게 자른다. */
-const MAX_SAMPLE = 100
+/** 탭 전환처럼 한 번 크게 튄 프레임 하나로는 60Hz 평균이 SLOW_MS를 넘지 않게 자른다. */
+const MAX_SAMPLE = 40
 
 /** 프레임이 느리면 해상도 배율을 낮추고, 여유가 생기면 올린다. */
 export class AutoScale {

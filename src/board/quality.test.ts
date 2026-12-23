@@ -53,3 +53,12 @@ test('한 번 멈칫한 정도로는 낮추지 않는다', () => {
   feed(a, 10, 60)
   expect(a.scale).toBe(1)
 })
+
+test('60Hz 화면에서 탭을 여러 번 오가도 흐려지지 않는다', () => {
+  const a = new AutoScale()
+  for (let i = 0; i < 10; i++) {
+    a.sample(5000)
+    feed(a, 1000 / 60, 200)
+  }
+  expect(a.scale).toBe(1)
+})

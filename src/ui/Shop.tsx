@@ -24,7 +24,13 @@ export function Shop({ me, send }: { me: Player; send: (c: Command) => void }) {
       </div>
       <ul className="cards">
         {me.shop.map((id, slot) => {
-          if (!id) return <li key={slot} className="card empty" aria-label="빈 칸" />
+          // 산 뒤에도 키보드 초점이 남도록 빈 칸도 같은 버튼으로 둔다.
+          if (!id)
+            return (
+              <li key={slot}>
+                <button className="card empty" aria-disabled="true" aria-label="빈 칸" />
+              </li>
+            )
           const def = unitDef(id)
           const same = me.units.filter((u) => u.defId === id)
           const merges = same.filter((u) => u.star === 1).length === 2
@@ -43,7 +49,7 @@ export function Shop({ me, send }: { me: Player; send: (c: Command) => void }) {
                   ))}
                 </span>
                 <span className="card-foot">
-                  <span className="owned">{merges ? '승급 가능' : same.length ? `보유 ${same.length}` : ''}</span>
+                  <span className="owned">{me.gold < def.cost ? '골드 부족' : merges ? '승급 가능' : same.length ? `보유 ${same.length}` : ''}</span>
                   <Price value={def.cost} />
                 </span>
               </button>

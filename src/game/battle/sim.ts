@@ -9,7 +9,7 @@ import { countTypes, tierOf } from '../synergy'
 import { castSkill } from './skills'
 import { START_ORDER, TYPE_EFFECTS, type TypeEffect } from './typeEffects'
 
-export type DamageKind = 'physical' | 'special' | 'true'
+export type DamageKind = 'physical' | 'special' | 'true' | 'reflect'
 type EventBody = BattleEvent extends infer E ? (E extends BattleEvent ? Omit<E, 't'> : never) : never
 
 export interface Fighter {
@@ -225,7 +225,8 @@ export class Sim {
 
   hit(src: Fighter | null, dst: Fighter, raw: number, kind: DamageKind, crit = false): void {
     if (!dst.alive || this.has(dst, 'invuln')) return
-    let amount = this.tick >= OVERTIME ? raw * CONFIG.overtimeMult : raw
+    // 반사 피해는 이미 연장전 배율이 들어간 값에서 나온다.
+    let amount = this.tick >= OVERTIME && kind !== 'reflect' ? raw * CONFIG.overtimeMult : raw
     if (src) this.eachEffect(src, (e, tier) => (amount *= e.damage?.(tier, dst) ?? 1))
     if (kind === 'physical') amount *= 100 / (100 + dst.stats.def)
     if (kind === 'special') amount *= 100 / (100 + dst.stats.spDef)

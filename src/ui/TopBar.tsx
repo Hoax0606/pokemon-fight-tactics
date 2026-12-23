@@ -5,20 +5,22 @@ import { Icon } from './bits'
 
 const KIND: Record<RoundKind, string> = { wild: '야생', pvp: '대전', item: '아이템' }
 
-/** 탭이 보이는 동안만 줄어든다. */
+/** 탭을 숨기거나 설정 창을 연 동안에는 멈춘다. */
 function Countdown({ onZero }: { onZero: () => void }) {
   const [left, setLeft] = useState(CONFIG.prepSeconds)
   const end = useRef(onZero)
   end.current = onZero
   useEffect(() => {
-    const id = setInterval(() => document.hidden || setLeft((n) => Math.max(0, n - 1)), 1000)
+    const id = setInterval(() => {
+      if (!document.hidden && !document.querySelector('dialog[open]')) setLeft((n) => Math.max(0, n - 1))
+    }, 1000)
     return () => clearInterval(id)
   }, [])
   useEffect(() => {
     if (left === 0) end.current()
   }, [left])
   return (
-    <span className="timer" data-soon={left <= 5} role="timer">
+    <span className="timer" data-soon={left <= 5} role="timer" aria-label="남은 준비 시간">
       {left}초
     </span>
   )
@@ -50,7 +52,7 @@ export function TopBar({ match, speed, onSpeed, onBegin, onNext, onSettings }: P
         {phase === 'battle' ? (
           <>
             <b>전투 중</b>
-            <button className="btn" onClick={onSpeed} aria-label={`전투 속도 ${speed}배, 바꾸기`}>
+            <button key="speed" className="btn" onClick={onSpeed} aria-label={`전투 속도 ${speed}배, 바꾸기`}>
               속도 {speed}배
             </button>
           </>
@@ -61,7 +63,7 @@ export function TopBar({ match, speed, onSpeed, onBegin, onNext, onSettings }: P
         ) : (
           <>
             <Countdown key={round} onZero={onBegin} />
-            <button className="btn primary" onClick={onBegin}>
+            <button key="begin" className="btn primary" onClick={onBegin}>
               전투 시작
             </button>
           </>

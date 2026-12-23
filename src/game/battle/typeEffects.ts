@@ -134,7 +134,7 @@ export const TYPE_EFFECTS: Record<TypeId, TypeEffect> = {
     },
     whenHit(s, tier, _dst, src, dealt) {
       // 공격자를 null로 넘겨 반사가 다시 반사되지 않게 한다.
-      if (tier >= 3 && src) s.hit(null, src, dealt * EFFECT.steelReflect, 'true')
+      if (tier >= 3 && src) s.hit(null, src, dealt * EFFECT.steelReflect, 'reflect')
     },
   },
   rock: {

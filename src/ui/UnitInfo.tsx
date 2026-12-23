@@ -33,7 +33,7 @@ export function UnitInfo({ unit, onSell }: { unit: Unit | null; onSell?: () => v
     ['특방', def.stats.spDef + item.spDef],
     ['공속', (def.stats.atkSpeed * (1 + item.atkSpeed)).toFixed(2)],
     ['사거리', def.stats.range],
-    ['기력', `${def.stats.manaStart + item.mana}/${def.stats.manaMax}`],
+    ['기력', `${Math.min(def.stats.manaMax, def.stats.manaStart + item.mana)}/${def.stats.manaMax}`],
   ]
   return (
     <section className="panel info" aria-label="유닛 정보">
@@ -76,5 +76,20 @@ export function UnitInfo({ unit, onSell }: { unit: Unit | null; onSell?: () => v
         </button>
       )}
     </section>
+  )
+}
+
+/** 키보드와 화면 낭독기로 유닛을 고르는 목록. 초점이 들어올 때만 보인다. */
+export function UnitList({ units, selected, onSelect }: { units: Unit[]; selected: number | null; onSelect: (uid: number) => void }) {
+  return (
+    <ul className="panel unit-list" aria-label="유닛 목록">
+      {units.map((u) => (
+        <li key={u.uid}>
+          <button aria-pressed={selected === u.uid} onClick={() => onSelect(u.uid)}>
+            {unitDef(u.defId).names[u.star - 1]} {u.star}성, {u.pos.zone === 'board' ? '보드' : '벤치'}
+          </button>
+        </li>
+      ))}
+    </ul>
   )
 }
