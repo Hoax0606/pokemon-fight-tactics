@@ -9,7 +9,7 @@ import { STATUS_ORDER, statusMaterial } from './statusIcons'
 
 /** 카메라가 내려다보는 각도만큼 그림을 눕혀 정면을 보게 한다. */
 export const CAMERA_TILT = 0.94
-const HEIGHT = 2.15
+const HEIGHT = 1.9
 const ALLY = '#1f7ae0'
 const ENEMY = '#d8412f'
 
@@ -22,9 +22,9 @@ const ringMaterials = {
   a: new THREE.MeshBasicMaterial({ color: ALLY }),
   b: new THREE.MeshBasicMaterial({ color: ENEMY }),
 }
-const barGeometry = new THREE.PlaneGeometry(1.5, 0.62)
+const barGeometry = new THREE.PlaneGeometry(1.15, 0.55)
 
-const iconGeometry = new THREE.PlaneGeometry(0.46, 0.46).translate(-0.98, -0.1, 0)
+const iconGeometry = new THREE.PlaneGeometry(0.46, 0.46).translate(-0.8, -0.1, 0)
 
 /** 그림이 그려진 곳만 누를 수 있다. */
 function hitDrawn(this: THREE.Mesh, ray: THREE.Raycaster, hits: THREE.Intersection[]) {
@@ -53,7 +53,7 @@ const barMaterial = (color: string, star: number) =>
         vec4 c = vec4(0.0);
         if (vUv.y > 0.56) {
           // 별 수만큼 마름모
-          float x = (vUv.x - 0.5) * 6.5 + uStar * 0.5;
+          float x = (vUv.x - 0.5) * 5.0 + uStar * 0.5;
           vec2 p = vec2(fract(x) - 0.5, (vUv.y - 0.78) * 2.7);
           float d = abs(p.x) + abs(p.y);
           if (x > 0.0 && x < uStar && d < 0.5) c = d < 0.3 ? vec4(1.0, 0.62, 0.03, 1.0) : vec4(0.01, 0.03, 0.02, 1.0);
@@ -136,7 +136,10 @@ export function UnitSprite({ view, now, selected = false, onPointerDown }: Props
     material.color.set(
       view.anim === 'hurt' ? '#ffb0a0' : dazed ? '#8fd0ff' : view.statuses.has('poison') ? '#d6a0ea' : view.statuses.has('burn') ? '#ffc08a' : '#ffffff',
     )
-    b.position.set(0, HEIGHT * s * Math.cos(CAMERA_TILT) + 0.2, 0.3 - HEIGHT * s * Math.sin(CAMERA_TILT))
+    // 준비 화면에는 막대가 없으므로 별을 키워 머리에 붙인다.
+    const above = HEIGHT * s + (now ? 0.1 : -0.12)
+    b.position.set(0, 0.06 + above * Math.cos(CAMERA_TILT), 0.3 - above * Math.sin(CAMERA_TILT))
+    b.scale.setScalar(now ? 1 : 1.3)
     b.visible = view.alive
     const status = STATUS_ORDER.find((s) => view.statuses.has(s))
     i.visible = !!status

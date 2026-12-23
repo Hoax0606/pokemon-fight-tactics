@@ -1,3 +1,4 @@
+import { CONFIG } from '../data/config'
 import { UNITS } from '../data/units'
 import type { MatchState } from '../game/types'
 
@@ -37,10 +38,13 @@ function isMatch(s: MatchState): boolean {
     [s.rng, s.nextUid, s.round].every(Number.isInteger) &&
     s.players.length === 8 &&
     s.players.every(
-      (p) =>
+      (p, i) =>
+        p.id === i &&
         [p.hp, p.gold, p.level, p.xp].every(Number.isFinite) &&
+        p.level >= 1 &&
+        p.level <= CONFIG.maxLevel &&
         Array.isArray(p.items) &&
-        p.units.every((u) => known.has(u.defId) && u.pos && Array.isArray(u.items)) &&
+        p.units.every((u) => known.has(u.defId) && [1, 2, 3].includes(u.star) && u.pos && Array.isArray(u.items)) &&
         p.shop.every((id) => id === null || known.has(id)),
     ) &&
     Object.keys(s.pool).length === known.size &&

@@ -186,11 +186,10 @@ test('사람이 탈락하면 판이 끝나고 남은 플레이어는 체력 순�
 })
 
 test('탈락한 플레이어의 유닛과 진열은 풀로 돌아간다', () => {
-  const s = at(4, (p) => (p.id === 5 ? { hp: 1 } : {}))
-  s.players[5].units = [unit({ zone: 'bench', slot: 0 }, UNITS[0].id, 2)]
-  s.pool[UNITS[0].id] -= 3
+  // 상대를 모두 3성으로 두어 5번이 반드시 지게 한다.
+  const s = at(4, (p) => (p.id === 5 ? { hp: 1, units: [unit({ zone: 'bench', slot: 0 }, UNITS[0].id, 2)] } : { units: front(1, 3) }))
+  for (const u of s.players.flatMap((p) => p.units)) s.pool[u.defId] -= copies(u)
   const after = advance(advance(s))
-  // 약한 유닛 하나로 이길 수도 있으므로 진 경우만 확인한다.
   expect(stock(after)).toEqual(newPool())
-  if (after.players[5].place) expect(after.players[5]).toMatchObject({ units: [], hp: 0, place: 8 })
+  expect(after.players[5]).toMatchObject({ units: [], hp: 0, place: 8 })
 })

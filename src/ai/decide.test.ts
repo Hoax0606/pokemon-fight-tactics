@@ -77,3 +77,20 @@ test('평소에는 이자를 남기고 체력이 낮으면 다 쓴다', () => {
   expect(play(make({ gold: 50, units, shop, level: 2 }), saver).gold).toBeGreaterThanOrEqual(saver.saveGold - 5)
   expect(play(make({ gold: 50, units, shop, level: 2, hp: 20 }), saver).gold).toBeLessThan(CONFIG.xpCost + 5)
 })
+
+test('같은 계열을 두 마리 세우기보다 새 계열을 올린다', () => {
+  const [a, b, c] = UNITS.filter((u) => u.cost === 1)
+  const on = (uid: number, col: number, defId: string): Unit => ({ ...bench(uid, 0, defId), pos: { zone: 'board', row: 0, col } })
+  const me = play(make({
+    gold: 0, level: 3, shop: [null, null, null, null, null],
+    units: [on(50, 0, a.id), on(51, 1, a.id), on(52, 2, b.id), bench(53, 0, c.id)],
+  }))
+  expect(new Set(me.units.filter((u) => u.pos.zone === 'board').map((u) => u.defId)).size).toBe(3)
+})
+
+test('벤치가 가득 차면 하나를 판다', () => {
+  const units = UNITS.slice(0, CONFIG.benchSize).map((u, i) => bench(50 + i, i, u.id))
+  const main: Unit = { ...bench(80, 0, UNITS[CONFIG.benchSize].id, 3), pos: { zone: 'board', row: 0, col: 3 } }
+  const me = play(make({ gold: 0, level: 1, shop: [null, null, null, null, null], units: [main, ...units] }))
+  expect(me.units.length).toBe(CONFIG.benchSize)
+})

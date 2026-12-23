@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest'
+import { UNITS } from '../data/units'
 import type { MatchState } from '../game/types'
 import { proceed, startMatch } from '../session'
 import { clearMatch, loadMatch, loadSettings, saveMatch, saveSettings } from './save'
@@ -35,12 +36,24 @@ test('준비 단계만 저장한다', () => {
 
 test('깨졌거나 버전이 다른 저장은 broken이다', () => {
   const good = startMatch(7)
+  const unit = { uid: 900, defId: UNITS[0].id, star: 1, items: [], pos: { zone: 'bench', slot: 0 } }
+  const patched = (patch: object) => ({ ...good, players: good.players.map((p, i) => (i === 1 ? { ...p, ...patch } : p)) })
+  // 바꾼 곳 말고는 멀쩡해야 그 검사를 시험하는 것이다.
+  expect(loadMatch(memory({ 'pft:match': JSON.stringify(patched({ units: [unit] })) }))).not.toBe('broken')
   for (const raw of [
     '{', 'null', '3', '[]', '{"version":1}',
     JSON.stringify({ ...good, version: 2 }),
     JSON.stringify({ ...good, players: undefined }),
     JSON.stringify({ ...good, players: good.players.slice(1) }),
-    JSON.stringify({ ...good, players: good.players.map((p) => ({ ...p, units: [{ defId: '사라진 유닛' }] })) }),
+    ...[
+      { units: [{ ...unit, defId: '사라진 유닛' }] },
+      { units: [{ ...unit, star: 4 }] },
+      { shop: ['사라진 유닛', null, null, null, null] },
+      { level: 0 },
+      { level: 11 },
+      { id: 9 },
+    ].map((patch) => JSON.stringify(patched(patch))),
+    JSON.stringify({ ...good, pool: Object.fromEntries(Object.entries(good.pool).map(([id, n], i) => [i ? id : '사라진 유닛', n])) }),
   ])
     expect(loadMatch(memory({ 'pft:match': raw })), raw.slice(0, 40)).toBe('broken')
 })

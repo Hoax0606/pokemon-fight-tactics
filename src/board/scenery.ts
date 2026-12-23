@@ -143,7 +143,11 @@ export const SHAPES = {
   bench: join(plank(-0.45, '#f0f0f0'), plank(0, '#ffffff'), plank(0.45, '#e2e2e2')),
   stone: shade(new RoundedBoxGeometry(1, 1, 1, 2, 0.14), '#8d8d8d', '#ffffff'),
   pillar: pillarParts(),
-  lamp: shade(new THREE.OctahedronGeometry(0.34, 0).scale(1, 1.25, 1).translate(0, 1.5, 0), '#e08a1e', '#fff3b8'),
+  lamp: join(
+    shade(new THREE.OctahedronGeometry(0.34, 0).scale(1, 1.25, 1).translate(0, 1.5, 0), '#ff8a1e', '#ffe07a'),
+    // 등불이 기둥 윗면에 비친 빛
+    shade(new THREE.CircleGeometry(0.42, 20).rotateX(-Math.PI / 2).translate(0, 1.14, 0), '#ecd2a4'),
+  ),
   tree: join(
     shade(new THREE.CylinderGeometry(0.13, 0.24, 1.3, 7).translate(0, 0.6, 0), '#5b3b25', '#8a5c38'),
     leaf(0.95, 0, 1.75, 0, 1), leaf(0.68, 0.72, 1.4, 0.25, 2), leaf(0.66, -0.66, 1.45, 0.3, 3), leaf(0.6, 0.1, 1.45, -0.7, 4), leaf(0.6, 0.15, 2.4, 0.1, 5),
@@ -176,7 +180,7 @@ export function floorGeometry(): THREE.BufferGeometry {
     .moveTo(-x + r, -z).lineTo(x - r, -z).quadraticCurveTo(x, -z, x, -z + r)
     .lineTo(x, z - r).quadraticCurveTo(x, z, x - r, z).lineTo(-x + r, z).quadraticCurveTo(-x, z, -x, z - r)
     .lineTo(-x, -z + r).quadraticCurveTo(-x, -z, -x + r, -z)
-  return shade(new THREE.ExtrudeGeometry(s, { depth: 0.9, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, -1.16, ARENA.cz), '#4c8a48')
+  return shade(new THREE.ExtrudeGeometry(s, { depth: 0.9, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, -1.16, ARENA.cz), '#8c8674')
 }
 
 // ── 놓는 자리 ─────────────────────────────────────────
@@ -263,7 +267,7 @@ export const ROCKS = scatter(80, 0.9, (x, z, y) => fromArena(x, z) > 0.8 && y > 
 export const TUFTS = [
   ...scatter(1300, 0.2, (x, z, y) => dry(y) && fromArena(x, z) > 0.7 && !onBridge(x, z), (x, z, y) => ({ x, y, z, s: range(0.9, 1.7), turn: range(0, 6), color: pick(['#8ed85c', '#75c552', '#a5e06a']) })),
   // 경기장 안쪽 가장자리
-  ...Array.from({ length: 130 }, () => {
+  ...Array.from({ length: 45 }, () => {
     const s = rng.float() < 0.5 ? -1 : 1
     return { x: s * range(6.62, 7.05), y: -0.27, z: range(-6.2, 6.3), s: range(0.6, 0.95), turn: range(0, 6), color: pick(['#8ed85c', '#75c552']) }
   }),

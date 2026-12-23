@@ -173,11 +173,11 @@ function Flag({ x, z, color, high, phase }: { x: number; z: number; color: strin
     ref.current!.rotation.y = Math.sin(shared.uTime.value * 1.8 + phase) * 0.16
   })
   return (
-    <group position={[x + Math.sign(x) * 0.35, 0, z - 0.3]}>
+    <group position={[x + Math.sign(x) * 0.35, 0, z < 0 ? z + 0.5 : z - 0.3]}>
       <mesh geometry={poleGeometry} position-y={high - 0.35} castShadow>
         <meshLambertMaterial color="#8a5c38" />
       </mesh>
-      <group position-y={high} rotation-x={-0.55} scale-x={Math.sign(x)}>
+      <group position-y={high} rotation-x={-0.55} scale={[Math.sign(x) * 0.7, 0.7, 1]}>
         <mesh ref={ref} geometry={flagGeometry} castShadow>
           <meshLambertMaterial color={color} side={THREE.DoubleSide} />
         </mesh>

@@ -22,23 +22,24 @@ export interface BoardProps {
   onMove?: (uid: number, to: Pos) => void
   onSelect: (uid: number | null) => void
   onDone: () => void
+  /** 양옆에서 패널이 가리는 폭(px) */
+  side?: number
 }
 
 const cursorGeometry = new THREE.RingGeometry(0.62, 0.8, 6, 1, Math.PI / 6).rotateX(-Math.PI / 2)
 
 /** 양옆 패널 사이에 보드와 벤치가 모두 들어오도록 카메라 거리를 맞춘다. */
-const SIDE_PANEL = 236
 const CORNERS = [-1, 1].flatMap((s) => [
   // 맨 뒷줄 유닛의 별 표시까지
   new THREE.Vector3(s * 6.7, 1.7, -6.9),
   new THREE.Vector3(s * 6.9, 0, BENCH_Z + 0.8),
 ])
 
-function FitCamera() {
+function FitCamera({ side }: { side: number }) {
   const { camera, size, invalidate } = useThree()
   useLayoutEffect(() => {
     const cam = camera as THREE.PerspectiveCamera
-    const roomX = Math.max(0.3, 1 - (2 * SIDE_PANEL) / size.width)
+    const roomX = Math.max(0.3, 1 - (2 * side) / size.width)
     const p = new THREE.Vector3()
     const place = (d: number, z: number) => {
       cam.position.set(0, Math.sin(CAMERA_TILT) * d, z + Math.cos(CAMERA_TILT) * d)
@@ -62,7 +63,7 @@ function FitCamera() {
     }
     place(far, z)
     invalidate()
-  }, [camera, size, invalidate])
+  }, [camera, size, side, invalidate])
   return null
 }
 
@@ -77,7 +78,7 @@ interface Drag {
   y: number
 }
 
-function Idle({ units, fight, selected, onMove, onSelect }: Omit<BoardProps, 'speed' | 'quality' | 'onDone'>) {
+function Idle({ units, fight, selected, onMove, onSelect }: Omit<BoardProps, 'speed' | 'quality' | 'onDone' | 'side'>) {
   const { camera, gl } = useThree()
   const shown = useMemo(() => units.filter((u) => !fight || u.pos.zone === 'bench'), [units, fight])
   const views = useMemo(() => new Map(shown.map((u) => [u.uid, viewOfUnit(u)])), [shown])
@@ -198,7 +199,7 @@ function Resolution({ quality, onChange }: { quality: Settings['quality']; onCha
   return null
 }
 
-export default function Board({ fight, speed, quality, onDone, ...rest }: BoardProps) {
+export default function Board({ fight, speed, quality, onDone, side = 236, ...rest }: BoardProps) {
   const [dpr, setDpr] = useState(1)
   const world = useRef<THREE.Group>(null)
   const effects = useRef<EffectsApi>(null)
@@ -216,7 +217,7 @@ export default function Board({ fight, speed, quality, onDone, ...rest }: BoardP
           gl.domElement.addEventListener('webglcontextrestored', () => setLost(false))
         }}
       >
-        <FitCamera />
+        <FitCamera side={side} />
         <Resolution quality={quality} onChange={setDpr} />
         <group ref={world}>
           <Field />

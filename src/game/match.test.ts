@@ -147,3 +147,13 @@ test('무작위 명령 5000개를 해도 골드는 음수가 아니고 유닛 �
   const uids = s.players.flatMap((p) => p.units.map((u) => u.uid))
   expect(new Set(uids).size).toBe(uids.length)
 })
+
+test('구매로 승급할 때 넘친 아이템은 가방으로 돌아온다', () => {
+  const s = make({
+    gold: 10, items: [], shop: [A, null, null, null, null],
+    units: [unit(50, bench(0), { items: ['hp+hp', 'atk+atk'] }), unit(51, bench(1), { items: ['def+def', 'hp+atk'] })],
+  })
+  const { me } = ok(s, { t: 'buy', slot: 0 })
+  expect(me.units).toMatchObject([{ star: 2, items: ['hp+hp', 'atk+atk', 'def+def'] }])
+  expect(me.items).toEqual(['hp+atk'])
+})

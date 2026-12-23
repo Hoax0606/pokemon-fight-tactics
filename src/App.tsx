@@ -101,7 +101,7 @@ function Backdrop({ quality }: { quality: Settings['quality'] }) {
   return (
     <div className="backdrop" aria-hidden="true">
       <Suspense fallback={null}>
-        <Board units={SHOWCASE} fight={null} speed={1} quality={quality} selected={null} onSelect={nothing} onDone={nothing} />
+        <Board side={60} units={SHOWCASE} fight={null} speed={1} quality={quality} selected={null} onSelect={nothing} onDone={nothing} />
       </Suspense>
     </div>
   )

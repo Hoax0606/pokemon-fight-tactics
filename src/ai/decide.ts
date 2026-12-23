@@ -98,16 +98,19 @@ function freeCell(units: Unit[], melee: boolean): BoardPos | undefined {
 const isMelee = (u: Unit) => unitDef(u.defId).stats.range === 1
 
 function arrange(me: Player, main: TypeId[]): Command | null {
-  const board = me.units.filter(onBoard).sort((a, b) => power(a, main) - power(b, main))
-  const fielded = new Set(board.map((u) => u.defId))
-  // 같은 계열은 시너지에 한 번만 세므로 새 계열을 조금 더 높게 본다.
-  const worth = (u: Unit) => power(u, main) * (fielded.has(u.defId) ? 0.7 : 1)
+  const strong = me.units.filter(onBoard).sort((a, b) => power(b, main) - power(a, main))
+  // 같은 계열은 시너지에 한 번만 세므로, 보드에서 가장 센 한 마리 말고는 낮게 본다.
+  const worth = (u: Unit) => {
+    const first = strong.find((o) => o.defId === u.defId)
+    return power(u, main) * (first && first !== u ? 0.7 : 1)
+  }
+  const board = strong.toSorted((a, b) => worth(a) - worth(b))
   const [best] = me.units.filter((u) => !onBoard(u)).sort((a, b) => worth(b) - worth(a))
   if (best && board.length < me.level) {
     const to = freeCell(me.units, isMelee(best))
     if (to) return { t: 'move', uid: best.uid, to }
   }
-  if (best && board[0] && worth(best) > power(board[0], main)) return { t: 'move', uid: best.uid, to: board[0].pos }
+  if (best && board[0] && worth(best) > worth(board[0])) return { t: 'move', uid: best.uid, to: board[0].pos }
   for (const u of board) {
     if (u.pos.zone !== 'board' || u.pos.row < 2 === isMelee(u)) continue
     const to = freeCell(me.units, isMelee(u))
