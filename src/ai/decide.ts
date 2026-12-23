@@ -1,0 +1,140 @@
+import { CONFIG } from '../data/config'
+import { unitDef } from '../data/units'
+import { equip } from '../game/items'
+import type { Rng } from '../game/rng'
+import type { BoardPos, Command, MatchState, Player, TypeId, Unit } from '../game/types'
+import { copies, freeSlot, samePos } from '../game/units'
+import type { Personality } from './personalities'
+
+export interface PublicPlayer {
+  id: number
+  hp: number
+  level: number
+  board: Unit[]
+  place: number | null
+}
+
+/** AI가 볼 수 있는 정보. 사람이 화면에서 볼 수 있는 것만 담는다. */
+export interface AiView {
+  me: Player
+  others: PublicPlayer[]
+  round: number
+}
+
+const onBoard = (u: Unit) => u.pos.zone === 'board'
+
+export function viewOf(state: MatchState, id: number): AiView {
+  return {
+    me: state.players[id],
+    others: state.players
+      .filter((p) => p.id !== id)
+      .map(({ id, hp, level, units, place }) => ({ id, hp, level, place, board: units.filter(onBoard) })),
+    round: state.round,
+  }
+}
+
+/** 체력이 이보다 낮으면 골드를 아끼지 않는다. */
+const DANGER_HP = 30
+
+/** 가장 많이 모은 타입 2개. 같으면 좋아하는 타입이 앞선다. */
+function mainTypes(me: Player, p: Personality): TypeId[] {
+  const score = new Map<TypeId, number>(p.favorite.map((t, i) => [t, 0.9 - i * 0.1]))
+  for (const id of new Set(me.units.map((u) => u.defId)))
+    for (const t of unitDef(id).types) score.set(t, (score.get(t) ?? 0) + 1)
+  return [...score].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([t]) => t)
+}
+
+/** 순서대로 늘어놓은 후보에서 고른다. 가끔 두 번째를 고르는 실수를 한다. */
+const choose = <T>(ranked: T[], rng: Rng): T | undefined =>
+  ranked.length > 1 && rng.float() < CONFIG.aiMistake ? ranked[1] : ranked[0]
+
+function buy(me: Player, main: TypeId[], reserve: number, rng: Rng): Command | null {
+  const room = freeSlot(me.units) !== null
+  const offers = me.shop.flatMap((id, slot) => {
+    if (!id) return []
+    const def = unitDef(id)
+    const owned = me.units.filter((u) => u.defId === id)
+    const merges = owned.filter((u) => u.star === 1).length === 2
+    if (def.cost > me.gold || (!room && !merges) || owned.some((u) => u.star === 3)) return []
+    const short = me.units.length < me.level
+    const fits = def.types.filter((t) => main.includes(t)).length
+    const score = (merges ? 100 : 0) + (owned.length ? 20 : 0) + fits * 10 + (short ? 5 : 0) + def.cost
+    const wanted = merges || short || ((owned.length > 0 || fits > 0) && me.gold - def.cost >= reserve)
+    return wanted ? [{ slot, score }] : []
+  })
+  const pick = choose(offers.sort((a, b) => b.score - a.score), rng)
+  return pick ? { t: 'buy', slot: pick.slot } : null
+}
+
+function spend(me: Player, p: Personality, reserve: number): Command | null {
+  const levelReserve = p.style === 'fast' ? Math.min(reserve, 10) : reserve
+  const rerolling = p.style === 'reroll' && me.level >= 5 && me.level < 8 && reserve > 0
+  if (me.level < CONFIG.maxLevel && !rerolling && me.gold - CONFIG.xpCost >= levelReserve) return { t: 'buyXp' }
+  if (me.gold - CONFIG.rerollCost >= reserve && freeSlot(me.units) !== null) return { t: 'reroll' }
+  return null
+}
+
+const power = (u: Unit, main: TypeId[]) =>
+  unitDef(u.defId).cost * copies(u) * (1 + 0.3 * unitDef(u.defId).types.filter((t) => main.includes(t)).length) +
+  u.items.length
+
+function sell(me: Player, main: TypeId[]): Command | null {
+  if (freeSlot(me.units) !== null) return null
+  const spare = me.units
+    .filter((u) => !onBoard(u) && me.units.filter((o) => o.defId === u.defId && o.star === u.star).length === 1)
+    .sort((a, b) => power(a, main) - power(b, main))
+  return spare[0] ? { t: 'sell', uid: spare[0].uid } : null
+}
+
+/** 근접은 앞 두 줄, 원거리는 뒤 두 줄의 가운데부터 놓는다. */
+function freeCell(units: Unit[], melee: boolean): BoardPos | undefined {
+  const rows = melee ? [0, 1] : [3, 2]
+  const cols = [3, 2, 4, 1, 5, 0, 6]
+  return rows
+    .flatMap((row) => cols.map((col): BoardPos => ({ zone: 'board', row, col })))
+    .find((c) => !units.some((u) => samePos(u.pos, c)))
+}
+
+const isMelee = (u: Unit) => unitDef(u.defId).stats.range === 1
+
+function arrange(me: Player, main: TypeId[]): Command | null {
+  const board = me.units.filter(onBoard).sort((a, b) => power(a, main) - power(b, main))
+  const fielded = new Set(board.map((u) => u.defId))
+  // 같은 계열은 시너지에 한 번만 세므로 새 계열을 조금 더 높게 본다.
+  const worth = (u: Unit) => power(u, main) * (fielded.has(u.defId) ? 0.7 : 1)
+  const [best] = me.units.filter((u) => !onBoard(u)).sort((a, b) => worth(b) - worth(a))
+  if (best && board.length < me.level) {
+    const to = freeCell(me.units, isMelee(best))
+    if (to) return { t: 'move', uid: best.uid, to }
+  }
+  if (best && board[0] && worth(best) > power(board[0], main)) return { t: 'move', uid: best.uid, to: board[0].pos }
+  for (const u of board) {
+    if (u.pos.zone !== 'board' || u.pos.row < 2 === isMelee(u)) continue
+    const to = freeCell(me.units, isMelee(u))
+    if (to) return { t: 'move', uid: u.uid, to }
+  }
+  return null
+}
+
+function giveItem(me: Player, main: TypeId[]): Command | null {
+  const board = me.units.filter(onBoard).sort((a, b) => power(b, main) - power(a, main))
+  for (const [item, id] of me.items.entries()) {
+    const u = board.find((b) => equip(b.items, id))
+    if (u) return { t: 'equip', item, uid: u.uid }
+  }
+  return null
+}
+
+/** 다음 명령 하나를 고른다. 할 일이 없으면 null. */
+export function decide(view: AiView, p: Personality, rng: Rng): Command | null {
+  const { me } = view
+  const main = mainTypes(me, p)
+  const reserve = me.hp <= DANGER_HP ? 0 : p.saveGold
+  return (
+    buy(me, main, Math.min(reserve, 10), rng) ??
+    spend(me, p, reserve) ??
+    arrange(me, main) ??
+    sell(me, main) ??
+    giveItem(me, main)
+  )
+}

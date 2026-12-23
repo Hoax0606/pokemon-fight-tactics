@@ -171,7 +171,7 @@ test('전투 중에는 상점과 벤치만 바꿀 수 있고 전투 결과는 �
 })
 
 test('같은 라운드에 모두 탈락해도 순위가 1위부터 8위까지 한 번씩 나온다', () => {
-  const s = at(4, (p) => ({ hp: 1 + (p.id % 3) }), [...AIS, '8'])
+  const s = at(40, (p) => ({ hp: 1 + (p.id % 3) }), [...AIS, '8'])
   const end = advance(advance(s))
   expect(end.phase).toBe('over')
   expect(end.players.map((p) => p.place)).toEqual([6, 3, 1, 7, 4, 2, 8, 5])
