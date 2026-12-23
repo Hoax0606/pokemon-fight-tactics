@@ -5,6 +5,10 @@ import type { ItemId, Pos, Star, Unit } from './types'
 export const copies = (u: Unit): number => CONFIG.starCopies[u.star - 1]
 export const sellPrice = (u: Unit): number => unitDef(u.defId).cost * copies(u)
 
+/** 별에 따른 HP, 공격, 기술 위력 배율 */
+export const starScale = (star: Star): number =>
+  star === 1 ? 1 : star === 2 ? CONFIG.starMult : CONFIG.starMult * CONFIG.starMult
+
 export const samePos = (a: Pos, b: Pos): boolean =>
   a.zone === 'bench'
     ? b.zone === 'bench' && a.slot === b.slot
