@@ -1,0 +1,25 @@
+import { CONFIG, cycle, roundKind } from '../data/config'
+
+const capped = (xs: number[], i: number) => xs[Math.min(i, xs.length - 1)]
+
+/** 준비 단계가 시작될 때 받는 골드 */
+export function income(round: number, gold: number, streak: number): number {
+  const base = CONFIG.incomeByRound[round - 1] ?? CONFIG.income
+  const interest = Math.min(CONFIG.interestMax, Math.floor(gold / CONFIG.interestPer))
+  return base + interest + capped(CONFIG.streakGold, Math.abs(streak))
+}
+
+export function nextStreak(streak: number, won: boolean): number {
+  return won ? Math.max(streak, 0) + 1 : Math.min(streak, 0) - 1
+}
+
+export function gainXp(level: number, xp: number, amount: number): { level: number; xp: number } {
+  xp += amount
+  while (level < CONFIG.maxLevel && xp >= CONFIG.xpToNext[level - 1]) xp -= CONFIG.xpToNext[level++ - 1]
+  return { level, xp: level === CONFIG.maxLevel ? 0 : xp }
+}
+
+/** 야생에서는 살아남은 상대 수만큼만 잃는다. */
+export function lossDamage(round: number, survivors: number): number {
+  return (roundKind(round) === 'wild' ? 0 : capped(CONFIG.lossBase, cycle(round))) + survivors
+}
