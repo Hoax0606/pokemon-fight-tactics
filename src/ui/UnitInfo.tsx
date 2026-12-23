@@ -40,8 +40,9 @@ export function UnitInfo({ unit, onSell }: { unit: Unit | null; onSell?: () => v
       <header>
         <Portrait defId={unit.defId} star={unit.star} />
         <div>
-          <h2>{def.names[unit.star - 1]}</h2>
-          <Stars star={unit.star} />
+          <h2>
+            {def.names[unit.star - 1]} <Stars star={unit.star} />
+          </h2>
           <p>
             {def.types.map((t) => (
               <TypeChip key={t} type={t} />
