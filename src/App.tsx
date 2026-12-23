@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect, useState } from 'react'
 import { roundKind } from './data/config'
-import type { Command, MatchState } from './game/types'
+import { UNITS } from './data/units'
+import type { Command, MatchState, Star, Unit } from './game/types'
 import { type Settings, loadMatch, loadSettings, saveSettings } from './save/save'
 import { Items } from './ui/Items'
 import { Players, nameOf } from './ui/Players'
@@ -48,8 +49,20 @@ export function App() {
         <p>브라우저 설정에서 하드웨어 가속을 켜거나 최신 Chrome, Edge, Firefox, Safari로 열어 주세요.</p>
       </main>
     )
-  else if (!match) screen = <Start start={start} load={(m) => dispatch({ t: 'load', match: m })} settings={() => setOpen(true)} />
-  else if (match.phase === 'over') screen = <ResultScreen players={match.players} onNew={start} onQuit={quit} />
+  else if (!match)
+    screen = (
+      <>
+        <Backdrop quality={settings.quality} />
+        <Start start={start} load={(m) => dispatch({ t: 'load', match: m })} settings={() => setOpen(true)} />
+      </>
+    )
+  else if (match.phase === 'over') 
+    screen = (
+      <>
+        <Backdrop quality={settings.quality} />
+        <ResultScreen players={match.players} onNew={start} onQuit={quit} />
+      </>
+    )
   else
     screen = (
       <Game
@@ -67,6 +80,7 @@ export function App() {
       {screen}
       {open && (
         <SettingsDialog
+          saveFailed={saveFailed}
           settings={settings}
           onChange={change}
           onClose={() => setOpen(false)}
@@ -74,6 +88,22 @@ export function App() {
         />
       )}
     </>
+  )
+}
+
+const nothing = () => {}
+const SHOWCASE: Unit[] = [[0, 2], [0, 5], [1, 0], [1, 3], [2, 5], [2, 2], [3, 4], [3, 0]].map(([row, col], i) => ({
+  uid: i, defId: UNITS[(i * 5) % UNITS.length].id, star: ((i % 3) + 1) as Star, items: [], pos: { zone: 'board', row, col },
+}))
+
+/** 처음 화면과 결과 화면 뒤에 보이는 경기장 */
+function Backdrop({ quality }: { quality: Settings['quality'] }) {
+  return (
+    <div className="backdrop" aria-hidden="true">
+      <Suspense fallback={null}>
+        <Board units={SHOWCASE} fight={null} speed={1} quality={quality} selected={null} onSelect={nothing} onDone={nothing} />
+      </Suspense>
+    </div>
   )
 }
 

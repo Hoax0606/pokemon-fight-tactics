@@ -2,11 +2,12 @@ import { CONFIG, cycle, roundKind } from '../data/config'
 
 const capped = (xs: number[], i: number) => xs[Math.min(i, xs.length - 1)]
 
+export const interest = (gold: number): number => Math.min(CONFIG.interestMax, Math.floor(gold / CONFIG.interestPer))
+
 /** 준비 단계가 시작될 때 받는 골드 */
 export function income(round: number, gold: number, streak: number): number {
   const base = CONFIG.incomeByRound[round - 1] ?? CONFIG.income
-  const interest = Math.min(CONFIG.interestMax, Math.floor(gold / CONFIG.interestPer))
-  return base + interest + capped(CONFIG.streakGold, Math.abs(streak))
+  return base + interest(gold) + capped(CONFIG.streakGold, Math.abs(streak))
 }
 
 export function nextStreak(streak: number, won: boolean): number {

@@ -1,6 +1,7 @@
 import { CONFIG } from '../data/config'
 import { unitDef } from '../data/units'
-import type { ItemId, Pos, Star, Unit } from './types'
+import { itemStats } from './items'
+import type { ItemId, Pos, Star, Stats, Unit } from './types'
 
 export const copies = (u: Unit): number => CONFIG.starCopies[u.star - 1]
 export const sellPrice = (u: Unit): number => unitDef(u.defId).cost * copies(u)
@@ -8,6 +9,27 @@ export const sellPrice = (u: Unit): number => unitDef(u.defId).cost * copies(u)
 /** 별에 따른 HP, 공격, 기술 위력 배율 */
 export const starScale = (star: Star): number =>
   star === 1 ? 1 : star === 2 ? CONFIG.starMult : CONFIG.starMult * CONFIG.starMult
+
+/** 별과 아이템까지 반영해 전투를 시작할 때의 능력치 */
+export function unitStats({ defId, star, items }: Unit): Stats {
+  const { stats } = unitDef(defId)
+  const item = itemStats(items)
+  const scale = starScale(star)
+  return {
+    ...stats,
+    hp: stats.hp * scale + item.hp,
+    atk: stats.atk * scale + item.atk,
+    def: stats.def + item.def,
+    spAtk: stats.spAtk + item.spAtk,
+    spDef: stats.spDef + item.spDef,
+    atkSpeed: stats.atkSpeed * (1 + item.atkSpeed),
+    manaStart: Math.min(stats.manaMax, stats.manaStart + item.mana),
+  }
+}
+
+/** 하나 더 얻으면 승급하는지 */
+export const nearMerge = (units: Unit[], defId: string): boolean =>
+  units.filter((u) => u.defId === defId && u.star === 1).length === 2
 
 export const samePos = (a: Pos, b: Pos): boolean =>
   a.zone === 'bench'

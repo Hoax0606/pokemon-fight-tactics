@@ -1,0 +1,43 @@
+// 빌드한 게임을 띄우고 검사를 동시에 돌린다.
+// npm run e2e               조작, 회귀, 화면 사진
+// npm run e2e -- full       한 판을 끝까지 자동으로 (약 5분)
+// npm run e2e -- perf       성능 측정 (크롬 창이 뜬다. 끝날 때까지 가리지 않는다)
+import { spawn } from 'node:child_process'
+import { mkdir, readFile } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import { extname, join, normalize } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { build } from 'vite'
+
+const here = fileURLToPath(new URL('.', import.meta.url))
+const dist = join(here, 'out/dist')
+const jobs = process.argv.length > 2 ? process.argv.slice(2) : ['play', 'regress', 'look']
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' }
+
+await mkdir(join(here, 'out'), { recursive: true })
+await build({ logLevel: 'error', build: { outDir: dist, emptyOutDir: true, chunkSizeWarningLimit: 2000 } })
+const server = createServer(async (req, res) => {
+  const path = normalize(new URL(req.url, 'http://x').pathname)
+  const file = join(dist, path === '/' ? 'index.html' : path)
+  const body = await readFile(file).catch(() => null)
+  res.writeHead(body ? 200 : 404, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' }).end(body)
+})
+await new Promise((done) => server.listen(0, '127.0.0.1', done))
+const env = { ...process.env, URL: `http://127.0.0.1:${server.address().port}/` }
+
+const results = await Promise.all(
+  jobs.map(
+    (name) =>
+      new Promise((done) => {
+        let log = ''
+        const child = spawn(process.execPath, [join(here, `${name}.mjs`)], { env })
+        for (const s of [child.stdout, child.stderr]) s.on('data', (d) => (log += d))
+        child.on('close', (code) => {
+          console.log(`\n== ${name} ${code ? '실패' : '통과'}\n${log.trim()}`)
+          done(code)
+        })
+      }),
+  ),
+)
+server.close()
+process.exit(results.some(Boolean) ? 1 : 0)

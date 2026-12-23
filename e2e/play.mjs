@@ -1,0 +1,39 @@
+// 배치, 구매, 저장, 결과 화면까지 실제로 눌러 본다.
+import { ok, open, shot as save_ } from './common.mjs'
+const { b, p, errs } = await open(); const shot = (n) => save_(p, `play-${n}`)
+const banner = () => p.locator('.banner').innerText().then((t) => t.replace(/\s+/g, ' '))
+const drag = async (x, y, x2, y2) => { await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move((x + x2) / 2, (y + y2) / 2, { steps: 4 }); await p.mouse.move(x2, y2, { steps: 4 }); await p.waitForTimeout(80); if (x2 === 640) await shot('a-drag'); await p.mouse.up(); await p.waitForTimeout(150) }
+const save = () => p.evaluate(() => JSON.parse(localStorage['pft:match']))
+const patch = (f) => p.evaluate(`{const s=JSON.parse(localStorage['pft:match']);(${f})(s);localStorage['pft:match']=JSON.stringify(s)}`)
+try {
+  await p.getByRole('button', { name: '새 게임' }).click(); await p.waitForSelector('canvas'); await p.waitForTimeout(900)
+  await p.locator('button.card').nth(0).click(); await p.locator('button.card').nth(1).click(); await p.waitForTimeout(200)
+  await drag(381, 515, 625, 400); ok('벤치에서 보드로', (await banner()) === '배치 1/1')
+  let s = await save(); ok('놓은 칸', s.players[0].units.some((u) => u.pos.zone === 'board' && [2, 3].includes(u.pos.row)))
+  await drag(446, 515, 520, 350); ok('배치 수 초과 거절: ' + (await p.locator('.toast').innerText()), (await p.locator('.toast').getAttribute('data-failed')) === 'true')
+  const b0 = (await save()).players[0].units.find((u) => u.pos.zone === 'board').uid
+  await drag(446, 515, 625, 400); ok('자리 교환', (await save()).players[0].units.find((u) => u.pos.zone === 'board').uid !== b0)
+  await p.mouse.click(625, 385); await p.waitForTimeout(150); ok('유닛 선택', await p.locator('.info dl').count())
+  await p.locator('.synergy').first().hover(); await p.waitForTimeout(150); await shot('a-info')
+  await p.mouse.move(700, 200); const before = await save(); await p.reload(); await p.getByRole('button', { name: '이어하기' }).click(); await p.waitForTimeout(700)
+  ok('새로고침 뒤 이어하기', JSON.stringify(await save()) === JSON.stringify(before))
+  await p.getByRole('button', { name: '물결' }).click(); await p.waitForTimeout(200); ok('구경: ' + (await banner()), (await banner()).includes('물결'))
+  // 탭 숨김: 타이머와 전투가 멈추는지
+  await p.getByRole('button', { name: '내 보드로' }).click()
+  await p.evaluate(() => Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }))
+  const t0 = await p.locator('.timer').innerText(); await p.waitForTimeout(2300); ok('숨긴 동안 시간 멈춤', t0 === (await p.locator('.timer').innerText()))
+  await p.evaluate(() => delete document.hidden)
+  // 많은 유닛, 아이템, 후반
+  await patch(`s=>{const me=s.players[0],o=s.players[1];s.round=22;me.level=9;me.gold=87;me.streak=4;me.items=['hp','atk','def+mana','spAtk','mana'];const ids=Object.keys(s.pool);me.units=ids.slice(0,14).map((d,i)=>({uid:900+i,defId:d,star:1+i%3,items:i%2?['hp+atk','def']:[],pos:i<9?{zone:'board',row:i%4,col:(i*3)%7}:{zone:'bench',slot:i-9}}));for(const q of s.players.slice(1)){q.level=8;q.hp=60-q.id*3;q.units=ids.slice(q.id,q.id+8).map((d,i)=>({uid:1000+q.id*20+i,defId:d,star:1+i%3,items:[],pos:{zone:'board',row:i%4,col:(i*2)%7}}))}s.nextUid=5000}`)
+  await p.reload(); await p.getByRole('button', { name: '이어하기' }).click(); await p.waitForTimeout(900)
+  await p.locator('.items button').nth(0).click(); await p.locator('.items button').nth(1).click(); await p.waitForTimeout(150); ok('아이템 합치기', (await save()).players[0].items.includes('hp+atk'))
+  await shot('b-late'); await p.keyboard.press('KeyD'); await p.waitForTimeout(100); ok('D 새로고침', (await save()).players[0].gold === 85)
+  await p.getByRole('button', { name: '전투 시작' }).click(); await p.waitForTimeout(4500); await shot('b-battle')
+  ok('전투 중 저장은 준비 단계 그대로', (await save()).phase === 'prep')
+  await patch(`s=>{s.players[0].hp=1;s.players[0].units=[]}`); await p.reload(); await p.getByRole('button', { name: '이어하기' }).click(); await p.waitForTimeout(500)
+  await p.getByRole('button', { name: '전투 시작' }).click(); await p.waitForSelector('.result', { timeout: 15000 }); await shot('c-result'); ok('결과: ' + (await p.locator('h1').innerText()), true)
+  ok('끝난 판은 지움', await p.evaluate(() => !localStorage['pft:match']))
+  await p.evaluate(() => (localStorage['pft:match'] = '{깨짐')); await p.reload(); ok('깨진 저장: ' + (await p.locator('.message').innerText()), true); await shot('c-broken')
+  await p.getByRole('button', { name: '새 게임' }).click(); await p.waitForTimeout(400); await p.getByRole('button', { name: '설정' }).click(); await p.waitForTimeout(200); await shot('c-settings')
+} catch (e) { ok(e.message.slice(0, 300), false); await shot('fail') }
+ok(`오류 없음 ${[...errs]}`, !errs.size); await b.close()

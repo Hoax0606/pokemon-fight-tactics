@@ -1,9 +1,9 @@
 import { CONFIG } from '../data/config'
 import { unitDef } from '../data/units'
+import { interest } from '../game/economy'
 import type { Command, Player } from '../game/types'
+import { nearMerge } from '../game/units'
 import { Icon, Portrait, TypeChip } from './bits'
-
-const interest = (gold: number) => Math.min(CONFIG.interestMax, Math.floor(gold / CONFIG.interestPer))
 
 export function Shop({ me, send }: { me: Player; send: (c: Command) => void }) {
   const max = me.level >= CONFIG.maxLevel
@@ -33,7 +33,7 @@ export function Shop({ me, send }: { me: Player; send: (c: Command) => void }) {
             )
           const def = unitDef(id)
           const same = me.units.filter((u) => u.defId === id)
-          const merges = same.filter((u) => u.star === 1).length === 2
+          const merges = nearMerge(same, id)
           return (
             <li key={slot}>
               <button

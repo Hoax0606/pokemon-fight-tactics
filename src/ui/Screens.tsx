@@ -1,8 +1,7 @@
 import { useEffect, useRef } from 'react'
-import { UNITS } from '../data/units'
 import type { Player } from '../game/types'
 import type { Settings } from '../save/save'
-import { Icon, Portrait } from './bits'
+import { Icon } from './bits'
 import { nameOf } from './Players'
 
 interface StartProps {
@@ -15,13 +14,12 @@ interface StartProps {
 
 export function StartScreen({ canLoad, message, onNew, onLoad, onSettings }: StartProps) {
   return (
-    <main className="start">
-      <div className="lineup" aria-hidden="true">
-        {[2, 7, 0, 14, 9].map((i, n) => (
-          <Portrait key={i} defId={UNITS[i].id} star={n === 2 ? 3 : n % 2 ? 2 : 1} />
-        ))}
-      </div>
-      <h1>Pokemon Fight Tactics</h1>
+    <main className="start title">
+      <h1>
+        Pokemon
+        <br />
+        Fight Tactics
+      </h1>
       <p>상대 7명과 겨뤄 마지막까지 살아남으세요.</p>
       {message && (
         <p className="message" role="alert">
@@ -84,13 +82,14 @@ export function ResultScreen({ players, onNew, onQuit }: { players: Player[]; on
 const QUALITY = { auto: '자동', high: '높음', low: '낮음' } as const
 
 interface SettingsProps {
+  saveFailed: boolean
   settings: Settings
   onChange: (s: Settings) => void
   onClose: () => void
   onQuit?: () => void
 }
 
-export function SettingsDialog({ settings, onChange, onClose, onQuit }: SettingsProps) {
+export function SettingsDialog({ settings, saveFailed, onChange, onClose, onQuit }: SettingsProps) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => ref.current?.showModal(), [])
   return (
@@ -131,7 +130,9 @@ export function SettingsDialog({ settings, onChange, onClose, onQuit }: Settings
       </fieldset>
       {onQuit && (
         <>
-          <p className="hint">나가도 이번 라운드 준비 단계부터 이어할 수 있습니다.</p>
+          <p className="hint">
+            {saveFailed ? '브라우저가 저장을 막아, 지금 나가면 이 판을 이어할 수 없습니다.' : '나가도 이번 라운드 준비 단계부터 이어할 수 있습니다.'}
+          </p>
           <button className="btn" onClick={onQuit}>
             처음 화면으로 나가기
           </button>

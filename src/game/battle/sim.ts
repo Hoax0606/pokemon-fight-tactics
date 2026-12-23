@@ -1,10 +1,9 @@
 import { CONFIG } from '../../data/config'
 import { unitDef } from '../../data/units'
 import { distance, neighbors, toBattleHex } from '../hex'
-import { itemStats } from '../items'
 import { Rng } from '../rng'
 import type { BattleEvent, BattleResult, BattleSetup, Hex, Side, Star, Stats, Status, TypeId, Unit } from '../types'
-import { starScale } from '../units'
+import { unitStats } from '../units'
 import { countTypes, tierOf } from '../synergy'
 import { castSkill } from './skills'
 import { START_ORDER, TYPE_EFFECTS, type TypeEffect } from './typeEffects'
@@ -47,23 +46,13 @@ const key = (h: Hex) => h.r * 7 + h.c
 function toFighter(unit: Unit, side: Side, id: number): Fighter {
   if (unit.pos.zone !== 'board') throw new Error('보드 유닛만 싸울 수 있습니다')
   const def = unitDef(unit.defId)
-  const item = itemStats(unit.items)
-  const scale = starScale(unit.star)
-  const stats: Stats = {
-    ...def.stats,
-    hp: def.stats.hp * scale + item.hp,
-    atk: def.stats.atk * scale + item.atk,
-    def: def.stats.def + item.def,
-    spAtk: def.stats.spAtk + item.spAtk,
-    spDef: def.stats.spDef + item.spDef,
-    atkSpeed: def.stats.atkSpeed * (1 + item.atkSpeed),
-  }
+  const stats = unitStats(unit)
   return {
     id, side, defId: unit.defId, star: unit.star, types: def.types,
     at: toBattleHex(unit.pos, side),
     alive: true, clone: false,
     hp: stats.hp, maxHp: stats.hp, shield: 0,
-    mana: Math.min(stats.manaMax, stats.manaStart + item.mana),
+    mana: stats.manaStart,
     scale: 1, stats, target: null, nextAttack: 0, statuses: {}, stacks: {},
   }
 }
@@ -145,8 +134,8 @@ export class Sim {
   }
 
   /** 한쪽에 켜진 모든 시너지의 효과를 차례로 부른다. */
-  private eachSynergy(side: Side, call: (e: TypeEffect, tier: number, type: TypeId) => void): void {
-    for (const [effect, tier, type] of this.active[side]) call(effect, tier, type)
+  private eachSynergy(side: Side, call: (e: TypeEffect, tier: number) => void): void {
+    for (const [effect, tier] of this.active[side]) call(effect, tier)
   }
 
   addClone(src: Fighter, at: Hex, ratio: number): void {

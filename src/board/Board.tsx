@@ -2,13 +2,13 @@ import { Canvas, type ThreeEvent, useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { CONFIG } from '../data/config'
-import { COLS, ROWS } from '../game/hex'
 import type { Fight, Pos, Unit } from '../game/types'
 import { samePos } from '../game/units'
 import type { Settings } from '../save/save'
-import { BENCH_STEP, BENCH_Z, HEX_RADIUS, hexToWorld, posToWorld, worldToPos } from './coords'
+import { BENCH_Z, posToWorld, worldToPos } from './coords'
 import { BattlePlayer, type UnitView } from './player'
 import { Effects, type EffectsApi } from './Effects'
+import { Field } from './Field'
 import { AutoScale, QUALITY, pixelRatio } from './quality'
 import { CAMERA_TILT, UnitSprite, calm } from './UnitSprite'
 
@@ -24,87 +24,7 @@ export interface BoardProps {
   onDone: () => void
 }
 
-const hexGeometry = new THREE.CylinderGeometry(HEX_RADIUS * 0.95, HEX_RADIUS * 0.95, 0.3, 6)
-const benchGeometry = new THREE.BoxGeometry(BENCH_STEP * 0.92, 0.3, BENCH_STEP * 0.92)
 const cursorGeometry = new THREE.RingGeometry(0.62, 0.8, 6, 1, Math.PI / 6).rotateX(-Math.PI / 2)
-const treeGeometry = new THREE.ConeGeometry(0.9, 2.2, 7).translate(0, 1.4, 0)
-const rockGeometry = new THREE.DodecahedronGeometry(0.5)
-
-interface Prop {
-  x: number
-  y?: number
-  z: number
-  s?: number
-  color: string
-}
-
-function Instances({ geometry, items }: { geometry: THREE.BufferGeometry; items: Prop[] }) {
-  const ref = useRef<THREE.InstancedMesh>(null)
-  useLayoutEffect(() => {
-    const mesh = ref.current!
-    const m = new THREE.Matrix4()
-    const c = new THREE.Color()
-    items.forEach(({ x, y = 0, z, s = 1, color }, i) => {
-      mesh.setMatrixAt(i, m.makeScale(s, s, s).setPosition(x, y, z))
-      mesh.setColorAt(i, c.set(color))
-    })
-    mesh.instanceMatrix.needsUpdate = true
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
-    mesh.computeBoundingSphere()
-  }, [items])
-  return (
-    <instancedMesh ref={ref} args={[geometry, undefined, items.length]}>
-      <meshLambertMaterial />
-    </instancedMesh>
-  )
-}
-
-const TILES: Prop[] = Array.from({ length: ROWS * COLS }, (_, i) => {
-  const [r, c] = [Math.floor(i / COLS), i % COLS]
-  const mine = r >= ROWS / 2
-  const odd = (r + c) % 2
-  return { ...hexToWorld({ r, c }), y: -0.15, color: mine ? (odd ? '#b5de86' : '#a9d57a') : odd ? '#ecd59c' : '#e4ca8c' }
-})
-const BENCH: Prop[] = Array.from({ length: CONFIG.benchSize }, (_, slot) => ({
-  ...posToWorld({ zone: 'bench', slot }), y: -0.15, color: slot % 2 ? '#d9e3dc' : '#cdd9d1',
-}))
-const around = (n: number, near: number, seed: number): { x: number; z: number; k: number }[] =>
-  Array.from({ length: n }, (_, i) => {
-    const k = ((i * 7919 + seed) % 97) / 97
-    const side = i % 2 ? 1 : -1
-    return { x: side * (near + k * 7), z: -11 + (i / n) * 22, k }
-  })
-const TREES: Prop[] = [
-  ...around(26, 8.8, 13),
-  ...Array.from({ length: 13 }, (_, i) => ({ x: -13 + i * 2.2, z: -9.6 - (i % 3), k: (i % 4) / 4 })),
-].map(({ x, z, k }) => ({ x, z, s: 0.8 + k * 0.7, color: k > 0.5 ? '#3f8a4b' : '#4f9c50' }))
-const ROCKS: Prop[] = around(10, 7.6, 41).map(({ x, z, k }) => ({ x, z, y: 0.1, s: 0.5 + k * 0.6, color: '#a9b0a2' }))
-
-function Field() {
-  return (
-    <>
-      <color attach="background" args={['#6db45e']} />
-      <hemisphereLight args={['#ffffff', '#8fae7a', 2.2]} />
-      <directionalLight position={[-6, 12, 5]} intensity={1.6} />
-      <mesh rotation-x={-Math.PI / 2} position-y={-0.3}>
-        <planeGeometry args={[80, 60]} />
-        <meshLambertMaterial color="#6db45e" />
-      </mesh>
-      <mesh position={[0, -0.24, 0]}>
-        <boxGeometry args={[14.6, 0.16, 12]} />
-        <meshLambertMaterial color="#5b9a4f" />
-      </mesh>
-      <mesh position={[0, -0.24, BENCH_Z]}>
-        <boxGeometry args={[CONFIG.benchSize * BENCH_STEP + 0.5, 0.16, 1.8]} />
-        <meshLambertMaterial color="#7f9c8b" />
-      </mesh>
-      <Instances geometry={hexGeometry} items={TILES} />
-      <Instances geometry={benchGeometry} items={BENCH} />
-      <Instances geometry={treeGeometry} items={TREES} />
-      <Instances geometry={rockGeometry} items={ROCKS} />
-    </>
-  )
-}
 
 /** 양옆 패널 사이에 보드와 벤치가 모두 들어오도록 카메라 거리를 맞춘다. */
 const SIDE_PANEL = 236
@@ -287,6 +207,7 @@ export default function Board({ fight, speed, quality, onDone, ...rest }: BoardP
     <>
       <Canvas
         flat
+        shadows="percentage"
         dpr={dpr}
         camera={{ fov: 26 }}
         onPointerMissed={() => rest.onSelect(null)}

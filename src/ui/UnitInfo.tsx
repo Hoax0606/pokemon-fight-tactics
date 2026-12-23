@@ -1,8 +1,7 @@
 import { itemName } from '../data/items'
 import { unitDef } from '../data/units'
-import { itemStats } from '../game/items'
 import type { Unit, UnitDef } from '../game/types'
-import { sellPrice, starScale } from '../game/units'
+import { sellPrice, starScale, unitStats } from '../game/units'
 import { ItemTile, itemText } from './Items'
 import { Portrait, Stars, TypeChip } from './bits'
 
@@ -22,18 +21,16 @@ export function UnitInfo({ unit, onSell }: { unit: Unit | null; onSell?: () => v
       </section>
     )
   const def = unitDef(unit.defId)
-  const item = itemStats(unit.items)
-  const k = starScale(unit.star)
-  const spAtk = def.stats.spAtk + item.spAtk
+  const s = unitStats(unit)
   const stats: [string, string | number][] = [
-    ['체력', Math.round(def.stats.hp * k + item.hp)],
-    ['공격', Math.round(def.stats.atk * k + item.atk)],
-    ['방어', def.stats.def + item.def],
-    ['특공', spAtk],
-    ['특방', def.stats.spDef + item.spDef],
-    ['공속', (def.stats.atkSpeed * (1 + item.atkSpeed)).toFixed(2)],
-    ['사거리', def.stats.range],
-    ['기력', `${Math.min(def.stats.manaMax, def.stats.manaStart + item.mana)}/${def.stats.manaMax}`],
+    ['체력', Math.round(s.hp)],
+    ['공격', Math.round(s.atk)],
+    ['방어', s.def],
+    ['특공', s.spAtk],
+    ['특방', s.spDef],
+    ['공속', s.atkSpeed.toFixed(2)],
+    ['사거리', s.range],
+    ['기력', `${s.manaStart}/${s.manaMax}`],
   ]
   return (
     <section className="panel info" aria-label="유닛 정보">
@@ -59,7 +56,7 @@ export function UnitInfo({ unit, onSell }: { unit: Unit | null; onSell?: () => v
         ))}
       </dl>
       <p className="skill">
-        <b>기술</b> {skillText(def, def.skill.power * (spAtk / 100) * k)}
+        <b>기술</b> {skillText(def, def.skill.power * (s.spAtk / 100) * starScale(unit.star))}
       </p>
       {unit.items.length > 0 && (
         <ul className="equipped" aria-label="장착한 아이템">

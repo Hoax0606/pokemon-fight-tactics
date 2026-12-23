@@ -9,8 +9,8 @@ export class Recover extends Component<{ children: ReactNode }, { failed: boolea
     if (!this.state.failed) return this.props.children
     return (
       <main className="start" role="alert">
-        <h1>게임을 불러오지 못했습니다</h1>
-        <p>인터넷 연결을 확인하고 다시 불러오세요. 이번 라운드 준비 단계부터 이어할 수 있습니다.</p>
+        <h1>문제가 생겨 게임을 멈췄습니다</h1>
+        <p>인터넷 연결을 확인하고 다시 불러오세요. 이어한 뒤에도 반복되면 새 게임을 시작하세요.</p>
         <button className="btn primary" onClick={() => location.reload()}>
           다시 불러오기
         </button>
