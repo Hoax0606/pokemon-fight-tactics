@@ -170,6 +170,7 @@ export const EFFECT = {
   groundAtk: 0.2,
   groundScale: 1.25,
   grassEvery: 2,
+  grassShieldMax: 0.2,
   treeAt: 8,
   treeStun: 3,
   reviveHp: 0.3,

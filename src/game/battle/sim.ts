@@ -5,7 +5,9 @@ import { itemStats } from '../items'
 import { Rng } from '../rng'
 import type { BattleEvent, BattleResult, BattleSetup, Hex, Side, Star, Stats, Status, TypeId, Unit } from '../types'
 import { starScale } from '../units'
+import { countTypes, tierOf } from '../synergy'
 import { castSkill } from './skills'
+import { START_ORDER, TYPE_EFFECTS, type TypeEffect } from './typeEffects'
 
 export type DamageKind = 'physical' | 'special' | 'true'
 type EventBody = BattleEvent extends infer E ? (E extends BattleEvent ? Omit<E, 't'> : never) : never
@@ -39,6 +41,7 @@ const OVERTIME = seconds(CONFIG.battleSeconds)
 const LIMIT = OVERTIME + seconds(CONFIG.overtimeSeconds)
 const MAX_ATTACK_SPEED = 5
 const other = (side: Side): Side => (side === 'a' ? 'b' : 'a')
+const DEBUFFS: Status[] = ['burn', 'poison', 'slow', 'stun']
 const key = (h: Hex) => h.r * 7 + h.c
 
 function toFighter(unit: Unit, side: Side, id: number): Fighter {
@@ -65,12 +68,19 @@ function toFighter(unit: Unit, side: Side, id: number): Fighter {
   }
 }
 
+function tiersOf(setup: BattleSetup): Partial<Record<TypeId, number>> {
+  const counts = Object.entries(countTypes(setup.units)) as [TypeId, number][]
+  return Object.fromEntries(counts.map(([type, n]) => [type, tierOf(type, n)]))
+}
+
 export class Sim {
   tick = 0
   readonly rng: Rng
   readonly fighters: Fighter[]
   readonly events: BattleEvent[] = []
   winner: Side | 'draw' | null = null
+  /** 켜진 시너지 단계. 전투 중에는 바뀌지 않는다. */
+  readonly tiers: Record<Side, Partial<Record<TypeId, number>>>
   private readonly record: boolean
   /** 먼저 움직이는 쪽. 틱마다 바꿔 한쪽이 계속 유리하지 않게 한다. */
   private first: Side
@@ -82,7 +92,16 @@ export class Sim {
     const onBoard = (s: BattleSetup) => s.units.filter((u) => u.pos.zone === 'board')
     const units = [...onBoard(a).map((u) => [u, 'a'] as const), ...onBoard(b).map((u) => [u, 'b'] as const)]
     this.fighters = units.map(([u, side], id) => toFighter(u, side, id))
+    this.tiers = { a: tiersOf(a), b: tiersOf(b) }
+    for (const type of START_ORDER)
+      for (const side of ['a', 'b'] as const) {
+        const tier = this.tiers[side][type]
+        if (tier) TYPE_EFFECTS[type].onStart?.(this, side, tier, this.bearers(side, type))
+      }
+    // 시작 효과가 자리와 분신을 바꾸므로 등장 사건을 그 뒤에 만들고 앞에 둔다.
+    const started = this.events.splice(0)
     for (const f of this.fighters) this.emitSpawn(f)
+    this.events.push(...started)
     this.checkEnd()
   }
 
@@ -106,6 +125,35 @@ export class Sim {
     return this.team(other(side))
   }
 
+  private bearers(side: Side, type: TypeId): Fighter[] {
+    return this.team(side).filter((f) => f.types.includes(type))
+  }
+
+  /** 유닛이 가진 타입 가운데 켜진 시너지의 효과를 차례로 부른다. */
+  private eachEffect(f: Fighter, call: (e: TypeEffect, tier: number) => void): void {
+    for (const type of f.types) {
+      const tier = this.tiers[f.side][type]
+      if (tier) call(TYPE_EFFECTS[type], tier)
+    }
+  }
+
+  /** 한쪽에 켜진 모든 시너지의 효과를 차례로 부른다. */
+  private eachSynergy(side: Side, call: (e: TypeEffect, tier: number, type: TypeId) => void): void {
+    for (const type of START_ORDER) {
+      const tier = this.tiers[side][type]
+      if (tier) call(TYPE_EFFECTS[type], tier, type)
+    }
+  }
+
+  addClone(src: Fighter, at: Hex, ratio: number): void {
+    const hp = src.maxHp * ratio
+    this.fighters.push({
+      ...src,
+      id: this.fighters.length, at, clone: true, hp, maxHp: hp, shield: 0, mana: 0,
+      stats: { ...src.stats, atk: src.stats.atk * ratio }, statuses: {}, stacks: {},
+    })
+  }
+
   /** 사거리 안의 기존 대상을 유지하고, 아니면 가장 가까운 적을 고른다. */
   targetOf(f: Fighter): Fighter | null {
     const old = f.target === null ? null : this.fighters[f.target]
@@ -122,12 +170,28 @@ export class Sim {
 
   addStatus(dst: Fighter, status: Status, ticks: number, power: number): void {
     if (!dst.alive) return
+    if (DEBUFFS.includes(status)) {
+      if (this.has(dst, 'immune')) return
+      if (dst.stacks.ward) {
+        dst.stacks.ward = 0
+        return
+      }
+    }
+    if (status === 'immune') this.clearDebuffs(dst)
     const old = this.has(dst, status) ? dst.statuses[status] : undefined
     if (!old) this.emit({ k: 'status', id: dst.id, status, on: true })
     dst.statuses[status] = {
       until: Math.max(old?.until ?? 0, this.tick + ticks),
       power: Math.max(old?.power ?? 0, power),
     }
+  }
+
+  private clearDebuffs(f: Fighter): void {
+    for (const status of DEBUFFS)
+      if (f.statuses[status]) {
+        delete f.statuses[status]
+        this.emit({ k: 'status', id: f.id, status, on: false })
+      }
   }
 
   gainMana(f: Fighter, amount: number): void {
@@ -148,15 +212,17 @@ export class Sim {
   }
 
   heal(dst: Fighter, amount: number): void {
+    this.eachSynergy(other(dst.side), (e, tier) => (amount *= e.foeHeal?.(this, tier, dst) ?? 1))
     const gained = Math.min(amount, dst.maxHp - dst.hp)
     if (!dst.alive || gained <= 0) return
     dst.hp += gained
     this.emitHp(dst, gained)
   }
 
-  hit(_src: Fighter | null, dst: Fighter, raw: number, kind: DamageKind, crit = false): void {
+  hit(src: Fighter | null, dst: Fighter, raw: number, kind: DamageKind, crit = false): void {
     if (!dst.alive || this.has(dst, 'invuln')) return
     let amount = this.tick >= OVERTIME ? raw * CONFIG.overtimeMult : raw
+    if (src) this.eachEffect(src, (e, tier) => (amount *= e.damage?.(tier, dst) ?? 1))
     if (kind === 'physical') amount *= 100 / (100 + dst.stats.def)
     if (kind === 'special') amount *= 100 / (100 + dst.stats.spDef)
     const absorbed = Math.min(dst.shield, amount)
@@ -164,32 +230,73 @@ export class Sim {
     dst.shield -= absorbed
     dst.hp -= lost
     this.emitHp(dst, -amount, crit)
-    if (dst.hp <= 0) this.kill(dst)
-    else this.gainMana(dst, Math.min(CONFIG.manaOnHitMax, (lost / dst.maxHp) * CONFIG.manaOnHitScale))
+    if (dst.hp <= 0) return this.defeat(dst)
+    this.gainMana(dst, Math.min(CONFIG.manaOnHitMax, (lost / dst.maxHp) * CONFIG.manaOnHitScale))
+    const broke = absorbed > 0 && dst.shield === 0
+    this.eachEffect(dst, (e, tier) => e.whenHit?.(this, tier, dst, src, amount, broke))
+    if (src) this.eachEffect(src, (e, tier) => dst.alive && e.afterHit?.(this, tier, dst))
   }
 
-  private kill(f: Fighter): void {
+  /** 되살리는 효과가 없으면 쓰러뜨린다. */
+  defeat(f: Fighter): void {
+    if (!f.alive) return
+    let hp = 0
+    this.eachSynergy(f.side, (e, tier) => {
+      if (!hp) hp = e.revive?.(this, f.side, tier, f) ?? 0
+    })
+    if (hp) {
+      f.hp = f.maxHp * hp
+      f.shield = 0
+      this.clearDebuffs(f)
+      this.emit({ k: 'revive', id: f.id, hp: f.hp })
+      return
+    }
+    f.hp = 0
     f.alive = false
     this.emit({ k: 'death', id: f.id })
+    for (const side of ['a', 'b'] as const)
+      this.eachSynergy(side, (e, tier) => e.onDeath?.(this, side, tier, f))
   }
 
-  private attackTicks(f: Fighter): number {
+  attackTicks(f: Fighter): number {
     const slow = this.has(f, 'slow') ? f.statuses.slow!.power : 0
-    const speed = f.stats.atkSpeed * (1 - slow) * (this.tick >= OVERTIME ? CONFIG.overtimeMult : 1)
+    let haste = 1
+    this.eachEffect(f, (e, tier) => (haste += e.haste?.(tier, f) ?? 0))
+    const speed = f.stats.atkSpeed * haste * (1 - slow) * (this.tick >= OVERTIME ? CONFIG.overtimeMult : 1)
     return Math.max(1, Math.round(CONFIG.tickRate / Math.min(MAX_ATTACK_SPEED, speed)))
   }
 
-  private attack(src: Fighter, dst: Fighter): void {
+  attack(src: Fighter, dst: Fighter): void {
     const crit = this.rng.float() < CONFIG.critChance
-    this.emit({ k: 'attack', id: src.id, target: dst.id, miss: false })
-    this.hit(src, dst, src.stats.atk * (crit ? CONFIG.critMult : 1), 'physical', crit)
+    let dodge = 0
+    this.eachEffect(dst, (e, tier) => (dodge += e.dodge?.(tier) ?? 0))
+    const miss = dodge > 0 && this.rng.float() < dodge
+    this.emit({ k: 'attack', id: src.id, target: dst.id, miss })
     this.gainMana(src, CONFIG.manaPerAttack)
+    if (miss) return
+    this.hit(src, dst, src.stats.atk * (crit ? CONFIG.critMult : 1), 'physical', crit)
+    if (src.alive) this.eachEffect(src, (e, tier) => e.onAttack?.(this, tier, src, dst))
   }
 
-  private cast(src: Fighter): void {
+  cast(src: Fighter): void {
     src.mana = 0
     this.emit({ k: 'mana', id: src.id, mana: 0 })
-    castSkill(this, src, 1, 0)
+    this.useSkill(src, 1)
+    this.eachEffect(src, (e, tier) => src.alive && e.onCast?.(this, tier, src))
+  }
+
+  useSkill(src: Fighter, scale: number): void {
+    castSkill(this, src, scale * (1 + (src.stacks.skillBonus ?? 0)), src.stacks.skillRadius ?? 0)
+  }
+
+  /** 화상과 독은 1초마다 피해를 준다. */
+  private damageOverTime(): void {
+    if (this.tick === 0 || this.tick % CONFIG.tickRate) return
+    for (const f of this.fighters) {
+      const { burn, poison } = f.statuses
+      if (burn) this.hit(null, f, f.maxHp * burn.power, 'true')
+      if (poison) this.hit(null, f, poison.power * f.stacks.poison, 'true')
+    }
   }
 
   /** 적을 때릴 수 있는 가장 가까운 빈 칸으로 가는 첫 칸 */
@@ -248,7 +355,10 @@ export class Sim {
 
   step(): void {
     if (this.winner) return
+    this.damageOverTime()
     this.expireStatuses()
+    for (const side of [this.first, other(this.first)])
+      this.eachSynergy(side, (e, tier, type) => e.onTick?.(this, side, tier, this.bearers(side, type)))
     for (const side of [this.first, other(this.first)])
       for (const f of this.fighters) if (f.side === side) this.act(f)
     this.first = other(this.first)
