@@ -1,0 +1,196 @@
+import { expect, test } from 'vitest'
+import { CONFIG, roundKind } from '../data/config'
+import { UNITS } from '../data/units'
+import { income } from './economy'
+import { advance, apply, createMatch } from './match'
+import { newPool } from './shop'
+import type { MatchState, Player, Pos, Star, Unit } from './types'
+import { copies } from './units'
+
+const AIS = ['1', '2', '3', '4', '5', '6', '7']
+const strong = UNITS.filter((u) => u.cost === 5)
+let uid = 1000
+const unit = (pos: Pos, defId = UNITS[0].id, star: Star = 1): Unit => ({ uid: uid++, defId, star, items: [], pos })
+const front = (n: number, star: Star = 1): Unit[] =>
+  Array.from({ length: n }, (_, i) => unit({ zone: 'board', row: 0, col: i }, strong[i % strong.length].id, star))
+
+/** 플레이어를 고친 준비 단계. 풀은 보유 유닛에 맞춘다. */
+function at(round: number, patch: (p: Player) => Partial<Player> = () => ({}), names = AIS): MatchState {
+  const s = createMatch(3, names)
+  return { ...s, round, players: s.players.map((p) => ({ ...p, ...patch(p) })) }
+}
+const stock = (s: MatchState) => {
+  const sum = { ...s.pool }
+  for (const p of s.players) {
+    for (const id of p.shop) if (id) sum[id]++
+    for (const u of p.units) sum[u.defId] += copies(u)
+  }
+  return sum
+}
+const seen = (round: number, patch?: (p: Player) => Partial<Player>) => {
+  const s = at(round, patch)
+  const before = JSON.stringify(s)
+  const fight = advance(s)
+  expect(JSON.stringify(s)).toBe(before)
+  return { fight, after: advance(fight) }
+}
+
+test('야생과 대전은 전투를 거치고 아이템 라운드는 바로 넘어간다', () => {
+  let s = at(1, () => ({ hp: 1e6 }))
+  for (let round = 1; round <= 16; round++) {
+    expect(s).toMatchObject({ round, phase: 'prep', fights: [] })
+    s = advance(s)
+    if (roundKind(round) !== 'item') {
+      expect(s).toMatchObject({ round, phase: 'battle' })
+      expect(s.fights).toHaveLength(roundKind(round) === 'wild' ? 8 : 4)
+      s = advance(s)
+    }
+  }
+})
+
+test('다음 준비 단계에서 수입, 경험치, 새 상점을 받는다', () => {
+  const s = at(6, (p) => ({ gold: 23, level: 5, xp: 0, locked: p.id === 1, streak: -4 }))
+  const next = advance(s)
+  expect(next.players[0].gold).toBe(23 + income(7, 23, -4))
+  expect(next.players[0].xp).toBe(CONFIG.autoXp)
+  expect(next.players[0].shop).not.toEqual(s.players[0].shop)
+  expect(next.players[1].shop).toEqual(s.players[1].shop)
+  expect(next.players[1].locked).toBe(false)
+  expect(stock(next)).toEqual(newPool())
+})
+
+test('빈 배치 자리는 벤치 왼쪽부터 채운다', () => {
+  const s = at(1, () => ({
+    level: 2,
+    units: [2, 0, 5].map((slot, i) => unit({ zone: 'bench', slot }, UNITS[i].id)),
+  }))
+  const board = advance(s).players[0].units.filter((u) => u.pos.zone === 'board')
+  expect(board.map((u) => u.defId).sort()).toEqual([UNITS[0].id, UNITS[1].id])
+})
+
+test('대전에서 지면 피해를 받고 이기면 1골드와 연승을 얻는다', () => {
+  const { fight, after } = seen(4, (p) => ({ level: 5, units: p.id % 2 ? [] : front(5) }))
+  for (const f of fight.fights) {
+    const { winner, survivors } = f.result
+    for (const [id, side, foe] of [[f.a, 'a', 'b'], [f.b!, 'b', 'a']] as const) {
+      const [p, q] = [fight.players[id], after.players[id]]
+      const lost = winner === side ? 0 : CONFIG.lossBase[1] + survivors[foe]
+      expect(p.hp - q.hp).toBe(lost)
+      expect(q.streak).toBe(winner === side ? 1 : -1)
+      const bonus = winner === side ? CONFIG.winGold : 0
+      expect(q.gold).toBe(p.gold + bonus + income(5, p.gold + bonus, q.streak))
+      expect(q.lastOpponent).toBe(id === f.a ? f.b : f.a)
+    }
+  }
+})
+
+test('무승부면 둘 다 진 것으로 친다', () => {
+  const { fight, after } = seen(4)
+  expect(fight.fights.every((f) => f.result.winner === 'draw')).toBe(true)
+  for (const p of after.players) expect(p).toMatchObject({ hp: 100 - CONFIG.lossBase[1], streak: -1 })
+})
+
+test('야생은 이겨야 아이템이 나오고 연승을 바꾸지 않는다', () => {
+  let drops = 0
+  for (let seed = 0; seed < 40; seed++) {
+    const s = { ...at(3, (p) => ({ level: 5, streak: 2, units: p.id < 4 ? front(5, 3) : [] })), rng: seed }
+    const after = advance(advance(s))
+    for (const p of after.players) {
+      expect(p.streak).toBe(2)
+      if (p.id < 4) drops += p.items.length
+      else expect(p).toMatchObject({ items: [], hp: 100 - 3 })
+    }
+  }
+  const expected = CONFIG.dropChance * (1 + CONFIG.dropSecondChance)
+  expect(Math.abs(drops / 160 - expected)).toBeLessThan(0.2)
+})
+
+test('사람은 항상 a쪽이고 사람의 전투만 사건을 기록한다', () => {
+  for (let seed = 0; seed < 20; seed++) {
+    const { fights } = advance({ ...at(4, () => ({ level: 3, units: front(3) })), rng: seed })
+    const mine = fights.filter((f) => f.a === 0 || (f.b === 0 && !f.ghost))
+    expect(mine).toHaveLength(1)
+    expect(mine[0].a).toBe(0)
+    expect(mine[0].result.events.length).toBeGreaterThan(0)
+    expect(fights.filter((f) => f !== mine[0]).every((f) => f.result.events.length === 0)).toBe(true)
+  }
+})
+
+test('직전 상대와는 다시 만나지 않는다', () => {
+  for (let seed = 0; seed < 50; seed++) {
+    const s = { ...at(4, (p) => ({ lastOpponent: p.id ^ 1 })), rng: seed }
+    for (const f of advance(s).fights) expect(f.b).not.toBe(f.a ^ 1)
+  }
+})
+
+test('홀수면 한 명이 복제와 싸우고 복제의 주인은 영향을 받지 않는다', () => {
+  for (let seed = 0; seed < 20; seed++) {
+    const s = {
+      ...at(4, (p) => (p.id === 7 ? { hp: 0, place: 8 } : { level: 3, units: front(3) })),
+      rng: seed,
+    }
+    const fight = advance(s)
+    const ghosts = fight.fights.filter((f) => f.ghost)
+    expect(fight.fights).toHaveLength(4)
+    expect(ghosts).toHaveLength(1)
+    const owner = ghosts[0].b!
+    expect(owner).not.toBe(ghosts[0].a)
+    const own = fight.fights.find((f) => !f.ghost && (f.a === owner || f.b === owner))!
+    const side = own.a === owner ? 'a' : 'b'
+    const foe = side === 'a' ? 'b' : 'a'
+    const lost = own.result.winner === side ? 0 : CONFIG.lossBase[1] + own.result.survivors[foe]
+    expect(fight.players[owner].hp - advance(fight).players[owner].hp).toBe(lost)
+  }
+})
+
+test('두 명만 남으면 직전 상대라도 다시 싸운다', () => {
+  const s = at(4, (p) => (p.id > 1 ? { hp: 0, place: p.id + 1 } : { lastOpponent: 1 - p.id }))
+  expect(advance(s).fights).toMatchObject([{ a: 0, b: 1, ghost: false }])
+})
+
+test('전투 중에는 상점과 벤치만 바꿀 수 있고 전투 결과는 그대로다', () => {
+  const board = front(3)
+  const spare = unit({ zone: 'bench', slot: 0 }, UNITS[1].id)
+  const s = advance(at(4, (p) => (p.id ? {} : { level: 3, gold: 50, items: ['hp'], units: [...board, spare] })))
+  const fights = JSON.stringify(s.fights)
+  for (const cmd of [
+    { t: 'buy', slot: 0 }, { t: 'reroll' }, { t: 'buyXp' }, { t: 'sell', uid: spare.uid },
+    { t: 'equip', item: 0, uid: spare.uid }, { t: 'move', uid: spare.uid, to: { zone: 'bench', slot: 4 } },
+  ] as const) {
+    const r = apply(s, 0, cmd)
+    expect(r.ok, cmd.t).toBe(true)
+    if (r.ok) expect(JSON.stringify(r.state.fights)).toBe(fights)
+  }
+  for (const cmd of [
+    { t: 'sell', uid: board[0].uid },
+    { t: 'equip', item: 0, uid: board[0].uid },
+    { t: 'move', uid: board[0].uid, to: { zone: 'bench', slot: 5 } },
+    { t: 'move', uid: spare.uid, to: { zone: 'board', row: 3, col: 3 } },
+  ] as const)
+    expect(apply(s, 0, cmd).ok, cmd.t).toBe(false)
+})
+
+test('같은 라운드에 모두 탈락해도 순위가 1위부터 8위까지 한 번씩 나온다', () => {
+  const s = at(4, (p) => ({ hp: 1 + (p.id % 3) }), [...AIS, '8'])
+  const end = advance(advance(s))
+  expect(end.phase).toBe('over')
+  expect(end.players.map((p) => p.place)).toEqual([6, 3, 1, 7, 4, 2, 8, 5])
+  expect(advance(end)).toEqual(end)
+})
+
+test('사람이 탈락하면 판이 끝나고 남은 플레이어는 체력 순이다', () => {
+  const s = at(4, (p) => (p.id === 0 ? { hp: 1 } : { hp: 50 + p.id }))
+  const end = advance(advance(s))
+  expect(end.phase).toBe('over')
+  expect(end.players.map((p) => p.place)).toEqual([8, 7, 6, 5, 4, 3, 2, 1])
+})
+
+test('탈락한 플레이어의 유닛과 진열은 풀로 돌아간다', () => {
+  const s = at(4, (p) => (p.id === 5 ? { hp: 1 } : {}))
+  s.players[5].units = [unit({ zone: 'bench', slot: 0 }, UNITS[0].id, 2)]
+  s.pool[UNITS[0].id] -= 3
+  const after = advance(advance(s))
+  // 약한 유닛 하나로 이길 수도 있으므로 진 경우만 확인한다.
+  expect(stock(after)).toEqual(newPool())
+  if (after.players[5].place) expect(after.players[5]).toMatchObject({ units: [], hp: 0, place: 8 })
+})

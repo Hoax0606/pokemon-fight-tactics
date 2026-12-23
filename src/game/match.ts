@@ -1,10 +1,12 @@
-import { CONFIG } from '../data/config'
-import { unitDef } from '../data/units'
-import { gainXp, income } from './economy'
+import { CONFIG, roundKind } from '../data/config'
+import { VITAMINS } from '../data/items'
+import { unitDef, wildTeam } from '../data/units'
+import { simulate } from './battle/sim'
+import { gainXp, income, lossDamage, nextStreak } from './economy'
 import { combine, equip } from './items'
 import { Rng } from './rng'
-import { newPool, rollShop } from './shop'
-import type { Command, MatchState, Outcome, Player } from './types'
+import { type Pool, newPool, rollShop } from './shop'
+import type { BoardPos, Command, Fight, MatchState, Outcome, Player, Side, Unit } from './types'
 import { addUnit, copies, moveUnit, samePos, sellPrice } from './units'
 
 const reject = (reason: string): Outcome => ({ ok: false, reason })
@@ -105,4 +107,130 @@ export function apply(state: MatchState, playerId: number, cmd: Command): Outcom
       })
     }
   }
+}
+
+/** 레벨보다 적게 배치했으면 벤치 왼쪽부터 채운다. 근접은 앞줄, 원거리는 뒷줄부터 놓는다. */
+function fillBoard(p: Player): Unit[] {
+  let units = p.units
+  const slot = (u: Unit) => (u.pos.zone === 'bench' ? u.pos.slot : -1)
+  const waiting = units.filter((u) => u.pos.zone === 'bench').sort((a, b) => slot(a) - slot(b))
+  for (const u of waiting) {
+    if (units.filter((x) => x.pos.zone === 'board').length >= p.level) break
+    const rows = Array.from({ length: CONFIG.boardRows }, (_, row) => row)
+    if (unitDef(u.defId).stats.range > 1) rows.reverse()
+    const cells = rows.flatMap((row) =>
+      Array.from({ length: CONFIG.boardCols }, (_, col): BoardPos => ({ zone: 'board', row, col })),
+    )
+    const to = cells.find((c) => !units.some((x) => samePos(x.pos, c)))!
+    units = units.map((x) => (x === u ? { ...x, pos: to } : x))
+  }
+  return units
+}
+
+type Pair = Pick<Fight, 'a' | 'b' | 'ghost'>
+
+/** 직전 상대를 되도록 피해 짝을 짓는다. 홀수면 마지막 한 명이 다른 생존자의 복제와 싸운다. */
+function pairUp(players: Player[], rng: Rng): Pair[] {
+  let pairs: Pair[] = []
+  for (let attempt = 0; attempt < 50; attempt++) {
+    const left = [...players]
+    const draw = () => left.splice(rng.int(left.length), 1)[0]
+    pairs = []
+    let repeats = 0
+    while (left.length > 1) {
+      let [a, b] = [draw(), draw()]
+      if (b.human) [a, b] = [b, a]
+      if (a.lastOpponent === b.id || b.lastOpponent === a.id) repeats++
+      pairs.push({ a: a.id, b: b.id, ghost: false })
+    }
+    const [odd] = left
+    if (odd) {
+      const copy = rng.pick(players.filter((p) => p !== odd))
+      if (odd.lastOpponent === copy.id) repeats++
+      pairs.push({ a: odd.id, b: copy.id, ghost: true })
+    }
+    if (!repeats) break
+  }
+  return pairs
+}
+
+function startBattle(state: MatchState): MatchState {
+  const rng = new Rng(state.rng)
+  const players = state.players.map((p) => (p.place === null ? { ...p, units: fillBoard(p) } : p))
+  const fighting = players.filter((p) => p.place === null)
+  const wild = roundKind(state.round) === 'wild'
+  const pairs: Pair[] = wild
+    ? fighting.map((p) => ({ a: p.id, b: null, ghost: false }))
+    : pairUp(fighting, rng)
+  const fights = pairs.map((pair): Fight => {
+    const foe = pair.b === null ? wildTeam(state.round) : players[pair.b].units
+    const me = players[pair.a]
+    return { ...pair, result: simulate({ units: me.units }, { units: foe }, rng.int(0x7fffffff), me.human) }
+  })
+  return { ...state, rng: rng.seed, phase: 'battle', players, fights }
+}
+
+/** 전투 결과를 적용한다. */
+function settle(state: MatchState): MatchState {
+  const rng = new Rng(state.rng)
+  const pvp = roundKind(state.round) === 'pvp'
+  const players = state.players.map((p) => ({ ...p }))
+
+  for (const { a, b, ghost, result } of state.fights) {
+    const sides: [number, Side, number | null][] = [[a, 'a', b]]
+    if (b !== null && !ghost) sides.push([b, 'b', a])
+    for (const [id, side, foe] of sides) {
+      const p = players[id]
+      const won = result.winner === side
+      if (!won) p.hp = Math.max(0, p.hp - lossDamage(state.round, result.survivors[side === 'a' ? 'b' : 'a']))
+      if (pvp) {
+        p.streak = nextStreak(p.streak, won)
+        p.lastOpponent = foe
+        if (won) p.gold += CONFIG.winGold
+      } else if (won && rng.float() < CONFIG.dropChance) {
+        const count = rng.float() < CONFIG.dropSecondChance ? 2 : 1
+        p.items = [...p.items, ...Array.from({ length: count }, () => rng.pick(VITAMINS))]
+      }
+    }
+  }
+
+  // 함께 탈락하면 전투 전 체력이 높은 쪽, 같으면 id가 작은 쪽이 앞선다.
+  const pool: Pool = { ...state.pool }
+  const survivors = players.filter((p) => p.place === null && p.hp > 0)
+  players
+    .filter((p) => p.place === null && p.hp <= 0)
+    .sort((x, y) => state.players[y.id].hp - state.players[x.id].hp || x.id - y.id)
+    .forEach((p, i) => {
+      p.place = survivors.length + 1 + i
+      for (const u of p.units) pool[u.defId] += copies(u)
+      for (const id of p.shop) if (id) pool[id]++
+      p.units = []
+      p.shop = p.shop.map(() => null)
+    })
+
+  const over = survivors.length <= 1 || players.some((p) => p.human && p.place !== null)
+  if (over) survivors.sort((x, y) => y.hp - x.hp || x.id - y.id).forEach((p, i) => (p.place = i + 1))
+  const settled: MatchState = { ...state, rng: rng.seed, players, pool, fights: [] }
+  return over ? { ...settled, phase: 'over' } : nextRound(settled)
+}
+
+function nextRound(state: MatchState): MatchState {
+  const rng = new Rng(state.rng)
+  const round = state.round + 1
+  let pool = state.pool
+  const players = state.players.map((p) => {
+    if (p.place !== null) return p
+    const { level, xp } = gainXp(p.level, p.xp, CONFIG.autoXp)
+    let shop = p.shop
+    if (!p.locked) ({ shop, pool } = rollShop(level, pool, p.shop, rng))
+    return { ...p, level, xp, shop, locked: false, gold: p.gold + income(round, p.gold, p.streak) }
+  })
+  return { ...state, rng: rng.seed, round, phase: 'prep', players, pool, fights: [] }
+}
+
+/** 준비 단계면 전투를 시작하고, 전투 단계면 결과를 적용해 다음 라운드로 간다. */
+export function advance(state: MatchState): MatchState {
+  if (state.phase === 'over') return state
+  if (state.phase === 'battle') return settle(state)
+  return roundKind(state.round) === 'item' ? nextRound(state) : startBattle(state)
 }
