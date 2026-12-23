@@ -1,0 +1,61 @@
+import { expect, test } from 'vitest'
+import { roundKind } from './data/config'
+import { startMatch } from './session'
+import { type MatchView, matchReducer, summarize } from './useMatch'
+
+const start = (): MatchView => matchReducer({ match: null, error: null, notice: null }, { t: 'new', seed: 1 })
+const skipTo = (round: number): MatchView => {
+  let s = start()
+  s = { ...s, match: { ...s.match!, players: s.match!.players.map((p) => ({ ...p, hp: 1e6 })) } }
+  while (s.match!.round < round) {
+    if (roundKind(s.match!.round) === 'item') s = matchReducer(s, { t: 'nextItemRound' })
+    else s = matchReducer(matchReducer(s, { t: 'begin' }), { t: 'finish' })
+  }
+  return s
+}
+
+test('실패한 명령은 판을 그대로 두고 이유를 알려준다', () => {
+  const s = start()
+  const failed = matchReducer(s, { t: 'cmd', cmd: { t: 'sell', uid: 999 } })
+  expect(failed.match).toBe(s.match)
+  expect(failed.error).toBe('없는 유닛입니다')
+  const told = { ...failed, notice: '승리' }
+  expect(matchReducer(told, { t: 'cmd', cmd: { t: 'toggleLock' } })).toMatchObject({ error: null, notice: null })
+})
+
+test('전투 시작을 두 번 보내도 한 번만 진행한다', () => {
+  const once = matchReducer(start(), { t: 'begin' })
+  expect(once.match).toMatchObject({ round: 1, phase: 'battle' })
+  expect(matchReducer(once, { t: 'begin' })).toBe(once)
+  const done = matchReducer(once, { t: 'finish' })
+  expect(done.match).toMatchObject({ round: 2, phase: 'prep' })
+  expect(matchReducer(done, { t: 'finish' })).toBe(done)
+})
+
+test('아이템 라운드는 다음을 눌러야만 넘어간다', () => {
+  const s = skipTo(6)
+  expect(roundKind(6)).toBe('item')
+  expect(matchReducer(s, { t: 'begin' })).toBe(s)
+  const next = matchReducer(s, { t: 'nextItemRound' })
+  expect(next.match).toMatchObject({ round: 7, phase: 'prep' })
+  expect(matchReducer(next, { t: 'nextItemRound' })).toBe(next)
+})
+
+test('불러오기와 그만두기', () => {
+  const match = startMatch(9)
+  const s = matchReducer({ match: null, error: null, notice: null }, { t: 'load', match })
+  expect(s.match).toBe(match)
+  expect(matchReducer(s, { t: 'quit' }).match).toBeNull()
+})
+
+test('라운드가 끝나면 결과를 한 줄로 알려준다', () => {
+  const s = matchReducer(start(), { t: 'begin' })
+  const match = s.match!
+  const result = { ...match.fights[0].result, winner: 'b' as const }
+  const prev = { ...match, fights: [{ ...match.fights[0], a: 0, result }] }
+  const hurt = { ...prev, players: prev.players.map((p) => ({ ...p, hp: p.hp - 3 })) }
+  expect(summarize(prev, hurt)).toBe('패배 · 체력 -3')
+  const won = { ...prev, fights: [{ ...prev.fights[0], result: { ...result, winner: 'a' as const } }] }
+  const gift = { ...won, players: won.players.map((p) => ({ ...p, items: ['hp' as const] })) }
+  expect(summarize(won, gift)).toBe('승리 · 아이템 1개 획득')
+})

@@ -1,0 +1,78 @@
+import { CONFIG } from '../data/config'
+import { unitDef } from '../data/units'
+import type { Command, Player } from '../game/types'
+import { Icon, Portrait, TypeChip } from './bits'
+
+const interest = (gold: number) => Math.min(CONFIG.interestMax, Math.floor(gold / CONFIG.interestPer))
+
+export function Shop({ me, send }: { me: Player; send: (c: Command) => void }) {
+  const max = me.level >= CONFIG.maxLevel
+  const need = CONFIG.xpToNext[me.level - 1]
+  return (
+    <section className="shop" aria-label="상점">
+      <div className="shop-side">
+        <p className="level">
+          <b>레벨 {me.level}</b>
+          <span>{max ? '최대' : `경험치 ${me.xp}/${need}`}</span>
+        </p>
+        <div className="xp-bar">
+          <i style={{ width: `${max ? 100 : (me.xp / need) * 100}%` }} />
+        </div>
+        <button className="btn" disabled={max || me.gold < CONFIG.xpCost} onClick={() => send({ t: 'buyXp' })}>
+          경험치 +{CONFIG.xpGain} <Price value={CONFIG.xpCost} /> <kbd>F</kbd>
+        </button>
+      </div>
+      <ul className="cards">
+        {me.shop.map((id, slot) => {
+          if (!id) return <li key={slot} className="card empty" aria-label="빈 칸" />
+          const def = unitDef(id)
+          const same = me.units.filter((u) => u.defId === id)
+          const merges = same.filter((u) => u.star === 1).length === 2
+          return (
+            <li key={slot}>
+              <button
+                className={`card cost-${def.cost}`}
+                data-poor={me.gold < def.cost}
+                onClick={() => send({ t: 'buy', slot })}
+              >
+                <Portrait defId={id} star={1} />
+                <span className="card-body">
+                  <b>{def.names[0]}</b>
+                  {def.types.map((t) => (
+                    <TypeChip key={t} type={t} />
+                  ))}
+                </span>
+                <span className="card-foot">
+                  <span className="owned">{merges ? '승급 가능' : same.length ? `보유 ${same.length}` : ''}</span>
+                  <Price value={def.cost} />
+                </span>
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+      <div className="shop-side">
+        <p className="gold">
+          <Icon name="coin" />
+          <b aria-label={`${me.gold}골드`}>{me.gold}</b>
+          <span>이자 +{interest(me.gold)}</span>
+        </p>
+        <button className="btn" disabled={me.gold < CONFIG.rerollCost} onClick={() => send({ t: 'reroll' })}>
+          <Icon name="reroll" /> 새로고침 <Price value={CONFIG.rerollCost} /> <kbd>D</kbd>
+        </button>
+        <button className="btn" aria-pressed={me.locked} onClick={() => send({ t: 'toggleLock' })}>
+          <Icon name={me.locked ? 'lock' : 'unlock'} /> {me.locked ? '상점 잠김' : '상점 잠그기'}
+        </button>
+      </div>
+    </section>
+  )
+}
+
+function Price({ value }: { value: number }) {
+  return (
+    <span className="price" aria-label={`${value}골드`}>
+      <Icon name="coin" />
+      {value}
+    </span>
+  )
+}
