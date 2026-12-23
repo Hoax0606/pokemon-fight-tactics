@@ -1,0 +1,66 @@
+import { expect, test } from 'vitest'
+import type { MatchState } from '../game/types'
+import { proceed, startMatch } from '../session'
+import { clearMatch, loadMatch, loadSettings, saveMatch, saveSettings } from './save'
+
+const memory = (init: Record<string, string> = {}) => {
+  const data = new Map(Object.entries(init))
+  return {
+    getItem: (k: string) => data.get(k) ?? null,
+    setItem: (k: string, v: string) => void data.set(k, v),
+    removeItem: (k: string) => void data.delete(k),
+  }
+}
+const fail = () => {
+  throw new DOMException('막힘', 'SecurityError')
+}
+const blocked = { getItem: fail, setItem: fail, removeItem: fail }
+
+test('저장한 판을 불러와 똑같이 이어서 한다', () => {
+  const store = memory()
+  const s = startMatch(7)
+  expect(saveMatch(s, store)).toBe(true)
+  const loaded = loadMatch(store) as MatchState
+  expect(loaded).toEqual(s)
+  expect(proceed(loaded)).toEqual(proceed(s))
+  clearMatch(store)
+  expect(loadMatch(store)).toBe('none')
+})
+
+test('준비 단계만 저장한다', () => {
+  const store = memory()
+  expect(saveMatch(proceed(startMatch(7)), store)).toBe(false)
+  expect(loadMatch(store)).toBe('none')
+})
+
+test('깨졌거나 버전이 다른 저장은 broken이다', () => {
+  const good = startMatch(7)
+  for (const raw of [
+    '{', 'null', '3', '[]', '{"version":1}',
+    JSON.stringify({ ...good, version: 2 }),
+    JSON.stringify({ ...good, players: undefined }),
+    JSON.stringify({ ...good, players: good.players.slice(1) }),
+    JSON.stringify({ ...good, players: good.players.map((p) => ({ ...p, units: [{ defId: '사라진 유닛' }] })) }),
+  ])
+    expect(loadMatch(memory({ 'pft:match': raw })), raw.slice(0, 40)).toBe('broken')
+})
+
+test('설정을 저장하고 잘못된 값은 기본값으로 바꾼다', () => {
+  const store = memory()
+  expect(loadSettings(store)).toEqual({ quality: 'auto', battleSpeed: 1 })
+  expect(saveSettings({ quality: 'low', battleSpeed: 2 }, store)).toBe(true)
+  expect(loadSettings(store)).toEqual({ quality: 'low', battleSpeed: 2 })
+  expect(loadSettings(memory({ 'pft:settings': '{"quality":"초고화질","battleSpeed":2}' }))).toEqual({
+    quality: 'auto', battleSpeed: 2,
+  })
+})
+
+test('저장소가 막혀 있어도 멈추지 않는다', () => {
+  expect(saveMatch(startMatch(7), blocked)).toBe(false)
+  expect(loadMatch(blocked)).toBe('none')
+  expect(() => clearMatch(blocked)).not.toThrow()
+  expect(saveSettings({ quality: 'high', battleSpeed: 1 }, blocked)).toBe(false)
+  expect(loadSettings(blocked)).toEqual({ quality: 'auto', battleSpeed: 1 })
+  // node에는 localStorage가 없거나 막혀 있을 수 있다. 저장소를 넘기지 않아도 안전해야 한다.
+  expect(() => loadSettings()).not.toThrow()
+})
