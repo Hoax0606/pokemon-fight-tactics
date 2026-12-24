@@ -75,7 +75,7 @@ test('불꽃 10: 시작부터 화상, 6초마다 불비, 화상 입은 적은 �
   expect(fields(s, 'firestorm')).toBe(1)
   const hp = foe[0].hp
   near(1000 - hp, 1000 * (val('fire', 5) * EFFECT.firestormEvery + EFFECT.firestormDamage))
-  s.heal(foe[0], 100)
+  s.heal(foe[0], 100, { from: null, cause: 'grass' })
   expect(foe[0].hp).toBe(hp)
 })
 
@@ -257,7 +257,7 @@ test('독: 5번까지 중첩되고 6단계는 회복을 절반으로 줄인다',
   run(s, 1.1)
   near(hp - foe[0].hp, val('poison', 3) * EFFECT.poisonMaxStacks)
   const now = foe[0].hp
-  s.heal(foe[0], 100)
+  s.heal(foe[0], 100, { from: null, cause: 'grass' })
   near(foe[0].hp - now, 100 * EFFECT.poisonHeal)
 })
 

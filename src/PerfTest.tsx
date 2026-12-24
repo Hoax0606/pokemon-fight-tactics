@@ -19,7 +19,7 @@ function stressFight(): Fight {
     const row = Math.floor(n / 7)
     return {
       t: 0, k: 'spawn', id, side: a ? 'a' : 'b', defId: UNITS[id % UNITS.length].id, star: ((id % 3) + 1) as Star,
-      at: { r: a ? 4 + row : 3 - row, c: n % 7 }, hp: 1000, scale: 1, clone: false,
+      at: { r: a ? 4 + row : 3 - row, c: n % 7 }, hp: 1000, scale: 1, clone: false, items: [],
     }
   })
   const end = ((WARMUP + MEASURE) / 1000 + 3) * CONFIG.tickRate

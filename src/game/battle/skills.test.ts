@@ -358,7 +358,7 @@ test('바디프레스는 방어가 높을수록 아프다', () => {
 test('베놈트랩은 이미 독에 걸려 있던 적만 약하게 한다', () => {
   const s = duel(team(MELEE), team(MELEE, MELEE))
   const [, clean, sick] = s.fighters
-  s.addPoison(sick, 1, EFFECT.skillPoison)
+  s.addPoison(sick, 1, EFFECT.skillPoison, null)
   use(s, skill('salazzle'))
   expect(s.statOf(clean, 'atk')).toBe(clean.stats.atk)
   expect(s.statOf(sick, 'atk')).toBeCloseTo(sick.stats.atk * 0.75)
@@ -490,7 +490,7 @@ test('번개펀치 동안 공격이 더 아프고 기력이 차지 않는다', (
 test('섀도스틸은 보호막과 공격력을 옮긴다', () => {
   const s = duel(team('marshadow'))
   const [src, dst] = s.fighters
-  s.addShield(dst, 100)
+  s.addShield(dst, 100, { from: null, cause: 'skill' })
   const [mine, theirs] = [s.statOf(src, 'atk'), s.statOf(dst, 'atk')]
   s.useSkill(src, 1)
   expect([src.shield, dst.shield]).toEqual([100, 0])

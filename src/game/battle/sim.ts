@@ -3,7 +3,7 @@ import { EFFECT } from '../../data/synergies'
 import { unitDef } from '../../data/units'
 import { COLS, ROWS, distance, neighbors, toBattleHex } from '../hex'
 import { Rng } from '../rng'
-import type { BattleEvent, BattleResult, BattleSetup, Hex, ModStat, Side, Star, StatMod, Stats, Status, TypeId, Unit } from '../types'
+import type { BattleEvent, BattleResult, BattleSetup, Hex, HpKind, ItemId, ModStat, Side, Source, Star, StatMod, Stats, Status, TypeId, Unit } from '../types'
 import { unitStats } from '../units'
 import { countTypes, tierOf } from '../synergy'
 import { castSkill } from './skills'
@@ -18,6 +18,7 @@ export interface Fighter {
   defId: string
   star: Star
   types: TypeId[]
+  items: ItemId[]
   at: Hex
   alive: boolean
   clone: boolean
@@ -31,7 +32,7 @@ export interface Fighter {
   target: number | null
   /** 다음에 행동할 수 있는 틱 */
   nextAttack: number
-  statuses: Partial<Record<Status, { until: number; power: number }>>
+  statuses: Partial<Record<Status, { until: number; power: number; from: number | null }>>
   stacks: Record<string, number>
   /** 기술로 바뀐 능력치 */
   mods: { key: string; stat: ModStat; add: number; mult: number; until: number }[]
@@ -51,7 +52,7 @@ function toFighter(unit: Unit, side: Side, id: number): Fighter {
   const def = unitDef(unit.defId)
   const stats = unitStats(unit)
   return {
-    id, side, defId: unit.defId, star: unit.star, types: def.types,
+    id, side, defId: unit.defId, star: unit.star, types: def.types, items: unit.items,
     at: toBattleHex(unit.pos, side),
     alive: true, clone: false,
     hp: stats.hp, maxHp: stats.hp, shield: 0,
@@ -112,7 +113,7 @@ export class Sim {
   private emitSpawn(f: Fighter): void {
     this.emit({
       k: 'spawn', id: f.id, side: f.side, defId: f.defId, star: f.star, at: f.at,
-      hp: f.maxHp, scale: f.scale, clone: f.clone,
+      hp: f.maxHp, scale: f.scale, clone: f.clone, items: f.items,
     })
     if (f.mana > 0) this.emit({ k: 'mana', id: f.id, mana: f.mana })
   }
@@ -189,8 +190,8 @@ export class Sim {
     return (f.statuses[status]?.until ?? 0) > this.tick
   }
 
-  /** 걸렸으면 true */
-  addStatus(dst: Fighter, status: Status, ticks: number, power: number): boolean {
+  /** 걸렸으면 true. from은 화상과 독이 누구의 피해인지 남기는 데 쓴다. */
+  addStatus(dst: Fighter, status: Status, ticks: number, power: number, from: number | null = null): boolean {
     if (!dst.alive) return false
     if (DEBUFFS.includes(status)) {
       if (this.has(dst, 'immune') || this.has(dst, 'invuln')) return false
@@ -205,13 +206,14 @@ export class Sim {
     dst.statuses[status] = {
       until: Math.max(old?.until ?? 0, this.tick + ticks),
       power: Math.max(old?.power ?? 0, power),
+      from: old && old.power > power ? old.from : from,
     }
     return true
   }
 
-  addPoison(dst: Fighter, stacks: number, power: number): void {
+  addPoison(dst: Fighter, stacks: number, power: number, from: number | null): void {
     if (!this.has(dst, 'poison')) dst.stacks.poison = 0
-    this.addStatus(dst, 'poison', seconds(EFFECT.poisonSeconds), power)
+    this.addStatus(dst, 'poison', seconds(EFFECT.poisonSeconds), power, from)
     if (this.has(dst, 'poison')) dst.stacks.poison = Math.min(EFFECT.poisonMaxStacks, (dst.stacks.poison ?? 0) + stacks)
   }
 
@@ -233,7 +235,7 @@ export class Sim {
     if (shield > 0) {
       dst.shield = 0
       this.emitHp(dst, 0)
-      this.addShield(src, shield)
+      this.addShield(src, shield, { from: src.id, cause: 'skill' })
     }
     if (!dst.alive || this.has(dst, 'immune')) return
     this.addMod(src, key, { stat: 'atk', add: this.statOf(dst, 'atk') * ratio })
@@ -276,26 +278,30 @@ export class Sim {
     this.emit({ k: 'mana', id: f.id, mana })
   }
 
-  private emitHp(f: Fighter, delta: number, crit = false): void {
-    this.emit({ k: 'hp', id: f.id, hp: f.hp, shield: f.shield, delta, crit })
+  private emitHp(f: Fighter, delta: number, crit = false, source?: Source, kind: HpKind = 'true', amount = 0): void {
+    const by = source && { from: source.from, cause: source.cause, kind, amount }
+    this.emit({ k: 'hp', id: f.id, hp: f.hp, shield: f.shield, delta, crit, by })
   }
 
-  addShield(dst: Fighter, amount: number): void {
+  addShield(dst: Fighter, amount: number, source: Source): void {
     if (!dst.alive || amount <= 0) return
     dst.shield += amount
-    this.emitHp(dst, 0)
+    this.emitHp(dst, 0, false, source, 'shield', amount)
   }
 
-  heal(dst: Fighter, amount: number): void {
+  heal(dst: Fighter, amount: number, source: Source): void {
     this.eachSynergy(other(dst.side), (e, tier) => (amount *= e.foeHeal?.(this, tier, dst) ?? 1))
     const gained = Math.min(amount, dst.maxHp - dst.hp)
     if (!dst.alive || gained <= 0) return
     dst.hp += gained
-    this.emitHp(dst, gained)
+    this.emitHp(dst, gained, false, source, 'heal', gained)
   }
 
   /** 줄어든 보호막과 체력의 합을 돌려준다. pierce는 무시하는 방어 비율이다. */
-  hit(src: Fighter | null, dst: Fighter, raw: number, kind: DamageKind, crit = false, pierce = 0): number {
+  hit(
+    src: Fighter | null, dst: Fighter, raw: number, kind: DamageKind, crit = false, pierce = 0,
+    source: Source = { from: src?.id ?? null, cause: 'attack' },
+  ): number {
     if (!dst.alive || this.has(dst, 'invuln')) return 0
     if (src && dst.stacks.block) {
       dst.stacks.block--
@@ -310,7 +316,7 @@ export class Sim {
     const lost = Math.min(dst.hp, amount - absorbed)
     dst.shield -= absorbed
     dst.hp -= lost
-    this.emitHp(dst, -amount, crit)
+    this.emitHp(dst, -amount, crit, source, kind === 'reflect' ? 'true' : kind, absorbed + lost)
     if (dst.hp <= 0) {
       this.defeat(dst)
       return absorbed + lost
@@ -318,7 +324,7 @@ export class Sim {
     this.gainMana(dst, Math.min(CONFIG.manaOnHitMax, (lost / dst.maxHp) * CONFIG.manaOnHitScale))
     const broke = absorbed > 0 && dst.shield === 0
     this.eachEffect(dst, (e, tier) => e.whenHit?.(this, tier, dst, src, amount, broke))
-    if (src) this.eachEffect(src, (e, tier) => dst.alive && e.afterHit?.(this, tier, dst))
+    if (src) this.eachEffect(src, (e, tier) => dst.alive && e.afterHit?.(this, tier, dst, src))
     return absorbed + lost
   }
 
@@ -327,7 +333,15 @@ export class Sim {
     const lost = Math.min(f.hp - 1, amount)
     if (!f.alive || lost <= 0) return
     f.hp -= lost
-    this.emitHp(f, -lost)
+    this.emitHp(f, -lost, false, { from: f.id, cause: 'recoil' }, 'true', lost)
+  }
+
+  /** 남은 체력과 상관없이 바로 쓰러뜨린다. */
+  execute(dst: Fighter, source: Source): void {
+    const amount = dst.hp + dst.shield
+    dst.hp = dst.shield = 0
+    this.emitHp(dst, -amount, false, source, 'true', amount)
+    this.defeat(dst)
   }
 
   /** 되살리는 효과가 없으면 쓰러뜨린다. */
@@ -368,9 +382,9 @@ export class Sim {
     this.gainMana(src, CONFIG.manaPerAttack)
     if (miss) return
     this.hit(src, dst, this.statOf(src, 'atk') * (crit ? CONFIG.critMult : 1), 'physical', crit)
-    if ((src.stacks.onHitUntil ?? 0) > this.tick) this.hit(src, dst, src.stacks.onHit, 'special')
+    if ((src.stacks.onHitUntil ?? 0) > this.tick) this.hit(src, dst, src.stacks.onHit, 'special', false, 0, { from: src.id, cause: 'skill' })
     if (dst.alive && (dst.stacks.thornsUntil ?? 0) > this.tick && distance(src.at, dst.at) <= 1)
-      this.hit(dst, src, dst.stacks.thorns, 'special')
+      this.hit(dst, src, dst.stacks.thorns, 'special', false, 0, { from: dst.id, cause: 'skill' })
     if (src.alive) this.eachEffect(src, (e, tier) => e.onAttack?.(this, tier, src, dst))
   }
 
@@ -391,8 +405,8 @@ export class Sim {
     if (this.tick === 0 || this.tick % CONFIG.tickRate) return
     for (const f of this.fighters) {
       const { burn, poison } = f.statuses
-      if (burn) this.hit(null, f, f.maxHp * burn.power, 'true')
-      if (poison) this.hit(null, f, poison.power * f.stacks.poison, 'true')
+      if (burn) this.hit(null, f, f.maxHp * burn.power, 'true', false, 0, { from: burn.from, cause: 'burn' })
+      if (poison) this.hit(null, f, poison.power * f.stacks.poison, 'true', false, 0, { from: poison.from, cause: 'poison' })
     }
   }
 

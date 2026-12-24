@@ -51,7 +51,7 @@ test('탭이 오래 숨겨졌다 돌아와도 0.1초만 진행한다', () => {
 const NEAR = UNITS.find((u) => u.stats.range === 1)!.id
 const FAR = UNITS.find((u) => u.stats.range > 1)!.id
 const stand = (id: number, side: 'a' | 'b', r: number, c: number, defId = NEAR): BattleEvent => ({
-  t: 0, k: 'spawn', id, side, defId, star: 1, at: { r, c }, hp: 100, scale: 1, clone: false,
+  t: 0, k: 'spawn', id, side, defId, star: 1, at: { r, c }, hp: 100, scale: 1, clone: false, items: [],
 })
 const gap = (p: BattlePlayer, i: number, j: number) => {
   const [a, b] = [p.views.get(i)!, p.views.get(j)!]
@@ -126,7 +126,7 @@ test('이름이 바뀌지 않는 승급만 크기를 키운다', () => {
 
 test('싸울 때는 상대 쪽을, 움직일 때는 가는 쪽을 본다', () => {
   const spawn = (id: number, side: 'a' | 'b', at: { r: number; c: number }): BattleEvent => ({
-    t: 0, k: 'spawn', id, side, defId: UNITS[0].id, star: 1, at, hp: 100, scale: 1, clone: false,
+    t: 0, k: 'spawn', id, side, defId: UNITS[0].id, star: 1, at, hp: 100, scale: 1, clone: false, items: [],
   })
   const p = new BattlePlayer([
     spawn(0, 'a', { r: 4, c: 3 }),

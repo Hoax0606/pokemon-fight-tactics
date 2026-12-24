@@ -1,7 +1,7 @@
 import { EFFECT, SYNERGIES } from '../../data/synergies'
 import { unitDef } from '../../data/units'
 import { ROWS, distance } from '../hex'
-import type { Hex, SkillStep } from '../types'
+import type { Hex, SkillStep, Source } from '../types'
 import { starScale } from '../units'
 import { aimAt, aimsAtFoes } from './aim'
 import { DEBUFFS, type Fighter, type Sim, seconds } from './sim'
@@ -73,6 +73,7 @@ function runStep(s: Sim, src: Fighter, dst: Fighter, step: SkillStep, scale: num
   // 지금 공격력에 별 배율이 이미 들어 있다.
   const physical = (n: number) => n * (s.statOf(src, 'atk') / unitDef(src.defId).stats.atk) * scale
   const { pierce = 0, thorns, onHit } = step
+  const source: Source = { from: src.id, cause: 'skill' }
   // 범위가 넓어져 여럿을 때려도 한 번만 뛴다.
   if (step.move && !order) relocate(s, src, dst, step)
   const own = (step.ofMaxHp ?? 0) * src.maxHp + (step.plusDef ?? 0) * s.statOf(src, 'def')
@@ -83,21 +84,21 @@ function runStep(s: Sim, src: Fighter, dst: Fighter, step: SkillStep, scale: num
     if (!to) break
     const more = bonusOf(src, to, step, order, s)
     let dealt = 0
-    if (hurt) dealt += s.hit(src, to, hurt * more, 'physical', false, pierce)
-    if (step.special) dealt += s.hit(src, to, special(step.special) * more, 'special', false, pierce)
-    if (step.drain) s.heal(src, dealt * step.drain)
+    if (hurt) dealt += s.hit(src, to, hurt * more, 'physical', false, pierce, source)
+    if (step.special) dealt += s.hit(src, to, special(step.special) * more, 'special', false, pierce, source)
+    if (step.drain) s.heal(src, dealt * step.drain, source)
   }
-  if (step.heal) s.heal(dst, special(step.heal))
-  if (step.healOfMaxHp) s.heal(dst, dst.maxHp * step.healOfMaxHp * scale)
-  if (step.shield) s.addShield(dst, special(step.shield))
+  if (step.heal) s.heal(dst, special(step.heal), source)
+  if (step.healOfMaxHp) s.heal(dst, dst.maxHp * step.healOfMaxHp * scale, source)
+  if (step.shield) s.addShield(dst, special(step.shield), source)
   const status = step.eachStatus ? step.eachStatus[order] : step.status
   if (status) {
     const power = status.name === 'burn' ? dotPower(s, src, 'fire', EFFECT.skillBurn) : (status.power ?? 0) * (step.repeat?.ramp ? nth : 1)
-    if (s.addStatus(dst, status.name, seconds(status.secs), power) && status.name === 'taunt') dst.stacks.tauntBy = src.id
+    if (s.addStatus(dst, status.name, seconds(status.secs), power, src.id) && status.name === 'taunt') dst.stacks.tauntBy = src.id
   }
   if (sick || !step.onlyPoisoned) for (const mod of step.mods ?? []) s.addMod(dst, key, mod)
   if (step.mana) s.gainMana(dst, step.mana)
-  if (step.poison) s.addPoison(dst, step.poison, dotPower(s, src, 'poison', EFFECT.skillPoison))
+  if (step.poison) s.addPoison(dst, step.poison, dotPower(s, src, 'poison', EFFECT.skillPoison), src.id)
   if (step.block) dst.stacks.block = step.block
   if (thorns) [dst.stacks.thorns, dst.stacks.thornsUntil] = [special(thorns.special), s.tick + seconds(thorns.secs)]
   if (onHit) [dst.stacks.onHit, dst.stacks.onHitUntil] = [special(onHit.special), s.tick + seconds(onHit.secs)]

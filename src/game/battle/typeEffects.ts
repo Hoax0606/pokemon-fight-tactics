@@ -14,7 +14,7 @@ export interface TypeEffect {
   /** 주는 피해의 배율 */
   damage?(tier: number, dst: Fighter): number
   /** 피해를 준 뒤 (대상이 살아 있을 때) */
-  afterHit?(s: Sim, tier: number, dst: Fighter): void
+  afterHit?(s: Sim, tier: number, dst: Fighter, src: Fighter): void
   /** 피해를 받은 뒤 (자신이 살아 있을 때) */
   whenHit?(s: Sim, tier: number, dst: Fighter, src: Fighter | null, dealt: number, shieldBroke: boolean): void
   /** 어느 쪽이든 유닛이 완전히 쓰러진 뒤 */
@@ -44,19 +44,19 @@ export const TYPE_EFFECTS: Record<TypeId, TypeEffect> = {
     onStart(s, side, tier) {
       if (tier >= 4) for (const f of s.foes(side)) s.addStatus(f, 'burn', FOREVER, value('fire', tier))
     },
-    onAttack(s, tier, _src, dst) {
-      s.addStatus(dst, 'burn', seconds(EFFECT.burnSeconds), value('fire', tier))
+    onAttack(s, tier, src, dst) {
+      s.addStatus(dst, 'burn', seconds(EFFECT.burnSeconds), value('fire', tier), src.id)
     },
     onTick(s, side, tier) {
       if (tier < 5 || !every(s, EFFECT.firestormEvery)) return
       s.emit({ k: 'field', effect: 'firestorm', side })
-      for (const f of s.foes(side)) s.hit(null, f, f.maxHp * EFFECT.firestormDamage, 'true')
+      for (const f of s.foes(side)) s.hit(null, f, f.maxHp * EFFECT.firestormDamage, 'true', false, 0, { from: null, cause: 'fire' })
     },
     onDeath(s, side, tier, dead) {
       if (tier < 3 || dead.side === side || !s.has(dead, 'burn')) return
       for (const f of s.foes(side))
         if (distance(f.at, dead.at) <= EFFECT.burnSpreadRadius)
-          s.addStatus(f, 'burn', seconds(EFFECT.burnSeconds), value('fire', tier))
+          s.addStatus(f, 'burn', seconds(EFFECT.burnSeconds), value('fire', tier), dead.statuses.burn!.from)
     },
     foeHeal: (s, tier, foe) => (tier >= 5 && s.has(foe, 'burn') ? 0 : 1),
   },
@@ -69,7 +69,7 @@ export const TYPE_EFFECTS: Record<TypeId, TypeEffect> = {
         .filter((f) => f !== dst)
         .sort((x, y) => distance(x.at, dst.at) - distance(y.at, dst.at) || x.id - y.id)
       for (const f of others.slice(0, value('electric', tier))) {
-        s.hit(src, f, s.statOf(src, 'atk') * EFFECT.boltDamage, 'special')
+        s.hit(src, f, s.statOf(src, 'atk') * EFFECT.boltDamage, 'special', false, 0, { from: src.id, cause: 'electric' })
         if (tier >= 2) s.addStatus(f, 'stun', seconds(EFFECT.boltStun), 0)
       }
     },
@@ -77,7 +77,7 @@ export const TYPE_EFFECTS: Record<TypeId, TypeEffect> = {
   fighting: {
     onAttack(s, tier, src, dst) {
       const n = src.stacks.fighting ?? 0
-      if (tier >= 3 && n >= EFFECT.fightingMaxStacks) s.hit(src, dst, s.statOf(src, 'atk'), 'physical')
+      if (tier >= 3 && n >= EFFECT.fightingMaxStacks) s.hit(src, dst, s.statOf(src, 'atk'), 'physical', false, 0, { from: src.id, cause: 'fighting' })
       src.stacks.fighting = Math.min(EFFECT.fightingMaxStacks, n + 1)
     },
     haste: (tier, f) => (f.stacks.fighting ?? 0) * value('fighting', tier),
@@ -98,8 +98,8 @@ export const TYPE_EFFECTS: Record<TypeId, TypeEffect> = {
   },
   dark: {
     damage: (tier, dst) => (dst.hp <= dst.maxHp * EFFECT.darkBelow ? 1 + value('dark', tier) : 1),
-    afterHit(s, tier, dst) {
-      if (tier >= 3 && dst.hp <= dst.maxHp * EFFECT.darkExecute) s.defeat(dst)
+    afterHit(s, tier, dst, src) {
+      if (tier >= 3 && dst.hp <= dst.maxHp * EFFECT.darkExecute) s.execute(dst, { from: src.id, cause: 'dark' })
     },
   },
   flying: {
@@ -119,14 +119,14 @@ export const TYPE_EFFECTS: Record<TypeId, TypeEffect> = {
         f.stats.spDef += value('steel', tier)
       }
     },
-    whenHit(s, tier, _dst, src, dealt) {
+    whenHit(s, tier, dst, src, dealt) {
       // 공격자를 null로 넘겨 반사가 다시 반사되지 않게 한다.
-      if (tier >= 3 && src) s.hit(null, src, dealt * EFFECT.steelReflect, 'reflect')
+      if (tier >= 3 && src) s.hit(null, src, dealt * EFFECT.steelReflect, 'reflect', false, 0, { from: dst.id, cause: 'steel' })
     },
   },
   rock: {
     onStart(s, _side, tier, own) {
-      for (const f of own) s.addShield(f, f.maxHp * value('rock', tier))
+      for (const f of own) s.addShield(f, f.maxHp * value('rock', tier), { from: null, cause: 'rock' })
     },
     whenHit(s, tier, dst, _src, _dealt, shieldBroke) {
       if (tier < 3 || !shieldBroke || dst.stacks.rock) return
@@ -152,8 +152,8 @@ export const TYPE_EFFECTS: Record<TypeId, TypeEffect> = {
         for (const f of tier >= 3 ? s.team(side) : own) {
           const amount = f.maxHp * value('grass', tier)
           const extra = amount - (f.maxHp - f.hp)
-          s.heal(f, amount)
-          if (tier >= 2) s.addShield(f, Math.min(extra, f.maxHp * EFFECT.grassShieldMax - f.shield))
+          s.heal(f, amount, { from: null, cause: 'grass' })
+          if (tier >= 2) s.addShield(f, Math.min(extra, f.maxHp * EFFECT.grassShieldMax - f.shield), { from: null, cause: 'grass' })
         }
       if (tier >= 4 && once(s, EFFECT.treeAt)) {
         s.emit({ k: 'field', effect: 'tree', side })
@@ -175,7 +175,7 @@ export const TYPE_EFFECTS: Record<TypeId, TypeEffect> = {
       if (tier < 4 || !every(s, EFFECT.tidalEvery)) return
       s.emit({ k: 'field', effect: 'tidal', side })
       for (const f of s.foes(side)) {
-        s.hit(null, f, f.maxHp * EFFECT.tidalDamage, 'true')
+        s.hit(null, f, f.maxHp * EFFECT.tidalDamage, 'true', false, 0, { from: null, cause: 'water' })
         if (tier >= 5) s.addStatus(f, 'stun', seconds(EFFECT.tidalStun), 0)
       }
     },
@@ -202,9 +202,9 @@ export const TYPE_EFFECTS: Record<TypeId, TypeEffect> = {
     },
   },
   poison: {
-    onAttack(s, tier, _src, dst) {
+    onAttack(s, tier, src, dst) {
       if (!s.has(dst, 'poison')) dst.stacks.poison = 0
-      s.addStatus(dst, 'poison', seconds(EFFECT.poisonSeconds), value('poison', tier))
+      s.addStatus(dst, 'poison', seconds(EFFECT.poisonSeconds), value('poison', tier), src.id)
       if (s.has(dst, 'poison')) dst.stacks.poison = Math.min(EFFECT.poisonMaxStacks, dst.stacks.poison + 1)
     },
     foeHeal: (s, tier, foe) => (tier >= 3 && s.has(foe, 'poison') ? EFFECT.poisonHeal : 1),

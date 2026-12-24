@@ -183,13 +183,24 @@ export interface Hex {
 /** root는 걷지 못함, taunt는 건 유닛만 노림, immune은 상태이상 면역이다. */
 export type Status = 'burn' | 'poison' | 'slow' | 'stun' | 'root' | 'taunt' | 'invuln' | 'immune'
 
+/** 체력이 바뀐 까닭. 타입 이름은 그 시너지의 효과이고, poison은 독 피해다. */
+export type Cause = 'attack' | 'skill' | 'burn' | 'recoil' | TypeId
+export type HpKind = 'physical' | 'special' | 'true' | 'heal' | 'shield'
+
+/** from이 null이면 유닛이 아니라 시너지가 준 것이다. */
+export interface Source {
+  from: number | null
+  cause: Cause
+}
+
 /** t는 전투 시작부터 센 틱이다. */
 export type BattleEvent = { t: number } & (
-  | { k: 'spawn'; id: number; side: Side; defId: string; star: Star; at: Hex; hp: number; scale: number; clone: boolean }
+  | { k: 'spawn'; id: number; side: Side; defId: string; star: Star; at: Hex; hp: number; scale: number; clone: boolean; items: ItemId[] }
   | { k: 'move'; id: number; to: Hex; ticks: number }
   | { k: 'attack'; id: number; target: number; miss: boolean }
   | { k: 'cast'; id: number; targets: number[] }
-  | { k: 'hp'; id: number; hp: number; shield: number; delta: number; crit: boolean }
+  /** by.amount는 실제로 바뀐 양이고, 빼앗겨 사라진 보호막에는 by가 없다. */
+  | { k: 'hp'; id: number; hp: number; shield: number; delta: number; crit: boolean; by?: Source & { kind: HpKind; amount: number } }
   | { k: 'mana'; id: number; mana: number }
   | { k: 'status'; id: number; status: Status; on: boolean }
   | { k: 'death'; id: number }
