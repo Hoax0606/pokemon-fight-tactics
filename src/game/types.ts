@@ -19,10 +19,24 @@ export interface Stats {
   range: number
 }
 
-export interface SkillDef {
-  kind: 'strike' | 'blast' | 'shield' | 'heal'
-  power: number
-  radius: number
+/** 기술 한 단계가 닿는 유닛 */
+export type Aim = 'target' | 'splash' | 'self' | 'lowAllies'
+
+export interface SkillStep {
+  aim: Aim
+  /** splash는 반경, lowAllies는 마릿수. 기본 1 */
+  n?: number
+  physical?: number
+  special?: number
+  heal?: number
+  shield?: number
+}
+
+export interface Skill {
+  name: string
+  mana: number
+  text: string
+  steps: SkillStep[]
 }
 
 export interface UnitDef {
@@ -34,7 +48,7 @@ export interface UnitDef {
   types: TypeId[]
   cost: Cost
   stats: Stats
-  skill: SkillDef
+  skill: Skill
 }
 
 export type BoardPos = { zone: 'board'; row: number; col: number }

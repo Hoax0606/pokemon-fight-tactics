@@ -1,10 +1,11 @@
-import type { Cost, SkillDef, TypeId, Unit, UnitDef } from '../game/types'
+import type { Cost, TypeId, Unit, UnitDef } from '../game/types'
 import { CONFIG, cycle } from './config'
+import { type PlaceholderKind, SKILLS, placeholder } from './skills'
 
 type Reach = 'near' | 'far'
 
 /** 시즌 1 명단: id, 코스트, 타입, 진화 순서대로 이름:도감 번호, 사거리, 기술. 명단과 코스트는 사용자가 정했고 사거리와 기술은 [임시] */
-const SEASON: [string, Cost, string, string, Reach, SkillDef['kind']][] = [
+const SEASON: [string, Cost, string, string, Reach, PlaceholderKind][] = [
   ['infernape', 1, 'fire/fighting', '불꽃숭이:0390 파이숭이:0391 초염몽:0392', 'near', 'strike'],
   ['swellow', 1, 'normal/flying', '테일로:0276 스왈로:0277', 'near', 'strike'],
   ['blastoise', 1, 'water', '꼬부기:0007 어니부기:0008 거북왕:0009', 'near', 'shield'],
@@ -78,6 +79,7 @@ export const UNITS: UnitDef[] = SEASON.map(([id, cost, types, line, reach, kind]
   const melee = reach === 'near'
   const grow = 1 + 0.15 * (cost - 1)
   const guard = melee ? 40 : 20
+  const skill = SKILLS[id] ?? placeholder(kind)
   const forms = line.split(' ').map((form) => form.split(':'))
   return {
     id,
@@ -93,10 +95,10 @@ export const UNITS: UnitDef[] = SEASON.map(([id, cost, types, line, reach, kind]
       spDef: guard,
       atkSpeed: 0.7,
       manaStart: 0,
-      manaMax: 60,
+      manaMax: skill.mana,
       range: melee ? 1 : 4,
     },
-    skill: { kind, power: 200, radius: kind === 'blast' ? 1 : 0 },
+    skill,
   }
 })
 

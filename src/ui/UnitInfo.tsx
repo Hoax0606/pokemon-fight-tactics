@@ -1,16 +1,10 @@
 import { itemName } from '../data/items'
 import { unitDef } from '../data/units'
-import type { Unit, UnitDef } from '../game/types'
-import { sellPrice, starScale, unitStats } from '../game/units'
+import { skillText } from '../game/skillText'
+import type { Unit } from '../game/types'
+import { sellPrice, unitStats } from '../game/units'
 import { ItemTile, itemText } from './Items'
 import { Portrait, Stars, TypeChip, reachOf } from './bits'
-
-function skillText({ skill }: UnitDef, amount: number): string {
-  const n = Math.round(amount)
-  if (skill.kind === 'shield') return `자신에게 ${n} 보호막`
-  if (skill.kind === 'heal') return `가장 다친 아군의 체력 ${n} 회복`
-  return skill.radius ? `대상과 주변 ${skill.radius}칸의 적에게 특수 피해 ${n}` : `대상에게 특수 피해 ${n}`
-}
 
 export function UnitInfo({ unit, onSell }: { unit: Unit | null; onSell?: () => void }) {
   if (!unit)
@@ -56,7 +50,7 @@ export function UnitInfo({ unit, onSell }: { unit: Unit | null; onSell?: () => v
         ))}
       </dl>
       <p className="skill">
-        <b>기술</b> {skillText(def, def.skill.power * (s.spAtk / 100) * starScale(unit.star))}
+        <b>기술</b> {skillText(unit)}
       </p>
       {unit.items.length > 0 && (
         <ul className="equipped" aria-label="장착한 아이템">
