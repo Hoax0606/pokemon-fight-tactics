@@ -2,7 +2,7 @@ import { ROWS, distance } from '../hex'
 import type { Aim, Hex, SkillStep } from '../types'
 import type { Fighter, Sim } from './sim'
 
-const FRIENDLY: Aim[] = ['self', 'besideAllies', 'lowAllies']
+const FRIENDLY: Aim[] = ['self', 'allies', 'besideAllies', 'lowAllies', 'strongAllies']
 
 /** 적을 노리는 단계면 true */
 export const aimsAtFoes = ({ aim }: SkillStep): boolean => !FRIENDLY.includes(aim)
@@ -11,13 +11,15 @@ export const aimsAtFoes = ({ aim }: SkillStep): boolean => !FRIENDLY.includes(ai
 export function aimAt(s: Sim, src: Fighter, step: SkillStep, extraRadius: number): Fighter[] {
   const n = step.n ?? 1
   if (step.aim === 'self') return [src]
+  if (step.aim === 'allies') return s.team(src.side)
+  if (step.aim === 'strongAllies') return strongest(s, s.team(src.side), n)
   if (step.aim === 'besideAllies') return s.team(src.side).filter((f) => distance(f.at, src.at) <= n)
   if (step.aim === 'lowAllies')
     return s.team(src.side).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp).slice(0, n)
   const main = s.targetOf(src)
   if (!main) return []
   const foes = s.foes(src.side)
-  const hit = pick(src, main, foes, step.aim, n)
+  const hit = pick(s, src, main, foes, step.aim, n)
   if (!extraRadius) return hit
   return [...hit, ...foes.filter((f) => !hit.includes(f) && hit.some((h) => distance(f.at, h.at) <= extraRadius))]
 }
@@ -26,9 +28,10 @@ const byDistance = (list: Fighter[], from: Hex) =>
   [...list].sort((a, b) => distance(a.at, from) - distance(b.at, from) || a.id - b.id)
 
 /** 기본값이 공격 50, 특수공격 100이라 절반으로 맞춰 견준다. */
-const strength = (f: Fighter) => Math.max(f.stats.atk, f.stats.spAtk / 2)
-export const strongest = (list: Fighter[], n: number) =>
-  [...list].sort((a, b) => strength(b) - strength(a) || a.id - b.id).slice(0, n)
+function strongest(s: Sim, list: Fighter[], n: number): Fighter[] {
+  const strength = (f: Fighter) => Math.max(s.statOf(f, 'atk'), s.statOf(f, 'spAtk') / 2)
+  return [...list].sort((a, b) => strength(b) - strength(a) || a.id - b.id).slice(0, n)
+}
 
 /** 붙은 두 줄 가운데 적이 가장 많은 곳. 같으면 from에 가까운 줄 */
 function crowdedRows(from: Hex, foes: Fighter[]): Fighter[] {
@@ -42,7 +45,7 @@ function crowdedRows(from: Hex, foes: Fighter[]): Fighter[] {
   return within(best)
 }
 
-function pick(src: Fighter, main: Fighter, foes: Fighter[], aim: Aim, n: number): Fighter[] {
+function pick(s: Sim, src: Fighter, main: Fighter, foes: Fighter[], aim: Aim, n: number): Fighter[] {
   const others = foes.filter((f) => f !== main)
   switch (aim) {
     case 'splash':
@@ -60,7 +63,7 @@ function pick(src: Fighter, main: Fighter, foes: Fighter[], aim: Aim, n: number)
     case 'rows':
       return crowdedRows(src.at, foes)
     case 'strongFoes':
-      return strongest(foes, n)
+      return strongest(s, foes, n)
     case 'allFoes':
       return foes
     case 'line':

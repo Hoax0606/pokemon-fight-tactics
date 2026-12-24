@@ -19,16 +19,18 @@ export function runSkill(s: Sim, src: Fighter, steps: SkillStep[], scale: number
   // 곁의 적만 노리는 단계는 비어도 된다.
   if (steps.some(aimsAtFoes) && !s.targetOf(src)) return
   s.emit({ k: 'cast', id: src.id, targets: [...new Set(plan.flatMap(([, targets]) => targets.map((f) => f.id)))] })
-  for (const [step, targets] of plan) targets.forEach((dst, order) => runStep(s, src, dst, step, scale, order))
+  plan.forEach(([step, targets], i) => targets.forEach((dst, order) => runStep(s, src, dst, step, scale, order, `${src.id}:${i}`)))
 }
 
-/** order는 이 단계의 몇 번째 대상인지 */
-function runStep(s: Sim, src: Fighter, dst: Fighter, step: SkillStep, scale: number, order: number): void {
-  const special = (n: number) => n * (src.stats.spAtk / 100) * starScale(src.star) * scale
+/** order는 이 단계의 몇 번째 대상인지, key는 누가 쓴 몇 번째 단계인지 */
+function runStep(s: Sim, src: Fighter, dst: Fighter, step: SkillStep, scale: number, order: number, key: string): void {
+  const sick = s.has(dst, 'poison')
+  const special = (n: number) => n * (s.statOf(src, 'spAtk') / 100) * starScale(src.star) * scale
   // 지금 공격력에 별 배율이 이미 들어 있다.
-  const physical = (n: number) => n * (src.stats.atk / unitDef(src.defId).stats.atk) * scale
+  const physical = (n: number) => n * (s.statOf(src, 'atk') / unitDef(src.defId).stats.atk) * scale
   const { pierce = 0 } = step
-  const hurt = physical(step.physical ?? 0) + (step.ofMaxHp ?? 0) * src.maxHp * scale
+  const own = (step.ofMaxHp ?? 0) * src.maxHp + (step.plusDef ?? 0) * s.statOf(src, 'def')
+  const hurt = physical(step.physical ?? 0) + own * scale
   for (let i = 0; i < (step.volley ?? 1); i++) {
     const to = step.volley && !dst.alive ? s.targetOf(src) : dst
     if (!to) break
@@ -42,6 +44,7 @@ function runStep(s: Sim, src: Fighter, dst: Fighter, step: SkillStep, scale: num
   if (step.shield) s.addShield(dst, special(step.shield))
   const status = step.eachStatus ? step.eachStatus[order] : step.status
   if (status) s.addStatus(dst, status.name, seconds(status.secs), status.power ?? EFFECT.skillBurn)
+  if (sick || !step.onlyPoisoned) for (const mod of step.mods ?? []) s.addMod(dst, key, mod)
   if (step.poison) s.addPoison(dst, step.poison)
   if (step.recoil) s.recoil(src, src.maxHp * step.recoil)
   if (step.refund && !dst.alive) s.gainMana(src, src.stats.manaMax * step.refund)

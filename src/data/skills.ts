@@ -178,6 +178,81 @@ export const SKILLS: Record<string, Skill> = {
     text: '가장 센 적 2마리에게 특수 피해 {s240}, 2초 기절',
     steps: [{ aim: 'strongFoes', n: 2, special: 240, status: { name: 'stun', secs: 2 } }],
   },
+  blastoise: {
+    name: '껍질에숨기', mana: 80,
+    text: '자신에게 {s220} 보호막, 4초간 방어 +30',
+    steps: [{ aim: 'self', shield: 220, mods: [{ stat: 'def', add: 30, secs: 4 }] }],
+  },
+  pelipper: {
+    name: '순풍', mana: 80,
+    text: '4초간 아군 전체의 공격 속도 +15%',
+    steps: [{ aim: 'allies', mods: [{ stat: 'atkSpeed', mult: 0.15, secs: 4 }] }],
+  },
+  centiskorch: {
+    name: '불꽃채찍', mana: 60,
+    text: '대상과 주변 1칸의 적에게 물리 피해 {p120}, 4초간 방어 -15',
+    steps: [{ aim: 'splash', physical: 120, mods: [{ stat: 'def', add: -15, secs: 4 }] }],
+  },
+  armarouge: {
+    name: '아머캐논', mana: 70,
+    text: '대상에게 특수 피해 {s290}. 4초간 자신의 방어 · 특수방어 -10',
+    steps: [
+      { aim: 'target', special: 290 },
+      { aim: 'self', mods: [{ stat: 'def', add: -10, secs: 4 }, { stat: 'spDef', add: -10, secs: 4 }] },
+    ],
+  },
+  wyrdeer: {
+    name: '배리어러시', mana: 60,
+    text: '대상에게 특수 피해 {s190}. 4초간 자신의 방어 +30',
+    steps: [{ aim: 'target', special: 190 }, { aim: 'self', mods: [{ stat: 'def', add: 30, secs: 4 }] }],
+  },
+  victreebel: {
+    name: '용해액', mana: 70,
+    text: '대상과 주변 1칸의 적에게 특수 피해 {s110}, 독 2중첩, 4초간 특수방어 -20',
+    steps: [{ aim: 'splash', special: 110, poison: 2, mods: [{ stat: 'spDef', add: -20, secs: 4 }] }],
+  },
+  magearna: {
+    name: '도우미', mana: 80,
+    text: '가장 센 아군 2마리의 공격 · 특수공격 +30%, 5초',
+    steps: [{
+      aim: 'strongAllies', n: 2,
+      mods: [{ stat: 'atk', mult: 0.3, secs: 5 }, { stat: 'spAtk', mult: 0.3, secs: 5 }],
+    }],
+  },
+  volcarona: {
+    name: '불꽃춤', mana: 80,
+    text: '대상과 주변 1칸의 적에게 특수 피해 {s190}. 쓸 때마다 자신의 특수공격 +15% (전투 끝까지)',
+    steps: [{ aim: 'splash', special: 190 }, { aim: 'self', mods: [{ stat: 'spAtk', mult: 0.15 }] }],
+  },
+  aggron: {
+    name: '바디프레스', mana: 70,
+    text: '대상에게 물리 피해 {p150}에 자신의 방어 2배를 더해 줌. 4초간 자신의 방어 +40',
+    steps: [{ aim: 'target', physical: 150, plusDef: 2 }, { aim: 'self', mods: [{ stat: 'def', add: 40, secs: 4 }] }],
+  },
+  scovillain: {
+    name: '하바네로엑기스', mana: 80,
+    text: '대상과 주변 1칸의 적에게 특수 피해 {s140}, 3초 화상, 5초간 방어 · 특수방어 -30',
+    steps: [{
+      aim: 'splash', special: 140, status: { name: 'burn', secs: 3 },
+      mods: [{ stat: 'def', add: -30, secs: 5 }, { stat: 'spDef', add: -30, secs: 5 }],
+    }],
+  },
+  incineroar: {
+    name: 'DD래리어트', mana: 90,
+    text: '자신에게 {s300} 보호막. 주변 1칸의 적에게 방어를 무시하는 물리 피해 {p170}, 4초간 공격 -25%',
+    steps: [
+      { aim: 'self', shield: 300 },
+      { aim: 'around', physical: 170, pierce: 1, mods: [{ stat: 'atk', mult: -0.25, secs: 4 }] },
+    ],
+  },
+  salazzle: {
+    name: '베놈트랩', mana: 110,
+    text: '적 전체에게 특수 피해 {s110}, 독 3중첩. 이미 독에 걸려 있던 적은 4초간 공격 · 특수공격 -25%',
+    steps: [{
+      aim: 'allFoes', special: 110, poison: 3, onlyPoisoned: true,
+      mods: [{ stat: 'atk', mult: -0.25, secs: 4 }, { stat: 'spAtk', mult: -0.25, secs: 4 }],
+    }],
+  },
 }
 
 export type PlaceholderKind = 'strike' | 'blast' | 'shield' | 'heal'

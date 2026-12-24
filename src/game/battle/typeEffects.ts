@@ -82,7 +82,7 @@ export const TYPE_EFFECTS: Record<TypeId, TypeEffect> = {
         .filter((f) => f !== dst)
         .sort((x, y) => distance(x.at, dst.at) - distance(y.at, dst.at) || x.id - y.id)
       for (const f of others.slice(0, value('electric', tier))) {
-        s.hit(src, f, src.stats.atk * EFFECT.boltDamage, 'special')
+        s.hit(src, f, s.statOf(src, 'atk') * EFFECT.boltDamage, 'special')
         if (tier >= 2) s.addStatus(f, 'stun', seconds(EFFECT.boltStun), 0)
       }
     },
@@ -90,7 +90,7 @@ export const TYPE_EFFECTS: Record<TypeId, TypeEffect> = {
   fighting: {
     onAttack(s, tier, src, dst) {
       const n = src.stacks.fighting ?? 0
-      if (tier >= 3 && n >= EFFECT.fightingMaxStacks) s.hit(src, dst, src.stats.atk, 'physical')
+      if (tier >= 3 && n >= EFFECT.fightingMaxStacks) s.hit(src, dst, s.statOf(src, 'atk'), 'physical')
       src.stacks.fighting = Math.min(EFFECT.fightingMaxStacks, n + 1)
     },
     haste: (tier, f) => (f.stacks.fighting ?? 0) * value('fighting', tier),

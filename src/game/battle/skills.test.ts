@@ -291,3 +291,87 @@ test('플레어드라이브는 화상을 입히고 자신도 다치지만 쓰러
   use(s, skill('infernape'))
   expect(src.hp).toBe(1)
 })
+
+test('껍질에숨기는 4초 뒤 방어가 돌아오고, 겹쳐 써도 한 번만 오른다', () => {
+  const s = duel(team('blastoise'))
+  const [src] = s.fighters
+  s.useSkill(src, 1)
+  s.useSkill(src, 1)
+  expect(s.statOf(src, 'def')).toBe(30)
+  wait(s, 3.9)
+  expect(s.statOf(src, 'def')).toBe(30)
+  wait(s, 0.2)
+  expect(s.statOf(src, 'def')).toBe(0)
+})
+
+test('능력치 변화가 실제 피해와 공격 간격에 들어간다', () => {
+  const s = duel(team(MELEE, MELEE))
+  const [src, ally, dst] = s.fighters
+  const slow = s.attackTicks(ally)
+  use(s, skill('pelipper'))
+  expect(s.attackTicks(ally)).toBeLessThan(slow)
+  s.addMod(dst, 'x', { stat: 'def', add: 100 })
+  s.hit(src, dst, 100, 'physical')
+  expect(lost(s, dst.id)).toBeCloseTo(50)
+})
+
+test('불꽃춤은 쓸 때마다 특공이 쌓인다', () => {
+  const s = duel(team('volcarona'))
+  s.useSkill(s.fighters[0], 1)
+  s.useSkill(s.fighters[0], 1)
+  wait(s, 10)
+  expect(s.statOf(s.fighters[0], 'spAtk')).toBeCloseTo(130)
+})
+
+test('도우미는 가장 센 아군 둘만 돕는다', () => {
+  const s = duel(team(MELEE, MELEE, MELEE))
+  const [weak, a, b] = s.fighters
+  a.stats.atk = 90
+  b.stats.spAtk = 200
+  use(s, skill('magearna'))
+  expect([weak, a, b].map((f) => f.mods.length > 0)).toEqual([false, true, true])
+  expect(s.statOf(a, 'atk')).toBeCloseTo(117)
+  expect(s.statOf(b, 'spAtk')).toBeCloseTo(260)
+})
+
+test('바디프레스는 방어가 높을수록 아프다', () => {
+  const s = duel(team('aggron'))
+  const [src] = s.fighters
+  s.fighters[1].hp = s.fighters[1].maxHp = 1e5
+  s.useSkill(src, 1)
+  src.mods = []
+  src.stats.def = 100
+  s.useSkill(src, 1)
+  const [plain, hard] = damages(s, 1)
+  expect(hard - plain).toBeCloseTo(200)
+})
+
+test('베놈트랩은 이미 독에 걸려 있던 적만 약하게 한다', () => {
+  const s = duel(team(MELEE), team(MELEE, MELEE))
+  const [, clean, sick] = s.fighters
+  s.addPoison(sick, 1)
+  use(s, skill('salazzle'))
+  expect(s.statOf(clean, 'atk')).toBe(clean.stats.atk)
+  expect(s.statOf(sick, 'atk')).toBeCloseTo(sick.stats.atk * 0.75)
+  expect([clean, sick].map((f) => f.stacks.poison)).toEqual([3, 4])
+})
+
+test('분신의 능력치 변화는 원본에 번지지 않는다', () => {
+  const s = duel()
+  const src = s.fighters[0]
+  s.addClone(src, { r: 7, c: 6 }, 0.3)
+  s.addMod(s.fighters.at(-1)!, 'x', { stat: 'def', add: 50 })
+  expect(s.statOf(src, 'def')).toBe(0)
+})
+
+test('면역이면 나쁜 변화를 받지 않고, 걸린 것도 풀린다', () => {
+  const s = duel()
+  const dst = s.fighters[1]
+  s.addMod(dst, 'x', { stat: 'atk', mult: -0.5 })
+  s.addMod(dst, 'y', { stat: 'def', add: 10 })
+  s.addStatus(dst, 'immune', 1e9, 0)
+  expect(s.statOf(dst, 'atk')).toBe(dst.stats.atk)
+  s.addMod(dst, 'x', { stat: 'atk', mult: -0.5 })
+  expect(s.statOf(dst, 'atk')).toBe(dst.stats.atk)
+  expect(s.statOf(dst, 'def')).toBe(10)
+})

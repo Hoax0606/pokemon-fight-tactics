@@ -3,7 +3,7 @@ import { EFFECT } from '../../data/synergies'
 import { unitDef } from '../../data/units'
 import { distance, neighbors, toBattleHex } from '../hex'
 import { Rng } from '../rng'
-import type { BattleEvent, BattleResult, BattleSetup, Hex, Side, Star, Stats, Status, TypeId, Unit } from '../types'
+import type { BattleEvent, BattleResult, BattleSetup, Hex, ModStat, Side, Star, StatMod, Stats, Status, TypeId, Unit } from '../types'
 import { unitStats } from '../units'
 import { countTypes, tierOf } from '../synergy'
 import { castSkill } from './skills'
@@ -33,6 +33,8 @@ export interface Fighter {
   nextAttack: number
   statuses: Partial<Record<Status, { until: number; power: number }>>
   stacks: Record<string, number>
+  /** 기술로 바뀐 능력치 */
+  mods: { key: string; stat: ModStat; add: number; mult: number; until: number }[]
 }
 
 export const seconds = (s: number): number => Math.round(s * CONFIG.tickRate)
@@ -54,7 +56,7 @@ function toFighter(unit: Unit, side: Side, id: number): Fighter {
     alive: true, clone: false,
     hp: stats.hp, maxHp: stats.hp, shield: 0,
     mana: stats.manaStart,
-    scale: 1, stats, target: null, nextAttack: 0, statuses: {}, stacks: {},
+    scale: 1, stats, target: null, nextAttack: 0, statuses: {}, stacks: {}, mods: [],
   }
 }
 
@@ -144,7 +146,7 @@ export class Sim {
     this.fighters.push({
       ...src,
       id: this.fighters.length, at, clone: true, hp, maxHp: hp, shield: 0, mana: 0,
-      stats: { ...src.stats, atk: src.stats.atk * ratio }, statuses: {}, stacks: {},
+      stats: { ...src.stats, atk: src.stats.atk * ratio }, statuses: {}, stacks: {}, mods: [],
     })
   }
 
@@ -186,7 +188,26 @@ export class Sim {
     if (this.has(dst, 'poison')) dst.stacks.poison = Math.min(EFFECT.poisonMaxStacks, (dst.stacks.poison ?? 0) + stacks)
   }
 
+  /** 기술로 바뀐 것까지 반영한 지금 능력치 */
+  statOf(f: Fighter, stat: ModStat): number {
+    let [add, mult] = [0, 1]
+    for (const m of f.mods)
+      if (m.stat === stat && m.until > this.tick) {
+        add += m.add
+        mult += m.mult
+      }
+    return Math.max(0, (f.stats[stat] + add) * Math.max(0.1, mult))
+  }
+
+  /** 시간제 변화는 key가 같으면 갈아 끼우고, 전투 끝까지 가는 변화는 쌓는다. */
+  addMod(dst: Fighter, key: string, { stat, add = 0, mult = 0, secs }: StatMod): void {
+    if (!dst.alive || ((add < 0 || mult < 0) && this.has(dst, 'immune'))) return
+    if (secs !== undefined) dst.mods = dst.mods.filter((m) => m.key !== key || m.stat !== stat)
+    dst.mods.push({ key, stat, add, mult, until: secs === undefined ? Infinity : this.tick + seconds(secs) })
+  }
+
   private clearDebuffs(f: Fighter): void {
+    f.mods = f.mods.filter((m) => m.add >= 0 && m.mult >= 0)
     for (const status of DEBUFFS)
       if (f.statuses[status]) {
         delete f.statuses[status]
@@ -225,8 +246,8 @@ export class Sim {
     // 반사 피해는 이미 연장전 배율이 들어간 값에서 나온다.
     let amount = this.tick >= OVERTIME && kind !== 'reflect' ? raw * CONFIG.overtimeMult : raw
     if (src) this.eachEffect(src, (e, tier) => (amount *= e.damage?.(tier, dst) ?? 1))
-    if (kind === 'physical') amount *= 100 / (100 + dst.stats.def * (1 - pierce))
-    if (kind === 'special') amount *= 100 / (100 + dst.stats.spDef * (1 - pierce))
+    if (kind === 'physical') amount *= 100 / (100 + this.statOf(dst, 'def') * (1 - pierce))
+    if (kind === 'special') amount *= 100 / (100 + this.statOf(dst, 'spDef') * (1 - pierce))
     const absorbed = Math.min(dst.shield, amount)
     const lost = Math.min(dst.hp, amount - absorbed)
     dst.shield -= absorbed
@@ -276,7 +297,7 @@ export class Sim {
     const slow = this.has(f, 'slow') ? f.statuses.slow!.power : 0
     let haste = 1
     this.eachEffect(f, (e, tier) => (haste += e.haste?.(tier, f) ?? 0))
-    const speed = f.stats.atkSpeed * haste * (1 - slow) * (this.tick >= OVERTIME ? CONFIG.overtimeMult : 1)
+    const speed = this.statOf(f, 'atkSpeed') * haste * (1 - slow) * (this.tick >= OVERTIME ? CONFIG.overtimeMult : 1)
     return Math.max(1, Math.round(CONFIG.tickRate / Math.min(MAX_ATTACK_SPEED, speed)))
   }
 
@@ -288,7 +309,7 @@ export class Sim {
     this.emit({ k: 'attack', id: src.id, target: dst.id, miss })
     this.gainMana(src, CONFIG.manaPerAttack)
     if (miss) return
-    this.hit(src, dst, src.stats.atk * (crit ? CONFIG.critMult : 1), 'physical', crit)
+    this.hit(src, dst, this.statOf(src, 'atk') * (crit ? CONFIG.critMult : 1), 'physical', crit)
     if (src.alive) this.eachEffect(src, (e, tier) => e.onAttack?.(this, tier, src, dst))
   }
 
@@ -352,7 +373,8 @@ export class Sim {
   }
 
   private expireStatuses(): void {
-    for (const f of this.fighters)
+    for (const f of this.fighters) {
+      if (f.mods.length) f.mods = f.mods.filter((m) => m.until > this.tick)
       for (const name in f.statuses) {
         const status = name as Status
         if (f.statuses[status]!.until <= this.tick) {
@@ -360,6 +382,7 @@ export class Sim {
           if (f.alive) this.emit({ k: 'status', id: f.id, status, on: false })
         }
       }
+    }
   }
 
   private checkEnd(): void {

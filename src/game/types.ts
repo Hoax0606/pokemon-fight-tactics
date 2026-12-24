@@ -34,12 +34,23 @@ export type Aim =
   | 'allFoes'
   | 'self'
   | 'besideAllies' // 자신과 반경 n의 아군
+  | 'allies'
+  | 'strongAllies' // 가장 센 아군 n마리
   | 'lowAllies' // 체력 비율이 낮은 아군 n마리
 
 export interface StepStatus {
   name: 'burn' | 'slow' | 'stun'
   secs: number
   power?: number
+}
+
+export type ModStat = 'atk' | 'spAtk' | 'def' | 'spDef' | 'atkSpeed'
+/** 전투 중에 바뀌는 능력치. add는 더하기, mult는 비율(0.3 = +30%). secs가 없으면 전투 끝까지이고 쌓인다. */
+export interface StatMod {
+  stat: ModStat
+  add?: number
+  mult?: number
+  secs?: number
 }
 
 export interface SkillStep {
@@ -68,6 +79,11 @@ export interface SkillStep {
   eachStatus?: StepStatus[]
   /** 거는 독 중첩 수 */
   poison?: number
+  mods?: StatMod[]
+  /** 이 기술 전부터 독에 걸려 있던 적에게만 mods를 건다 */
+  onlyPoisoned?: boolean
+  /** 자신의 방어에 곱해 물리 피해에 더한다 */
+  plusDef?: number
   /** 잃는 자신의 최대 체력 비율 */
   recoil?: number
   /** 못 쓰러뜨리면 잃는 자신의 최대 체력 비율 */
