@@ -88,7 +88,7 @@ export const TYPE_EFFECTS: Record<TypeId, TypeEffect> = {
       for (const f of own) {
         f.stats.atk *= 1 + value('dragon', tier)
         f.stats.spAtk *= 1 + value('dragon', tier)
-        if (tier >= 3) s.gainMana(f, f.stats.manaMax)
+        if (tier >= 3) s.gainMana(f, f.stats.manaMax, true)
         if (tier >= 4) {
           s.addStatus(f, 'immune', FOREVER, 0)
           f.stacks.skillRadius = 1

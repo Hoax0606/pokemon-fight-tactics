@@ -337,8 +337,10 @@ export const SKILLS: Record<string, Skill> = {
     steps: [
       { aim: 'self', busy: 4, lock: 4 },
       { aim: 'self', healOfMaxHp: 0.08, repeat: { times: 4, secs: 1 } },
-      { aim: 'around', n: 2, status: { name: 'root', secs: 4 } },
-      { aim: 'around', n: 2, special: 50, repeat: { times: 4, secs: 1 }, perSecond: true, whileAlive: true },
+      // 1초마다 새로 고르므로, 다음 번까지 끊기지 않게 조금 길게 묶는다.
+      { aim: 'around', n: 2, status: { name: 'root', secs: 1.1 } },
+      { aim: 'around', n: 2, status: { name: 'root', secs: 1.1 }, repeat: { times: 3, secs: 1 }, late: true, whileAlive: true },
+      { aim: 'around', n: 2, special: 50, repeat: { times: 4, secs: 1 }, perSecond: true, late: true, whileAlive: true },
     ],
   },
   lopunny: {

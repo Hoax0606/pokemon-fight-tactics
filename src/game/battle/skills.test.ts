@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { SKILLS } from '../../data/skills'
-import { EFFECT } from '../../data/synergies'
+import { EFFECT, SYNERGIES } from '../../data/synergies'
 import { UNITS, unitDef } from '../../data/units'
 import { distance } from '../hex'
 import { skillText } from '../skillText'
@@ -8,6 +8,7 @@ import type { Aim, SkillStep, Unit } from '../types'
 import { Sim, seconds } from './sim'
 import { castSkill, runSkill } from './skills'
 import { team, violations } from './testkit'
+import { TYPE_EFFECTS } from './typeEffects'
 
 const MELEE = UNITS[0].id
 
@@ -357,7 +358,7 @@ test('바디프레스는 방어가 높을수록 아프다', () => {
 test('베놈트랩은 이미 독에 걸려 있던 적만 약하게 한다', () => {
   const s = duel(team(MELEE), team(MELEE, MELEE))
   const [, clean, sick] = s.fighters
-  s.addPoison(sick, 1)
+  s.addPoison(sick, 1, EFFECT.skillPoison)
   use(s, skill('salazzle'))
   expect(s.statOf(clean, 'atk')).toBe(clean.stats.atk)
   expect(s.statOf(sick, 'atk')).toBeCloseTo(sick.stats.atk * 0.75)
@@ -663,4 +664,120 @@ test('기술마다 모든 별, 재발동, 넓어진 범위에서 규칙을 지�
       expect(violations(s.events), `${u.id} ${star}`).toEqual([])
       expect(s.fighters.every((f) => [f.hp, f.shield, f.mana].every(Number.isFinite)), `${u.id} ${star}`).toBe(true)
     }
+})
+
+test('도발당한 적은 다른 적 곁을 맴돌지 않고 도발한 유닛에게 간다', () => {
+  const s = duel(team('pachirisu', MELEE))
+  const [src, other, dst] = s.fighters
+  src.at = { r: 5, c: 3 }
+  dst.at = { r: 3, c: 3 }
+  other.at = { r: 3, c: 2 }
+  other.nextAttack = src.nextAttack = 1e9
+  s.useSkill(src, 1)
+  for (let i = 0; i < seconds(2); i++) s.step()
+  expect(s.events.some((e) => e.k === 'attack' && e.id === dst.id && e.target === src.id)).toBe(true)
+})
+
+test('효과를 막은 유닛은 도발의 상대도 바뀌지 않는다', () => {
+  const s = duel(team('pachirisu', 'pachirisu'))
+  const [a, b, dst] = s.fighters
+  dst.at = { r: 4, c: 1 }
+  s.useSkill(a, 1)
+  dst.stacks.ward = 1
+  s.useSkill(b, 1)
+  expect(s.targetOf(dst)).toBe(a)
+})
+
+test('기술이 거는 독과 화상도 시너지 단계를 따른다', () => {
+  const s = duel(team('salazzle'))
+  const [src, dst] = s.fighters
+  s.tiers.a.poison = 3
+  s.useSkill(src, 1)
+  expect(dst.statuses.poison!.power).toBe(SYNERGIES.poison.values[2])
+  const f = duel(team('charizard'))
+  f.tiers.a.fire = 3
+  f.useSkill(f.fighters[0], 1)
+  expect(f.fighters[1].statuses.burn!.power).toBe(SYNERGIES.fire.values[2])
+})
+
+test('공중에 뜬 이어롭에게는 기절, 던지기, 기력 깎기가 닿지 않는다', () => {
+  const s = duel(team('lopunny'))
+  const [src, foe] = s.fighters
+  s.useSkill(src, 1)
+  src.mana = 30
+  const at = src.at
+  for (const id of ['chatot', 'pangoro', 'scrafty', 'marshadow', 'scovillain']) use(s, skill(id), foe.id)
+  expect([src.at, src.mana, Object.keys(src.statuses), src.mods]).toEqual([at, 30, ['invuln'], []])
+})
+
+test('뛰어오른 사이 대상이 쓰러지면 다른 적에게 내려온다', () => {
+  const s = duel(team('lopunny'), team(MELEE, MELEE))
+  const [src, near, far] = s.fighters
+  far.at = { r: 0, c: 6 }
+  s.useSkill(src, 1)
+  s.defeat(near)
+  wait(s, 1.1)
+  expect(lost(s, far.id)).toBeGreaterThan(0)
+})
+
+test('치근거리기가 막은 기술은 기절도 걸지 않고, 바늘은 한 발만 막는다', () => {
+  const s = duel(team('mimikyu'))
+  const [src, foe] = s.fighters
+  s.useSkill(src, 1)
+  use(s, skill('sableye'), foe.id)
+  expect([lost(s, 0), s.has(src, 'stun')]).toEqual([0, false])
+  s.useSkill(src, 1)
+  use(s, skill('cacturne'), foe.id)
+  expect(damages(s, 0)).toHaveLength(4)
+})
+
+test('섀도스틸은 공격력을 빼앗기 전의 힘으로 때린다', () => {
+  const s = duel(team('marshadow'))
+  s.fighters[1].hp = s.fighters[1].maxHp = 1e5
+  s.useSkill(s.fighters[0], 1)
+  expect(lost(s, 1)).toBeCloseTo(380)
+})
+
+test('뿌리박기는 나중에 다가온 적도 묶고 때린다', () => {
+  const s = duel(team('cradily'))
+  const [src, dst] = s.fighters
+  src.at = { r: 7, c: 0 }
+  dst.at = { r: 0, c: 6 }
+  s.useSkill(src, 1)
+  dst.at = { r: 6, c: 0 }
+  wait(s, 1.05)
+  expect(lost(s, 1)).toBeCloseTo(50)
+  expect(s.has(dst, 'root')).toBe(true)
+  wait(s, 3.3)
+  expect(s.has(dst, 'root')).toBe(false)
+})
+
+test('각성하며 차는 기력은 이어지는 기술 중에도 찬다', () => {
+  const s = duel(team('turtonator'))
+  const [src] = s.fighters
+  s.tick = seconds(EFFECT.dragonAwake) - 10
+  s.useSkill(src, 1)
+  s.tick += 10
+  TYPE_EFFECTS.dragon.onTick!(s, 'a', 3, [src])
+  expect(src.mana).toBe(src.stats.manaMax)
+})
+
+test('범위가 넓어진 역린은 한 번에 한 번만 뛴다', () => {
+  const s = duel(team('dragonite'), team(MELEE, MELEE, MELEE))
+  const [src, ...foes] = s.fighters
+  src.at = { r: 7, c: 0 }
+  foes.forEach((f, i) => (f.at = { r: 2, c: 2 + i }))
+  castSkill(s, src, 1, 1)
+  wait(s, 0.55)
+  expect(s.events.filter((e) => e.k === 'move' && e.id === src.id)).toHaveLength(1)
+})
+
+test('늦게 일어나는 기술도 닿는 순간 화면에 알린다', () => {
+  for (const [id, secs] of [['sylveon', 2.05], ['lopunny', 1.05]] as const) {
+    const s = duel(team(id))
+    s.useSkill(s.fighters[0], 1)
+    const before = s.events.filter((e) => e.k === 'cast').length
+    wait(s, secs)
+    expect(s.events.filter((e) => e.k === 'cast').length, id).toBe(before + 1)
+  }
 })

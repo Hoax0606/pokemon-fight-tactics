@@ -189,13 +189,14 @@ export class Sim {
     return (f.statuses[status]?.until ?? 0) > this.tick
   }
 
-  addStatus(dst: Fighter, status: Status, ticks: number, power: number): void {
-    if (!dst.alive) return
+  /** 걸렸으면 true */
+  addStatus(dst: Fighter, status: Status, ticks: number, power: number): boolean {
+    if (!dst.alive) return false
     if (DEBUFFS.includes(status)) {
-      if (this.has(dst, 'immune')) return
+      if (this.has(dst, 'immune') || this.has(dst, 'invuln')) return false
       if (dst.stacks.ward) {
         dst.stacks.ward = 0
-        return
+        return false
       }
     }
     if (status === 'immune') this.clearDebuffs(dst)
@@ -205,11 +206,12 @@ export class Sim {
       until: Math.max(old?.until ?? 0, this.tick + ticks),
       power: Math.max(old?.power ?? 0, power),
     }
+    return true
   }
 
-  addPoison(dst: Fighter, stacks: number): void {
+  addPoison(dst: Fighter, stacks: number, power: number): void {
     if (!this.has(dst, 'poison')) dst.stacks.poison = 0
-    this.addStatus(dst, 'poison', seconds(EFFECT.poisonSeconds), EFFECT.skillPoison)
+    this.addStatus(dst, 'poison', seconds(EFFECT.poisonSeconds), power)
     if (this.has(dst, 'poison')) dst.stacks.poison = Math.min(EFFECT.poisonMaxStacks, (dst.stacks.poison ?? 0) + stacks)
   }
 
@@ -265,8 +267,9 @@ export class Sim {
       }
   }
 
-  gainMana(f: Fighter, amount: number): void {
-    if (amount > 0 && (f.stacks.lockUntil ?? 0) > this.tick) return
+  /** force는 이어지는 기술 중에도 채운다. */
+  gainMana(f: Fighter, amount: number, force = false): void {
+    if (!force && amount > 0 && (f.stacks.lockUntil ?? 0) > this.tick) return
     const mana = Math.max(0, Math.min(f.stats.manaMax, f.mana + amount))
     if (!f.alive || mana === f.mana) return
     f.mana = mana
@@ -393,10 +396,10 @@ export class Sim {
     }
   }
 
-  /** 적을 때릴 수 있는 가장 가까운 빈 칸으로 가는 첫 칸 */
-  private pathStep(f: Fighter): Hex | null {
+  /** 적을 때릴 수 있는 가장 가까운 빈 칸으로 가는 첫 칸. 도발당했으면 도발한 유닛만 본다. */
+  private pathStep(f: Fighter, target: Fighter): Hex | null {
     const taken = new Set(this.fighters.filter((o) => o.alive).map((o) => key(o.at)))
-    const foes = this.foes(f.side)
+    const foes = target.id === f.stacks.tauntBy && this.has(f, 'taunt') ? [target] : this.foes(f.side)
     const seen = new Set([key(f.at)])
     let edge: { at: Hex; first: Hex | null }[] = [{ at: f.at, first: null }]
     while (edge.length) {
@@ -418,7 +421,7 @@ export class Sim {
     const target = this.targetOf(f)
     if (!target) return
     if (distance(f.at, target.at) > f.stats.range) {
-      const to = this.has(f, 'root') ? null : this.pathStep(f)
+      const to = this.has(f, 'root') ? null : this.pathStep(f, target)
       if (!to) return
       f.at = to
       f.nextAttack = this.tick + CONFIG.moveTicks

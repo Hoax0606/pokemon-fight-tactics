@@ -1,4 +1,4 @@
-import { EFFECT } from '../../data/synergies'
+import { EFFECT, SYNERGIES } from '../../data/synergies'
 import { unitDef } from '../../data/units'
 import { ROWS, distance } from '../hex'
 import type { Hex, SkillStep } from '../types'
@@ -17,13 +17,19 @@ export function castSkill(s: Sim, src: Fighter, scale: number, extraRadius: numb
 export function runSkill(s: Sim, src: Fighter, steps: SkillStep[], scale: number, extraRadius: number): void {
   const main = s.targetOf(src)
   if (steps.some(aimsAtFoes) && !main) return
-  const pick = (step: SkillStep) => aimAt(s, src, step, extraRadius, main)
+  // 기다리는 사이 대상이 쓰러졌으면 새 대상을 찾는다.
+  const pick = (step: SkillStep) =>
+    aimAt(s, src, step, extraRadius, step.delay && !main?.alive ? s.targetOf(src) : main)
   // 자리를 옮긴 뒤에도 같은 대상을 때리게 대상을 먼저 모두 고른다.
   const plan = steps.map((step) => [step, step.late ? null : pick(step)] as const)
   s.emit({ k: 'cast', id: src.id, targets: [...new Set(plan.flatMap(([, targets]) => (targets ?? []).map((f) => f.id)))] })
   plan.forEach(([step, targets], i) => {
-    const run = (nth: number) =>
-      (targets ?? pick(step)).forEach((dst, order) => runStep(s, src, dst, step, scale, { order, nth, key: `${src.id}:${i}` }))
+    const run = (nth: number) => {
+      const list = targets ?? pick(step)
+      const lands = step.physical || step.special || step.heal
+      if (step.late && lands && src.alive && list.length) s.emit({ k: 'cast', id: src.id, targets: list.map((f) => f.id) })
+      list.forEach((dst, order) => runStep(s, src, dst, step, scale, { order, nth, key: `${src.id}:${i}` }))
+    }
     const { repeat, delay } = step
     if (repeat)
       for (let k = 1; k <= repeat.times; k++) s.later(k * repeat.secs, () => (src.alive || !step.whileAlive) && run(k))
@@ -41,16 +47,37 @@ interface Turn {
   key: string
 }
 
+/** 거는 유닛의 시너지가 더 세면 그 값을 쓴다. */
+function dotPower(s: Sim, src: Fighter, type: 'fire' | 'poison', base: number): number {
+  const tier = src.types.includes(type) ? (s.tiers[src.side][type] ?? 0) : 0
+  return Math.max(base, SYNERGIES[type].values[tier - 1] ?? 0)
+}
+
+/** 공중에 떴거나 다음 피해를 막기로 했으면 이 단계 전체가 빗나간다. */
+function evades(s: Sim, src: Fighter, dst: Fighter, step: SkillStep): boolean {
+  if (src.side === dst.side) return false
+  if (s.has(dst, 'invuln')) return true
+  // 여러 발은 한 발씩 막는다.
+  if (!dst.stacks.block || step.volley || !(step.physical || step.special || step.ofMaxHp)) return false
+  dst.stacks.block--
+  return true
+}
+
 function runStep(s: Sim, src: Fighter, dst: Fighter, step: SkillStep, scale: number, { order, nth, key }: Turn): void {
+  if (evades(s, src, dst, step)) {
+    if (step.recoilOnFail) s.recoil(src, src.maxHp * step.recoilOnFail)
+    return
+  }
   const sick = s.has(dst, 'poison')
   const special = (n: number) => n * (s.statOf(src, 'spAtk') / 100) * starScale(src.star) * scale
   // 지금 공격력에 별 배율이 이미 들어 있다.
   const physical = (n: number) => n * (s.statOf(src, 'atk') / unitDef(src.defId).stats.atk) * scale
   const { pierce = 0, thorns, onHit } = step
-  if (step.move) relocate(s, src, dst, step)
-  if (step.steal) s.steal(src, dst, key, step.steal)
+  // 범위가 넓어져 여럿을 때려도 한 번만 뛴다.
+  if (step.move && !order) relocate(s, src, dst, step)
   const own = (step.ofMaxHp ?? 0) * src.maxHp + (step.plusDef ?? 0) * s.statOf(src, 'def')
   const hurt = physical(step.physical ?? 0) + own * scale
+  if (step.steal) s.steal(src, dst, key, step.steal)
   for (let i = 0; i < (step.volley ?? 1); i++) {
     const to = step.volley && !dst.alive ? s.targetOf(src) : dst
     if (!to) break
@@ -64,11 +91,13 @@ function runStep(s: Sim, src: Fighter, dst: Fighter, step: SkillStep, scale: num
   if (step.healOfMaxHp) s.heal(dst, dst.maxHp * step.healOfMaxHp * scale)
   if (step.shield) s.addShield(dst, special(step.shield))
   const status = step.eachStatus ? step.eachStatus[order] : step.status
-  if (status) s.addStatus(dst, status.name, seconds(status.secs), (status.power ?? EFFECT.skillBurn) * (step.repeat?.ramp ? nth : 1))
+  if (status) {
+    const power = status.name === 'burn' ? dotPower(s, src, 'fire', EFFECT.skillBurn) : (status.power ?? 0) * (step.repeat?.ramp ? nth : 1)
+    if (s.addStatus(dst, status.name, seconds(status.secs), power) && status.name === 'taunt') dst.stacks.tauntBy = src.id
+  }
   if (sick || !step.onlyPoisoned) for (const mod of step.mods ?? []) s.addMod(dst, key, mod)
-  if (status?.name === 'taunt' && s.has(dst, 'taunt')) dst.stacks.tauntBy = src.id
   if (step.mana) s.gainMana(dst, step.mana)
-  if (step.poison) s.addPoison(dst, step.poison)
+  if (step.poison) s.addPoison(dst, step.poison, dotPower(s, src, 'poison', EFFECT.skillPoison))
   if (step.block) dst.stacks.block = step.block
   if (thorns) [dst.stacks.thorns, dst.stacks.thornsUntil] = [special(thorns.special), s.tick + seconds(thorns.secs)]
   if (onHit) [dst.stacks.onHit, dst.stacks.onHitUntil] = [special(onHit.special), s.tick + seconds(onHit.secs)]
