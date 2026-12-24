@@ -1,9 +1,9 @@
 // 한 판을 끝까지 자동으로 진행한다.
-import { ok, open } from './common.mjs'
+import { menu, ok, open } from './common.mjs'
 const { b, p, errs } = await open(); const t0 = Date.now(); let last = ''
 try {
   await p.evaluate(() => (localStorage['pft:settings'] = '{"quality":"auto","battleSpeed":2}')); await p.reload()
-  await p.getByRole('button', { name: '새 게임' }).click(); await p.waitForSelector('canvas')
+  await menu(p, 'AI 대전'); await p.waitForSelector('canvas')
   while (!(await p.locator('.result').count()) && Date.now() - t0 < 1.2e6) {
     const begin = p.locator('.btn.primary')
     if (await begin.count()) {

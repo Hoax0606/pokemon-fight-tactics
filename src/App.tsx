@@ -5,9 +5,10 @@ import type { Command, MatchState, Star, Unit } from './game/types'
 import { type Settings, loadMatch, loadSettings, saveSettings } from './save/save'
 import { Items } from './ui/Items'
 import { Players, nameOf } from './ui/Players'
-import { ResultScreen, SettingsDialog, StartScreen } from './ui/Screens'
+import { ResultScreen, SettingsDialog } from './ui/Screens'
 import { Shop } from './ui/Shop'
 import { Synergies } from './ui/Synergies'
+import { Title } from './ui/Title'
 import { TopBar } from './ui/TopBar'
 import { UnitInfo, UnitList } from './ui/UnitInfo'
 import { type Action, type MatchView, useMatch } from './useMatch'
@@ -49,14 +50,8 @@ export function App() {
         <p>브라우저 설정에서 하드웨어 가속을 켜거나 최신 Chrome, Edge, Firefox, Safari로 열어 주세요.</p>
       </main>
     )
-  else if (!match)
-    screen = (
-      <>
-        <Backdrop quality={settings.quality} />
-        <Start start={start} load={(m) => dispatch({ t: 'load', match: m })} settings={() => setOpen(true)} />
-      </>
-    )
-  else if (match.phase === 'over') 
+  else if (!match) screen = <Start start={start} load={(m) => dispatch({ t: 'load', match: m })} settings={() => setOpen(true)} />
+  else if (match.phase === 'over')
     screen = (
       <>
         <Backdrop quality={settings.quality} />
@@ -96,7 +91,7 @@ const SHOWCASE: Unit[] = [[0, 2], [0, 5], [1, 0], [1, 3], [2, 5], [2, 2], [3, 4]
   uid: i, defId: UNITS[(i * 5) % UNITS.length].id, star: ((i % 3) + 1) as Star, items: [], pos: { zone: 'board', row, col },
 }))
 
-/** 처음 화면과 결과 화면 뒤에 보이는 경기장 */
+/** 결과 화면 뒤에 보이는 경기장 */
 function Backdrop({ quality }: { quality: Settings['quality'] }) {
   return (
     <div className="backdrop" aria-hidden="true">
@@ -110,9 +105,9 @@ function Backdrop({ quality }: { quality: Settings['quality'] }) {
 function Start({ start, load, settings }: { start: () => void; load: (m: MatchState) => void; settings: () => void }) {
   const [saved] = useState(() => loadMatch())
   return (
-    <StartScreen
-      canLoad={typeof saved === 'object'}
-      message={saved === 'broken' ? '저장된 판을 불러올 수 없어 새 판을 시작합니다.' : null}
+    <Title
+      savedRound={typeof saved === 'object' ? saved.round : null}
+      message={saved === 'broken' ? '저장된 판을 불러올 수 없습니다. 새 판을 시작해 주세요.' : null}
       onNew={() => {
         const lose = typeof saved === 'object'
         if (!lose || confirm(`${saved.round}라운드까지 진행한 판이 지워집니다. 새 게임을 시작할까요?`)) start()

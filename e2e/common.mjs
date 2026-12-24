@@ -18,3 +18,10 @@ export const ok = (name, pass) => {
   if (!pass) process.exitCode = 1
   console.log(pass ? 'ok  ' : 'FAIL', name)
 }
+
+/** 로비에서 새 판을 시작하거나('AI 대전') 하던 판을 이어한다('이어하기'). */
+export async function menu(p, name) {
+  await p.waitForSelector('.lobby')
+  if (name !== '이어하기') await p.locator('.play').click({ timeout: 4000 })
+  await p.getByRole('button', { name }).click({ timeout: 4000 })
+}

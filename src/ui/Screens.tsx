@@ -1,51 +1,8 @@
 import { useEffect, useRef } from 'react'
 import type { Player } from '../game/types'
 import type { Settings } from '../save/save'
-import { Icon } from './bits'
+import { PixelIcon } from './PixelIcon'
 import { nameOf } from './Players'
-
-interface StartProps {
-  canLoad: boolean
-  message: string | null
-  onNew: () => void
-  onLoad: () => void
-  onSettings: () => void
-}
-
-export function StartScreen({ canLoad, message, onNew, onLoad, onSettings }: StartProps) {
-  return (
-    <main className="start title">
-      <h1>
-        Pokemon
-        <br />
-        Fight Tactics
-      </h1>
-      <p>상대 7명과 겨뤄 마지막까지 살아남으세요.</p>
-      {message && (
-        <p className="message" role="alert">
-          {message}
-        </p>
-      )}
-      <nav>
-        {canLoad && (
-          <button className="btn primary" onClick={onLoad}>
-            이어하기
-          </button>
-        )}
-        <button className={canLoad ? 'btn' : 'btn primary'} onClick={onNew}>
-          새 게임
-        </button>
-        <button className="btn" onClick={onSettings}>
-          설정
-        </button>
-      </nav>
-      <footer>
-        이 게임은 비공식, 비영리 팬게임입니다. Nintendo, Game Freak, The Pokémon Company와 관련이 없으며 이들의 승인을 받지
-        않았습니다.
-      </footer>
-    </main>
-  )
-}
 
 export function ResultScreen({ players, onNew, onQuit }: { players: Player[]; onNew: () => void; onQuit: () => void }) {
   const rows = [...players].sort((a, b) => a.place! - b.place!)
@@ -97,7 +54,7 @@ export function SettingsDialog({ settings, saveFailed, onChange, onClose, onQuit
       <header>
         <h2 id="settings-title">설정</h2>
         <button className="btn square" onClick={() => ref.current?.close()} aria-label="닫기">
-          <Icon name="close" />
+          <PixelIcon name="close" />
         </button>
       </header>
       <fieldset>
