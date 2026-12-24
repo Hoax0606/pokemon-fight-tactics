@@ -19,6 +19,11 @@ await step('아이템', async () => {
   const r = await p.evaluate(() => { const i = document.querySelector('.equipped')?.getBoundingClientRect(), s = document.querySelector('.info .btn').getBoundingClientRect(); return i && [i.bottom, s.top] })
   ok('장착 아이템이 버튼에 안 가림 ' + r, r && r[0] <= r[1] + 1)
 })
+await step('기술 설명', async () => {
+  const text = await p.locator('.info .skill').innerText()
+  ok('유닛 정보에 기술 이름과 설명이 보인다', text.includes('플레어드라이브') && /물리 피해 \d+/.test(text) && !/[{}]/.test(text))
+  ok('기술 설명이 정보 창 밖으로 안 넘침', await p.evaluate(() => { const i = document.querySelector('.info'), s = i.querySelector('.skill'); return s.scrollWidth <= s.clientWidth && s.getBoundingClientRect().bottom <= i.querySelector('.btn').getBoundingClientRect().top + 1 }))
+})
 await step('키보드 선택', async () => { await p.keyboard.press('Escape'); await p.getByRole('button', { name: /꼬부기.*보드/ }).focus({ timeout: 800 }); await p.keyboard.press('Enter'); await p.waitForTimeout(100); ok('키보드로 유닛 선택', (await p.locator('.info h2').innerText()).startsWith('꼬부기')) })
 await step('구매 뒤 초점', async () => { await p.locator('button.card').first().focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(100); ok('구매 뒤 초점 유지', await p.evaluate(() => document.activeElement.classList.contains('card'))) })
 await step('두 번 Enter', async () => {

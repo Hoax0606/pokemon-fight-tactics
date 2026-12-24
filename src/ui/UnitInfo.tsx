@@ -23,8 +23,6 @@ export function UnitInfo({ unit, onSell }: { unit: Unit | null; onSell?: () => v
     ['특공', s.spAtk],
     ['특방', s.spDef],
     ['공속', s.atkSpeed.toFixed(2)],
-    ['사거리', `${reachOf(s.range)} ${s.range}`],
-    ['기력', `${s.manaStart}/${s.manaMax}`],
   ]
   return (
     <section className="panel info" aria-label="유닛 정보">
@@ -38,6 +36,9 @@ export function UnitInfo({ unit, onSell }: { unit: Unit | null; onSell?: () => v
             {def.types.map((t) => (
               <TypeChip key={t} type={t} />
             ))}
+            <small>
+              {reachOf(s.range)} {s.range}
+            </small>
           </p>
         </div>
       </header>
@@ -49,9 +50,12 @@ export function UnitInfo({ unit, onSell }: { unit: Unit | null; onSell?: () => v
           </div>
         ))}
       </dl>
-      <p className="skill">
-        <b>기술</b> {skillText(unit)}
-      </p>
+      <div className="skill">
+        <h3>
+          {def.skill.name} <small>기력 {s.manaStart}/{s.manaMax}</small>
+        </h3>
+        <p>{skillText(unit)}</p>
+      </div>
       {unit.items.length > 0 && (
         <ul className="equipped" aria-label="장착한 아이템">
           {unit.items.map((i, n) => (

@@ -121,14 +121,17 @@ kbd { font: inherit; font-size: 12px; padding: 0 5px; border: 1px solid currentC
 .info header { display: flex; gap: 8px; align-items: center; }
 .info header h2 { margin: 0; font-size: 16px; }
 .info .portrait { width: 44px; height: 44px; }
-.info dl { display: grid; grid-template-columns: repeat(3, auto); gap: 1px 10px; margin: 6px 0; }
+.info dl { display: grid; grid-template-columns: repeat(3, auto); gap: 1px 10px; margin: 6px 0 2px; }
 .info dl div { display: flex; justify-content: space-between; gap: 4px; font-size: 12px; }
 .info dt { color: var(--ink-soft); }
 .info dd { margin: 0; font-weight: 600; }
-.skill { font-size: 13px; }
-.equipped { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 6px; }
-.equipped .item { display: flex; justify-content: center; align-items: center; gap: 3px; height: 26px; font-size: 11px; }
-.info .btn { min-height: 30px; position: sticky; bottom: 0; width: 100%; margin-top: 6px; }
+.skill { font-size: 12px; line-height: 1.4; }
+.skill h3 { margin: 0; font-size: 14px; }
+.info small { color: var(--ink-soft); font-weight: 400; }
+.skill p { margin: 0; }
+.equipped { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 4px; }
+.equipped .item { display: flex; justify-content: center; align-items: center; gap: 3px; height: 24px; font-size: 11px; }
+.info .btn { min-height: 30px; position: sticky; bottom: 0; width: 100%; margin-top: 4px; }
 
 /* 위쪽 막대의 빈 가운데에 놓아 보드를 가리지 않는다. */
 .banner { position: absolute; top: -42px; left: 0; right: 0; display: grid; justify-items: center; pointer-events: none; }

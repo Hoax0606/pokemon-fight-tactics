@@ -1,11 +1,12 @@
 import { expect, test } from 'vitest'
+import { SKILLS } from '../../data/skills'
 import { EFFECT } from '../../data/synergies'
 import { UNITS, unitDef } from '../../data/units'
 import { distance } from '../hex'
 import { skillText } from '../skillText'
-import type { SkillStep, Unit } from '../types'
+import type { Aim, SkillStep, Unit } from '../types'
 import { Sim, seconds } from './sim'
-import { runSkill } from './skills'
+import { castSkill, runSkill } from './skills'
 import { team, violations } from './testkit'
 
 const MELEE = UNITS[0].id
@@ -631,4 +632,35 @@ test('탁쳐서떨구기는 기력을 0 아래로 깎지 않는다', () => {
   s.fighters[1].hp = s.fighters[1].maxHp = 1e6
   use(s, skill('scrafty'))
   expect(s.fighters[1].mana).toBe(0)
+})
+
+test('63계열 모두 서로 다른 기술이 있고 임시 기술이 없다', () => {
+  expect(new Set(UNITS.map((u) => u.skill.name)).size).toBe(63)
+  expect(Object.keys(SKILLS).sort()).toEqual(UNITS.map((u) => u.id).sort())
+  expect(UNITS.every((u) => u.skill === SKILLS[u.id])).toBe(true)
+})
+
+test('아군을 돕는 기술은 물과 페어리만 가진다', () => {
+  const helps: Aim[] = ['allies', 'lowAllies', 'strongAllies', 'besideAllies']
+  for (const u of UNITS)
+    if (u.skill.steps.some((x) => helps.includes(x.aim)))
+      expect(u.types.some((t) => t === 'water' || t === 'fairy'), u.id).toBe(true)
+})
+
+test('기술마다 모든 별, 재발동, 넓어진 범위에서 규칙을 지킨다', () => {
+  for (const u of UNITS)
+    for (const star of [1, 2, 3] as const) {
+      const mine = team(u.id, MELEE, 'lapras', 'pelipper', 'swampert')
+      mine.units.forEach((x) => (x.star = star))
+      const s = new Sim(mine, team('infernape', 'charizard', u.id, 'golurk', 'kingdra'), star)
+      for (let t = 0; t < 3; t++) {
+        const f = s.fighters[0]
+        if (f.alive) castSkill(s, f, 1, 1)
+        if (f.alive) castSkill(s, f, 0.5, 1)
+        for (let i = 0; i < 20 && !s.winner; i++) s.step()
+      }
+      while (!s.winner) s.step()
+      expect(violations(s.events), `${u.id} ${star}`).toEqual([])
+      expect(s.fighters.every((f) => [f.hp, f.shield, f.mana].every(Number.isFinite)), `${u.id} ${star}`).toBe(true)
+    }
 })
