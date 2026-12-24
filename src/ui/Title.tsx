@@ -1,5 +1,6 @@
 import { Suspense, lazy, useEffect, useState } from 'react'
 import { Friends } from './Friends'
+import logo from './logo.png'
 import { type IconName, PixelIcon } from './PixelIcon'
 import { Recover } from './Recover'
 
@@ -53,7 +54,7 @@ export function Title({ savedRound, message, onNew, onLoad, onSettings }: TitleP
         <>
           <header className="lobby-top">
             <h1>
-              <span>Pokemon</span> Fight Tactics
+              <img src={logo} alt="Pokemon Fight Tactics" />
             </h1>
             <button onClick={onSettings}>설정</button>
           </header>

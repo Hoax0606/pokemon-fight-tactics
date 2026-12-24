@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 
 /**
- * 처음 화면의 도트 마을. 화면을 640×360 도트로 보고 정수배로 키운다.
+ * 처음 화면의 도트 마을. 화면을 640×360 도트로 보고 창에 맞게 키운다.
  * 좌표 (0, 0)은 그 640×360 화면의 왼쪽 위다. 마을이 이 화면을 채우고 숲은 테두리만 두른다.
  * 친구 창이 x 486 · y 38~134 를, 플레이 단추가 x 486 · y 294~338 을 가린다.
  */
@@ -310,14 +310,23 @@ export default function StartTown() {
     const calm = matchMedia('(prefers-reduced-motion: reduce)')
     let [time, last, frame] = [0, 0, 0]
     const draw = () => {
-      // 아주 넓거나 긴 창에서는 그려 둔 마을이 모자라지 않게 더 키운다.
-      const scale = Math.max(2, Math.floor(Math.min(innerWidth / 640, innerHeight / 360)), Math.ceil(innerWidth / W), Math.ceil(innerHeight / (360 + OY * 2)))
+      // 도트 하나의 크기(px). 창을 따라 부드럽게 커지되 3 에서 멈추고, 그보다 큰 창에는 숲을 더 보여 준다.
+      // 아주 넓거나 긴 창에서만 그려 둔 마을이 모자라지 않게 더 키운다.
+      const fit = Math.min(3, Math.max(1.5, Math.min(innerWidth / 640, innerHeight / 360)))
+      const scale = Math.max(fit, innerWidth / (W - 4), innerHeight / (356 + OY * 2))
       const [w, h] = [Math.ceil(innerWidth / scale), Math.ceil(innerHeight / scale)]
-      if (canvas.width !== w || canvas.height !== h) {
-        canvas.width = w
-        canvas.height = h
+      // 배율이 딱 떨어지지 않으면 도트 굵기가 들쭉날쭉해지므로, 세 배로 그린 뒤 부드럽게 맞춘다.
+      const exact = Number.isInteger(scale * devicePixelRatio)
+      // 4K 처럼 큰 창에서는 두 배로 낮춰 그릴 픽셀 수를 묶어 둔다.
+      const fine = exact ? 1 : w * h * 9 > 3.75e6 ? 2 : 3
+      if (canvas.width !== w * fine || canvas.height !== h * fine) {
+        canvas.width = w * fine
+        canvas.height = h * fine
       }
       canvas.style.width = `${w * scale}px`
+      canvas.style.imageRendering = exact ? 'pixelated' : 'auto'
+      ctx.setTransform(fine, 0, 0, fine, 0, 0)
+      ctx.imageSmoothingEnabled = false
       // 640×360 을 화면 가운데에 둔다.
       const [x, y] = [Math.round((w - 640) / 2), Math.round((h - 360) / 2)]
       ctx.clearRect(0, 0, w, h)

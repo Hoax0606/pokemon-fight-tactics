@@ -96,6 +96,29 @@ await step('로비 배경이 창을 다 덮음', async () => {
     await q.context().close()
   }
 })
+await step('로비 해상도 상한 (배율이 안 떨어질 때)', async () => {
+  const q = await lobby({ viewport: { width: 3072, height: 1728 }, deviceScaleFactor: 1.25 })
+  const n = await q.evaluate(() => { const c = document.querySelector('.town canvas'); return c.width * c.height })
+  ok(`4K 125% 배경 ${n} 픽셀`, n <= 3.75e6)
+  await q.context().close()
+})
+await step('로비 크기', async () => {
+  const q = await lobby({ viewport: { width: 1280, height: 720 } })
+  // 도트 하나가 화면에서 몇 px 인가
+  const dot = async (width, height) => { await q.setViewportSize({ width, height }); await q.waitForTimeout(250); return q.evaluate(() => { const c = document.querySelector('.town canvas'); return (c.getBoundingClientRect().width / c.width) * c.getContext('2d').getTransform().a }) }
+  const sizes = []; for (const h of [720, 800, 880, 960, 1040, 1080]) sizes.push(await dot(Math.round((h * 16) / 9), h))
+  ok(`창을 키우면 마을이 조금씩 커짐 ${sizes.map((d) => d.toFixed(2))}`, sizes.every((d, i) => !i || (d > sizes[i - 1] && d - sizes[i - 1] < 0.3)))
+  for (const [w, h] of [[1600, 900], [1100, 620], [1024, 576], [960, 540]]) {
+    const d = await dot(w, h) // 빨간 지붕 집의 오른쪽 끝은 640×360 도트 화면에서 x 458 이다.
+    ok(`${w}x${h} 친구 창과 플레이가 집을 안 가림`, await q.evaluate((house) => ['.friends', '.play'].every((x) => document.querySelector(x).getBoundingClientRect().left >= house), w / 2 + (458 - 320) * d))
+  }
+  for (const [w, h] of [[2560, 1440], [1920, 950], [1600, 900], [1280, 720], [1100, 620], [960, 540], [1093, 500]]) {
+    const d = await dot(w, h) // 파란 지붕 집의 굴뚝 꼭대기는 640×360 도트 화면에서 y 47 이다.
+    ok(`${w}x${h} 로고가 집을 안 가림`, await q.evaluate((house) => { const i = document.querySelector('.title h1 img'); const r = i?.getBoundingClientRect(); return !!r && i.naturalWidth > 0 && r.top >= 0 && r.height >= 40 && r.bottom <= house }, h / 2 + (47 - 180) * d))
+  }
+  const big = await dot(2560, 1440); ok(`큰 창에서도 도트가 3px 를 안 넘음 ${big}`, big <= 3.001)
+  await q.context().close()
+})
 await step('로비 확대', async () => {
   const saved = await p.evaluate(() => localStorage['pft:match'])
   for (const [width, height] of [[640, 360], [853, 480], [960, 540], [1024, 640], [1024, 576], [1093, 500], [1280, 1000]]) {
@@ -108,7 +131,7 @@ await step('로비 확대', async () => {
       return all.length > 2 && all.every((a, i) => r(a).left >= 0 && r(a).right <= innerWidth && a.scrollWidth <= a.clientWidth && a.scrollHeight <= a.clientHeight && all.every((b, j) => i === j || !hit(r(a), r(b))))
     }, boxes)
     ok(`${width}x${height} 로비 창이 안 잘리고 안 겹침`, (await q.locator('.resume').count()) && (await clean('.title h1, .lobby-top button, .friends, .lobby button, .title > footer')))
-    if (width > 480) ok(`${width}x${height} 제목과 설정이 한 줄`, await q.evaluate(() => ['.title h1', '.lobby-top button'].every((x) => document.querySelector(x).getBoundingClientRect().height < 60)))
+    if (width > 480) ok(`${width}x${height} 로고와 설정이 한 줄`, await q.evaluate(() => { const [a, b] = ['.title h1 img', '.lobby-top button'].map((x) => document.querySelector(x).getBoundingClientRect()); return b.height < 60 && a.right < b.left && a.top < b.bottom && b.top < a.bottom }))
     await q.locator('.play').click()
     ok(`${width}x${height} 게임 선택 카드가 안 잘리고 안 겹침`, await clean('.pick h1, .pick header button, .pick li button'))
     const last = q.locator('.pick li button').last(); await last.scrollIntoViewIfNeeded()
