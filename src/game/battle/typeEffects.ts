@@ -1,6 +1,6 @@
 import { EFFECT, SYNERGIES } from '../../data/synergies'
-import { COLS, ROWS, distance } from '../hex'
-import type { Hex, Side, TypeId } from '../types'
+import { ROWS, distance } from '../hex'
+import type { Side, TypeId } from '../types'
 import { type Fighter, type Sim, seconds } from './sim'
 
 /** tier는 1부터 센다. src나 dst를 받는 함수는 그 유닛이 해당 타입일 때만 불린다. */
@@ -37,19 +37,6 @@ const FOREVER = 1e9
 function raiseMaxHp(f: Fighter, amount: number): void {
   f.maxHp += amount
   f.hp += amount
-}
-
-/** 조건에 맞는 칸 가운데 from에서 가장 가까운 빈 칸 */
-function freeCell(s: Sim, from: Hex, rank: (h: Hex) => number): Hex | null {
-  let best: Hex | null = null
-  let score = Infinity
-  for (let r = 0; r < ROWS; r++)
-    for (let c = 0; c < COLS; c++) {
-      if (s.fighters.some((f) => f.alive && f.at.r === r && f.at.c === c)) continue
-      const v = rank({ r, c }) * 100 + distance(from, { r, c })
-      if (v < score) [best, score] = [{ r, c }, v]
-    }
-  return best
 }
 
 export const TYPE_EFFECTS: Record<TypeId, TypeEffect> = {
@@ -119,7 +106,7 @@ export const TYPE_EFFECTS: Record<TypeId, TypeEffect> = {
     onStart(s, side, tier, own) {
       if (tier < 3) return
       for (const f of own) {
-        const back = freeCell(s, f.at, (h) => (side === 'a' ? h.r : ROWS - 1 - h.r))
+        const back = s.freeCell(f.at, (h) => (side === 'a' ? h.r : ROWS - 1 - h.r))
         if (back) f.at = back
       }
     },
@@ -247,7 +234,7 @@ export const TYPE_EFFECTS: Record<TypeId, TypeEffect> = {
     onStart(s, _side, tier, own) {
       if (tier < 3) return
       for (const f of own) {
-        const at = freeCell(s, f.at, () => 0)
+        const at = s.freeCell(f.at, () => 0)
         if (at) s.addClone(f, at, EFFECT.bugClone)
       }
     },

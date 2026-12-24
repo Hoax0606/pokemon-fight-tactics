@@ -275,7 +275,7 @@ export const SKILLS: Record<string, Skill> = {
   sylveon: {
     name: '희망사항', mana: 80,
     text: '2초 뒤 가장 다친 아군 3마리의 체력 {s220} 회복',
-    steps: [{ aim: 'lowAllies', n: 3, heal: 220, delay: 2 }],
+    steps: [{ aim: 'lowAllies', n: 3, heal: 220, delay: 2, late: true }],
   },
   mimikyu: {
     name: '치근거리기', mana: 70,
@@ -296,6 +296,68 @@ export const SKILLS: Record<string, Skill> = {
     name: '섀도스틸', mana: 80,
     text: '대상의 보호막을 모두 빼앗고 물리 피해 {p380}. 대상의 공격 20%를 전투 끝까지 빼앗음',
     steps: [{ aim: 'target', steal: 0.2, physical: 380 }],
+  },
+  swellow: {
+    name: '제비반환', mana: 60,
+    text: '체력 비율이 가장 낮은 적 옆으로 날아가 물리 피해 {p210}',
+    steps: [{ aim: 'lowFoe', move: 'leap', physical: 210 }],
+  },
+  emolga: {
+    name: '볼트체인지', mana: 60,
+    text: '대상에게 특수 피해 {s200}. 적에게서 먼 빈 칸으로 2칸 물러남',
+    steps: [{ aim: 'target', special: 200 }, { aim: 'self', move: 'retreat', far: 2 }],
+  },
+  scrafty: {
+    name: '탁쳐서떨구기', mana: 70,
+    text: '대상에게 물리 피해 {p120}, 기력 20 깎음. 자신에게 {s160} 보호막',
+    steps: [{ aim: 'target', physical: 120, mana: -20 }, { aim: 'self', shield: 160 }],
+  },
+  pachirisu: {
+    name: '날따름', mana: 70,
+    text: '3초간 주변 2칸의 적이 자신만 공격. 자신의 체력 {s200} 회복',
+    steps: [{ aim: 'around', n: 2, status: { name: 'taunt', secs: 3 } }, { aim: 'self', heal: 200, lock: 3 }],
+  },
+  dhelmise: {
+    name: '앵커샷', mana: 80,
+    text: '4칸 안의 가장 먼 적을 앞으로 끌어와 물리 피해 {p170}, 1초 기절',
+    steps: [{ aim: 'hook', n: 4, move: 'pull', physical: 170, status: { name: 'stun', secs: 1 } }],
+  },
+  dragonite: {
+    name: '역린', mana: 100,
+    text: '3초간 날뛰며 0.5초마다 옆 칸의 적에게 물리 피해 {p110}. 그동안 상태이상 면역, 끝나면 자신이 1초 기절',
+    steps: [
+      { aim: 'self', status: { name: 'immune', secs: 3 }, busy: 3, lock: 3 },
+      { aim: 'anyNear', move: 'leap', physical: 110, repeat: { times: 6, secs: 0.5 }, perSecond: true, late: true, whileAlive: true },
+      { aim: 'self', status: { name: 'stun', secs: 1 }, delay: 3 },
+    ],
+  },
+  cradily: {
+    name: '뿌리박기', mana: 90,
+    text: '4초간 1초마다 최대 체력 8% 회복. 주변 2칸의 적은 이동할 수 없고 초당 특수 피해 {s50}',
+    steps: [
+      { aim: 'self', busy: 4, lock: 4 },
+      { aim: 'self', healOfMaxHp: 0.08, repeat: { times: 4, secs: 1 } },
+      { aim: 'around', n: 2, status: { name: 'root', secs: 4 } },
+      { aim: 'around', n: 2, special: 50, repeat: { times: 4, secs: 1 }, perSecond: true, whileAlive: true },
+    ],
+  },
+  lopunny: {
+    name: '뛰어오르기', mana: 90,
+    text: '1초간 공중에 떠 맞지 않음. 내려오며 대상과 주변 1칸의 적에게 물리 피해 {p340}, 1초 기절',
+    steps: [
+      { aim: 'target', move: 'leap' },
+      { aim: 'self', status: { name: 'invuln', secs: 1 }, busy: 1, lock: 1 },
+      { aim: 'splash', physical: 340, status: { name: 'stun', secs: 1 }, delay: 1, late: true, whileAlive: true },
+    ],
+  },
+  pangoro: {
+    name: '배대뒤치기', mana: 90,
+    text: '대상을 뒤쪽으로 3칸 던져 물리 피해 {p320}. 떨어진 자리 주변 1칸 0.5초 기절. 자신에게 {s280} 보호막',
+    steps: [
+      { aim: 'target', move: 'throw', far: 3, physical: 320 },
+      { aim: 'splash', status: { name: 'stun', secs: 0.5 }, late: true },
+      { aim: 'self', shield: 280 },
+    ],
   },
 }
 

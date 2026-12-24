@@ -1,7 +1,7 @@
 import { CONFIG } from '../../data/config'
 import { EFFECT } from '../../data/synergies'
 import { unitDef } from '../../data/units'
-import { distance, neighbors, toBattleHex } from '../hex'
+import { COLS, ROWS, distance, neighbors, toBattleHex } from '../hex'
 import { Rng } from '../rng'
 import type { BattleEvent, BattleResult, BattleSetup, Hex, ModStat, Side, Star, StatMod, Stats, Status, TypeId, Unit } from '../types'
 import { unitStats } from '../units'
@@ -43,7 +43,7 @@ const OVERTIME = seconds(CONFIG.battleSeconds)
 const LIMIT = OVERTIME + seconds(CONFIG.overtimeSeconds)
 const MAX_ATTACK_SPEED = 5
 const other = (side: Side): Side => (side === 'a' ? 'b' : 'a')
-export const DEBUFFS: Status[] = ['burn', 'poison', 'slow', 'stun']
+export const DEBUFFS: Status[] = ['burn', 'poison', 'slow', 'stun', 'root', 'taunt']
 const key = (h: Hex) => h.r * 7 + h.c
 
 function toFighter(unit: Unit, side: Side, id: number): Fighter {
@@ -151,8 +151,32 @@ export class Sim {
     })
   }
 
+  /** rank가 가장 낮은 빈 칸. 같으면 from에 가까운 칸 */
+  freeCell(from: Hex, rank: (h: Hex) => number): Hex | null {
+    let best: Hex | null = null
+    let score = Infinity
+    for (let r = 0; r < ROWS; r++)
+      for (let c = 0; c < COLS; c++) {
+        if (this.fighters.some((f) => f.alive && f.at.r === r && f.at.c === c)) continue
+        const v = rank({ r, c }) * 100 + distance(from, { r, c })
+        if (v < score) [best, score] = [{ r, c }, v]
+      }
+    return best
+  }
+
+  /** 지금보다 rank가 낮은 빈 칸이 있으면 기술로 옮긴다. */
+  shift(f: Fighter, rank: (h: Hex) => number): void {
+    const to = this.freeCell(f.at, rank)
+    if (!f.alive || !to || rank(to) >= rank(f.at)) return
+    f.at = to
+    f.nextAttack = Math.max(f.nextAttack, this.tick + CONFIG.skillMoveTicks)
+    this.emit({ k: 'move', id: f.id, to, ticks: CONFIG.skillMoveTicks })
+  }
+
   /** 사거리 안의 기존 대상을 유지하고, 아니면 가장 가까운 적을 고른다. */
   targetOf(f: Fighter): Fighter | null {
+    const by = this.has(f, 'taunt') ? this.fighters[f.stacks.tauntBy] : null
+    if (by?.alive) return by
     const old = f.target === null ? null : this.fighters[f.target]
     if (old?.alive && distance(f.at, old.at) <= f.stats.range) return old
     let best: Fighter | null = null
@@ -243,7 +267,7 @@ export class Sim {
 
   gainMana(f: Fighter, amount: number): void {
     if (amount > 0 && (f.stacks.lockUntil ?? 0) > this.tick) return
-    const mana = Math.min(f.stats.manaMax, f.mana + amount)
+    const mana = Math.max(0, Math.min(f.stats.manaMax, f.mana + amount))
     if (!f.alive || mana === f.mana) return
     f.mana = mana
     this.emit({ k: 'mana', id: f.id, mana })
@@ -394,7 +418,7 @@ export class Sim {
     const target = this.targetOf(f)
     if (!target) return
     if (distance(f.at, target.at) > f.stats.range) {
-      const to = this.pathStep(f)
+      const to = this.has(f, 'root') ? null : this.pathStep(f)
       if (!to) return
       f.at = to
       f.nextAttack = this.tick + CONFIG.moveTicks

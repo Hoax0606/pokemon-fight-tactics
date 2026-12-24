@@ -27,6 +27,9 @@ export type Aim =
   | 'chain' // 대상을 뺀, 대상에게 가까운 적 n마리
   | 'near' // 자신에게 가까운 적 n마리
   | 'farthest'
+  | 'hook' // n칸 안의 가장 먼 적. 없으면 대상
+  | 'lowFoe' // 체력 비율이 가장 낮은 적
+  | 'anyNear' // 반경 n의 아무 적. 없으면 가장 가까운 적
   | 'line' // 자신에게서 대상을 지나 판 끝까지
   | 'around' // 자신 주변 반경 n
   | 'rows' // 적이 가장 많은 붙은 두 줄
@@ -39,7 +42,7 @@ export type Aim =
   | 'lowAllies' // 체력 비율이 낮은 아군 n마리
 
 export interface StepStatus {
-  name: 'burn' | 'slow' | 'stun'
+  name: Exclude<Status, 'poison'>
   secs: number
   power?: number
 }
@@ -88,10 +91,21 @@ export interface SkillStep {
   repeat?: { times: number; secs: number; ramp?: boolean }
   /** 설명에 합이 아니라 한 번의 양을 적었다 */
   perSecond?: boolean
-  /** 쓴 유닛이 쓰러지면 남은 반복을 멈춘다 */
+  /** 쓴 유닛이 쓰러지면 남은 일을 멈춘다 */
   whileAlive?: boolean
-  /** 이만큼 뒤에 일어난다. 아군을 노리면 그때 대상을 고른다 */
+  /** 이만큼 뒤에 일어난다 */
   delay?: number
+  /** 쓸 때가 아니라 일어날 때마다 대상을 새로 고른다. 둘레를 잡는 적은 그대로다 */
+  late?: boolean
+  /** leap: 대상 옆으로, retreat: 적에게서 먼 곳으로 far칸, pull: 대상을 자신 옆으로, throw: 대상을 뒤로 far칸 */
+  move?: 'leap' | 'retreat' | 'pull' | 'throw'
+  /** 옮기는 칸 수 */
+  far?: number
+  /** 더하는 기력. 음수면 깎는다 */
+  mana?: number
+  healOfMaxHp?: number
+  /** 이 시간 동안 자신은 걷거나 공격하지 않는다 */
+  busy?: number
   /** 다음에 받는 공격이나 기술 피해를 막는 횟수 */
   block?: number
   /** secs초 동안 옆 칸에서 기본 공격으로 때린 적에게 주는 피해 */
@@ -166,8 +180,8 @@ export interface Hex {
   c: number
 }
 
-/** immune은 상태이상 면역이다. */
-export type Status = 'burn' | 'poison' | 'slow' | 'stun' | 'invuln' | 'immune'
+/** root는 걷지 못함, taunt는 건 유닛만 노림, immune은 상태이상 면역이다. */
+export type Status = 'burn' | 'poison' | 'slow' | 'stun' | 'root' | 'taunt' | 'invuln' | 'immune'
 
 /** t는 전투 시작부터 센 틱이다. */
 export type BattleEvent = { t: number } & (

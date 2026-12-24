@@ -8,7 +8,7 @@ const FRIENDLY: Aim[] = ['self', 'allies', 'besideAllies', 'lowAllies', 'strongA
 export const aimsAtFoes = ({ aim }: SkillStep): boolean => !FRIENDLY.includes(aim)
 
 /** 이 단계가 닿을 유닛. extraRadius는 적을 노릴 때만 넓힌다. */
-export function aimAt(s: Sim, src: Fighter, step: SkillStep, extraRadius: number): Fighter[] {
+export function aimAt(s: Sim, src: Fighter, step: SkillStep, extraRadius: number, main = s.targetOf(src)): Fighter[] {
   const n = step.n ?? 1
   if (step.aim === 'self') return [src]
   if (step.aim === 'allies') return s.team(src.side)
@@ -16,7 +16,6 @@ export function aimAt(s: Sim, src: Fighter, step: SkillStep, extraRadius: number
   if (step.aim === 'besideAllies') return s.team(src.side).filter((f) => distance(f.at, src.at) <= n)
   if (step.aim === 'lowAllies')
     return s.team(src.side).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp).slice(0, n)
-  const main = s.targetOf(src)
   if (!main) return []
   const foes = s.foes(src.side)
   const hit = pick(s, src, main, foes, step.aim, n)
@@ -58,6 +57,14 @@ function pick(s: Sim, src: Fighter, main: Fighter, foes: Fighter[], aim: Aim, n:
       return byDistance(foes, src.at).slice(0, n)
     case 'farthest':
       return byDistance(foes, src.at).slice(-1)
+    case 'hook':
+      return [byDistance(foes, src.at).filter((f) => distance(f.at, src.at) <= n).at(-1) ?? main]
+    case 'lowFoe':
+      return [foes.reduce((low, f) => (f.hp / f.maxHp < low.hp / low.maxHp ? f : low), main)]
+    case 'anyNear': {
+      const close = foes.filter((f) => distance(f.at, src.at) <= n)
+      return close.length ? [s.rng.pick(close)] : byDistance(foes, src.at).slice(0, 1)
+    }
     case 'around':
       return foes.filter((f) => distance(f.at, src.at) <= n)
     case 'rows':

@@ -1,6 +1,7 @@
 import { EFFECT } from '../../data/synergies'
 import { unitDef } from '../../data/units'
-import type { SkillStep } from '../types'
+import { ROWS, distance } from '../hex'
+import type { Hex, SkillStep } from '../types'
 import { starScale } from '../units'
 import { aimAt, aimsAtFoes } from './aim'
 import { DEBUFFS, type Fighter, type Sim, seconds } from './sim'
@@ -14,18 +15,19 @@ export function castSkill(s: Sim, src: Fighter, scale: number, extraRadius: numb
 }
 
 export function runSkill(s: Sim, src: Fighter, steps: SkillStep[], scale: number, extraRadius: number): void {
+  const main = s.targetOf(src)
+  if (steps.some(aimsAtFoes) && !main) return
+  const pick = (step: SkillStep) => aimAt(s, src, step, extraRadius, main)
   // 자리를 옮긴 뒤에도 같은 대상을 때리게 대상을 먼저 모두 고른다.
-  const plan = steps.map((step) => [step, aimAt(s, src, step, extraRadius)] as const)
-  // 곁의 적만 노리는 단계는 비어도 된다.
-  if (steps.some(aimsAtFoes) && !s.targetOf(src)) return
-  s.emit({ k: 'cast', id: src.id, targets: [...new Set(plan.flatMap(([, targets]) => targets.map((f) => f.id)))] })
+  const plan = steps.map((step) => [step, step.late ? null : pick(step)] as const)
+  s.emit({ k: 'cast', id: src.id, targets: [...new Set(plan.flatMap(([, targets]) => (targets ?? []).map((f) => f.id)))] })
   plan.forEach(([step, targets], i) => {
-    const run = (nth: number, list = targets) =>
-      list.forEach((dst, order) => runStep(s, src, dst, step, scale, { order, nth, key: `${src.id}:${i}` }))
+    const run = (nth: number) =>
+      (targets ?? pick(step)).forEach((dst, order) => runStep(s, src, dst, step, scale, { order, nth, key: `${src.id}:${i}` }))
     const { repeat, delay } = step
     if (repeat)
       for (let k = 1; k <= repeat.times; k++) s.later(k * repeat.secs, () => (src.alive || !step.whileAlive) && run(k))
-    else if (delay) s.later(delay, () => run(1, aimsAtFoes(step) ? targets : aimAt(s, src, step, extraRadius)))
+    else if (delay) s.later(delay, () => (src.alive || !step.whileAlive) && run(1))
     else run(1)
   })
 }
@@ -45,6 +47,7 @@ function runStep(s: Sim, src: Fighter, dst: Fighter, step: SkillStep, scale: num
   // 지금 공격력에 별 배율이 이미 들어 있다.
   const physical = (n: number) => n * (s.statOf(src, 'atk') / unitDef(src.defId).stats.atk) * scale
   const { pierce = 0, thorns, onHit } = step
+  if (step.move) relocate(s, src, dst, step)
   if (step.steal) s.steal(src, dst, key, step.steal)
   const own = (step.ofMaxHp ?? 0) * src.maxHp + (step.plusDef ?? 0) * s.statOf(src, 'def')
   const hurt = physical(step.physical ?? 0) + own * scale
@@ -58,18 +61,45 @@ function runStep(s: Sim, src: Fighter, dst: Fighter, step: SkillStep, scale: num
     if (step.drain) s.heal(src, dealt * step.drain)
   }
   if (step.heal) s.heal(dst, special(step.heal))
+  if (step.healOfMaxHp) s.heal(dst, dst.maxHp * step.healOfMaxHp * scale)
   if (step.shield) s.addShield(dst, special(step.shield))
   const status = step.eachStatus ? step.eachStatus[order] : step.status
   if (status) s.addStatus(dst, status.name, seconds(status.secs), (status.power ?? EFFECT.skillBurn) * (step.repeat?.ramp ? nth : 1))
   if (sick || !step.onlyPoisoned) for (const mod of step.mods ?? []) s.addMod(dst, key, mod)
+  if (status?.name === 'taunt' && s.has(dst, 'taunt')) dst.stacks.tauntBy = src.id
+  if (step.mana) s.gainMana(dst, step.mana)
   if (step.poison) s.addPoison(dst, step.poison)
   if (step.block) dst.stacks.block = step.block
   if (thorns) [dst.stacks.thorns, dst.stacks.thornsUntil] = [special(thorns.special), s.tick + seconds(thorns.secs)]
   if (onHit) [dst.stacks.onHit, dst.stacks.onHitUntil] = [special(onHit.special), s.tick + seconds(onHit.secs)]
   if (step.lock) dst.stacks.lockUntil = s.tick + seconds(step.lock)
+  if (step.busy) src.nextAttack = s.tick + seconds(step.busy)
   if (step.recoil) s.recoil(src, src.maxHp * step.recoil)
   if (step.refund && !dst.alive) s.gainMana(src, src.stats.manaMax * step.refund)
   if (step.recoilOnFail && dst.alive) s.recoil(src, src.maxHp * step.recoilOnFail)
+}
+
+function relocate(s: Sim, src: Fighter, dst: Fighter, { move, far = 1 }: SkillStep): void {
+  if (move === 'leap') {
+    src.target = dst.id
+    return s.shift(src, (h) => distance(h, dst.at))
+  }
+  if (move === 'retreat') {
+    const from = src.at
+    const foes = s.foes(src.side)
+    const gap = (h: Hex) => foes.reduce((min, f) => Math.min(min, distance(h, f.at)), ROWS)
+    return s.shift(src, (h) => (distance(h, from) <= far ? -gap(h) : Infinity))
+  }
+  if (s.has(dst, 'immune')) return
+  if (move === 'pull') {
+    src.target = dst.id
+    return s.shift(dst, (h) => distance(h, src.at))
+  }
+  // 던지기: 상대 진영 뒤쪽으로만 간다.
+  const back = dst.side === 'b' ? -1 : 1
+  const from = dst.at.r
+  const goal = { r: Math.min(ROWS - 1, Math.max(0, from + back * far)), c: dst.at.c }
+  s.shift(dst, (h) => (h.r === from || (h.r - from) * back > 0 ? distance(h, goal) : Infinity))
 }
 
 function bonusOf(src: Fighter, dst: Fighter, { bonus }: SkillStep, order: number, s: Sim): number {

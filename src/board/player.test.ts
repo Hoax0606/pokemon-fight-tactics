@@ -142,3 +142,20 @@ test('싸울 때는 상대 쪽을, 움직일 때는 가는 쪽을 본다', () =>
   for (let i = 0; i < 60; i++) p.step(1 / 60, 1)
   expect(v.dir).toBe(2)
 })
+
+test('전투 중 멀리 옮겨도 끊기지 않고 따라간다', () => {
+  const p = new BattlePlayer([
+    stand(0, 'a', 4, 3),
+    { t: 30, k: 'move', id: 0, to: { r: 1, c: 6 }, ticks: 8 },
+    { t: 120, k: 'end', winner: 'a' },
+  ])
+  const v = p.views.get(0)!
+  let far = 0
+  while (!p.done) {
+    const { x, z } = v
+    p.step(1 / 60, 1)
+    far = Math.max(far, Math.hypot(v.x - x, v.z - z))
+  }
+  expect(far).toBeGreaterThan(0.1)
+  expect(far).toBeLessThan(0.9)
+})

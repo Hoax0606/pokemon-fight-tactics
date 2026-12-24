@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import { EFFECT } from '../../data/synergies'
 import { UNITS, unitDef } from '../../data/units'
+import { distance } from '../hex'
 import { skillText } from '../skillText'
 import type { SkillStep, Unit } from '../types'
 import { Sim, seconds } from './sim'
@@ -493,4 +494,141 @@ test('섀도스틸은 보호막과 공격력을 옮긴다', () => {
   expect([src.shield, dst.shield]).toEqual([100, 0])
   expect(s.statOf(dst, 'atk')).toBeCloseTo(theirs * 0.8)
   expect(s.statOf(src, 'atk')).toBeCloseTo(mine + theirs * 0.2)
+})
+
+const FULL = Array.from({ length: 28 }, () => MELEE)
+
+test('자리를 옮기는 기술은 판이 가득 차도 겹치지 않고 피해는 들어간다', () => {
+  for (const id of ['swellow', 'emolga', 'dhelmise', 'pangoro', 'lopunny', 'dragonite']) {
+    const s = duel(team(...FULL), team(...FULL))
+    use(s, skill(id))
+    wait(s, 1.1)
+    expect(violations([...s.events, { t: s.tick, k: 'end', winner: 'draw' }]), id).toEqual([])
+    expect(s.foes('a').some((f) => f.hp < f.maxHp) || s.foes('a').length < 28, id).toBe(true)
+  }
+})
+
+test('제비반환은 가장 약한 적 옆으로 날아간다', () => {
+  const s = duel(team(MELEE), team(MELEE, MELEE, MELEE))
+  const [src, a, b, weak] = s.fighters
+  src.at = { r: 7, c: 0 }
+  ;[a, b, weak].forEach((f, i) => (f.at = { r: 3 - i, c: 6 - i }))
+  weak.hp = 300
+  use(s, skill('swellow'))
+  expect(distance(src.at, weak.at)).toBe(1)
+  expect(weak.hp).toBeLessThan(300)
+  expect(s.targetOf(src)).toBe(weak)
+})
+
+test('앵커샷은 4칸 안의 가장 먼 적을 앞으로 끌어온다', () => {
+  const s = duel(team(MELEE), team(MELEE, MELEE, MELEE))
+  const [src, near, back, tooFar] = s.fighters
+  src.at = { r: 5, c: 3 }
+  near.at = { r: 4, c: 3 }
+  back.at = { r: 1, c: 3 }
+  tooFar.at = { r: 0, c: 6 }
+  use(s, skill('dhelmise'))
+  expect(distance(src.at, back.at)).toBe(1)
+  expect(s.has(back, 'stun')).toBe(true)
+  expect(tooFar.at).toEqual({ r: 0, c: 6 })
+})
+
+test('배대뒤치기는 상대 진영 뒤쪽으로 던지고 떨어진 곳을 기절시킨다', () => {
+  for (const mine of [0, 1]) {
+    const s = duel(team(MELEE), team(MELEE, MELEE))
+    const src = s.fighters[mine]
+    const [dst] = s.foes(src.side)
+    src.at = { r: 4 - mine, c: 3 }
+    dst.at = { r: 3 + mine, c: 3 }
+    const from = dst.at.r
+    use(s, skill('pangoro'), src.id)
+    expect((dst.at.r - from) * (dst.side === 'b' ? -1 : 1)).toBe(3)
+    expect(s.has(dst, 'stun')).toBe(true)
+    expect(src.shield).toBeGreaterThan(0)
+  }
+})
+
+test('면역인 적은 끌려가거나 던져지지 않는다', () => {
+  const s = duel()
+  const [src, dst] = s.fighters
+  src.at = { r: 5, c: 3 }
+  dst.at = { r: 2, c: 3 }
+  s.addStatus(dst, 'immune', 1e9, 0)
+  use(s, skill('dhelmise'))
+  use(s, skill('pangoro'))
+  expect(dst.at).toEqual({ r: 2, c: 3 })
+})
+
+test('볼트체인지 뒤에는 적과 더 멀다', () => {
+  const s = duel()
+  const [src, dst] = s.fighters
+  src.at = { r: 4, c: 3 }
+  dst.at = { r: 3, c: 3 }
+  use(s, skill('emolga'))
+  expect(distance(src.at, dst.at)).toBe(3)
+})
+
+test('날따름은 3초간 자신만 때리게 하고 쓰러지면 풀린다', () => {
+  const s = duel(team('pachirisu', MELEE))
+  const [src, other, dst] = s.fighters
+  src.at = { r: 5, c: 3 }
+  other.at = { r: 4, c: 3 }
+  dst.at = { r: 3, c: 3 }
+  expect(s.targetOf(dst)).toBe(other)
+  s.useSkill(src, 1)
+  expect(s.targetOf(dst)).toBe(src)
+  s.defeat(src)
+  expect(s.targetOf(dst)).toBe(other)
+})
+
+test('뿌리박기에 묶인 적은 걷지 못하지만 닿는 적은 때린다', () => {
+  const s = duel(team('cradily', MELEE))
+  const [src, near, dst] = s.fighters
+  src.at = { r: 5, c: 3 }
+  near.at = { r: 7, c: 0 }
+  dst.at = { r: 3, c: 3 }
+  src.hp = 100
+  s.useSkill(src, 1)
+  dst.nextAttack = 0
+  near.nextAttack = 1e9
+  for (let i = 0; i < seconds(1.1); i++) s.step()
+  expect(dst.at).toEqual({ r: 3, c: 3 })
+  expect(src.hp - 100).toBeCloseTo(src.maxHp * 0.08)
+  near.at = { r: 4, c: 3 }
+  for (let i = 0; i < seconds(1); i++) s.step()
+  expect(s.events.some((e) => e.k === 'attack' && e.id === dst.id)).toBe(true)
+})
+
+test('역린은 끝날 때까지 면역이고 끝나면 1초 기절한다', () => {
+  const s = duel(team('dragonite'))
+  const [src, dst] = s.fighters
+  dst.hp = dst.maxHp = 1e5
+  s.cast(src)
+  s.addStatus(src, 'stun', 30, 0)
+  expect(s.has(src, 'stun')).toBe(false)
+  wait(s, 2.95)
+  expect(s.has(src, 'stun')).toBe(false)
+  wait(s, 0.1)
+  expect(s.has(src, 'stun')).toBe(true)
+  expect(damages(s, dst.id)).toHaveLength(6)
+})
+
+test('뛰어오르기 동안 피해를 받지 않고 내려오며 때린다', () => {
+  const s = duel(team('lopunny'))
+  const [src, dst] = s.fighters
+  s.useSkill(src, 1)
+  s.hit(dst, src, 100, 'physical')
+  expect(lost(s, 0)).toBe(0)
+  expect(lost(s, 1)).toBe(0)
+  wait(s, 1.05)
+  expect(lost(s, 1)).toBeCloseTo(340)
+  expect(s.has(dst, 'stun')).toBe(true)
+})
+
+test('탁쳐서떨구기는 기력을 0 아래로 깎지 않는다', () => {
+  const s = duel()
+  s.fighters[1].mana = 5
+  s.fighters[1].hp = s.fighters[1].maxHp = 1e6
+  use(s, skill('scrafty'))
+  expect(s.fighters[1].mana).toBe(0)
 })

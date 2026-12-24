@@ -51,6 +51,8 @@ export const CONFIG = {
   manaOnHitMax: 20, // [임시]
   tickRate: 30,
   moveTicks: 15, // [임시]
+  /** 기술로 날아가거나 끌려가는 시간 */
+  skillMoveTicks: 8, // [임시]
   battleSeconds: 30, // [임시]
   overtimeSeconds: 15, // [임시]
   overtimeMult: 2, // [임시]
