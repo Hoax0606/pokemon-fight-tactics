@@ -152,6 +152,9 @@ export const TYPES = Object.keys(SYNERGIES) as TypeId[]
 
 /** 단계 값 외의 효과 수치 [임시]. 시간은 초다. */
 export const EFFECT = {
+  /** 기술이 거는 화상(초당 최대 체력 비율)과 독(1중첩에 초당 피해). 시너지가 더 세면 그쪽을 따른다 */
+  skillBurn: 0.01,
+  skillPoison: 4,
   burnSeconds: 3,
   burnSpreadRadius: 1,
   firestormEvery: 6,

@@ -1,8 +1,9 @@
+import { EFFECT } from '../../data/synergies'
 import { unitDef } from '../../data/units'
 import type { SkillStep } from '../types'
 import { starScale } from '../units'
 import { aimAt, aimsAtFoes } from './aim'
-import { DEBUFFS, type Fighter, type Sim } from './sim'
+import { DEBUFFS, type Fighter, type Sim, seconds } from './sim'
 
 /**
  * 기술을 쓴다.
@@ -39,6 +40,10 @@ function runStep(s: Sim, src: Fighter, dst: Fighter, step: SkillStep, scale: num
   }
   if (step.heal) s.heal(dst, special(step.heal))
   if (step.shield) s.addShield(dst, special(step.shield))
+  const status = step.eachStatus ? step.eachStatus[order] : step.status
+  if (status) s.addStatus(dst, status.name, seconds(status.secs), status.power ?? EFFECT.skillBurn)
+  if (step.poison) s.addPoison(dst, step.poison)
+  if (step.recoil) s.recoil(src, src.maxHp * step.recoil)
   if (step.refund && !dst.alive) s.gainMana(src, src.stats.manaMax * step.refund)
   if (step.recoilOnFail && dst.alive) s.recoil(src, src.maxHp * step.recoilOnFail)
 }

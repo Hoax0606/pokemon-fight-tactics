@@ -90,6 +90,94 @@ export const SKILLS: Record<string, Skill> = {
     text: '일직선의 적 모두에게 특수 피해 {s210}. 뒤에 있는 적일수록 25%씩 더 아픔',
     steps: [{ aim: 'line', special: 210, bonus: { when: 'behind', by: 0.25 } }],
   },
+  infernape: {
+    name: '플레어드라이브', mana: 60,
+    text: '대상에게 물리 피해 {p280}, 3초 화상. 자신도 최대 체력 8%를 잃음',
+    steps: [{ aim: 'target', physical: 280, status: { name: 'burn', secs: 3 } }, { aim: 'self', recoil: 0.08 }],
+  },
+  lapras: {
+    name: '냉동빔', mana: 80,
+    text: '일직선의 적 모두에게 특수 피해 {s130}, 3초간 공격 속도 -20%',
+    steps: [{ aim: 'line', special: 130, status: { name: 'slow', secs: 3, power: 0.2 } }],
+  },
+  swampert: {
+    name: '탁류', mana: 80,
+    text: '주변 1칸의 적에게 특수 피해 {s90}. 자신에게 {s130} 보호막',
+    steps: [{ aim: 'around', special: 90 }, { aim: 'self', shield: 130 }],
+  },
+  chatot: {
+    name: '수다', mana: 80,
+    text: '대상과 주변 1칸의 적에게 특수 피해 {s80}, 1초 기절',
+    steps: [{ aim: 'splash', special: 80, status: { name: 'stun', secs: 1 } }],
+  },
+  'porygon-z': {
+    name: '트라이어택', mana: 70,
+    text: '가까운 적 3마리에게 특수 피해 {s100}. 차례로 화상, 감속, 0.5초 기절',
+    steps: [{
+      aim: 'near', n: 3, special: 100,
+      eachStatus: [{ name: 'burn', secs: 3 }, { name: 'slow', secs: 3, power: 0.2 }, { name: 'stun', secs: 0.5 }],
+    }],
+  },
+  sableye: {
+    name: '속이기', mana: 60,
+    text: '대상에게 물리 피해 {p150}, 1.5초 기절',
+    steps: [{ aim: 'target', physical: 150, status: { name: 'stun', secs: 1.5 } }],
+  },
+  aurorus: {
+    name: '얼어붙은바람', mana: 80,
+    text: '자신에게 {s200} 보호막. 주변 1칸 적의 공격 속도 -20%, 3초',
+    steps: [{ aim: 'self', shield: 200 }, { aim: 'around', status: { name: 'slow', secs: 3, power: 0.2 } }],
+  },
+  venomoth: {
+    name: '수면가루', mana: 90,
+    text: '대상과 주변 1칸의 적에게 특수 피해 {s60}, 1.5초 기절',
+    steps: [{ aim: 'splash', special: 60, status: { name: 'stun', secs: 1.5 } }],
+  },
+  abomasnow: {
+    name: '눈보라', mana: 80,
+    text: '주변 2칸의 적에게 특수 피해 {s120}, 3초간 공격 속도 -20%',
+    steps: [{ aim: 'around', n: 2, special: 120, status: { name: 'slow', secs: 3, power: 0.2 } }],
+  },
+  charizard: {
+    name: '열풍', mana: 80,
+    text: '대상과 주변 1칸의 적에게 특수 피해 {s160}, 3초 화상',
+    steps: [{ aim: 'splash', special: 160, status: { name: 'burn', secs: 3 } }],
+  },
+  rhyperior: {
+    name: '암석포', mana: 80,
+    text: '대상에게 물리 피해 {p160}. 자신에게 {s240} 보호막',
+    steps: [{ aim: 'target', physical: 160 }, { aim: 'self', shield: 240 }],
+  },
+  seismitoad: {
+    name: '지진', mana: 90,
+    text: '주변 2칸의 적에게 물리 피해 {p130}, 0.5초 기절',
+    steps: [{ aim: 'around', n: 2, physical: 130, status: { name: 'stun', secs: 0.5 } }],
+  },
+  galvantula: {
+    name: '일렉트릭네트', mana: 70,
+    text: '대상과 주변 1칸의 적에게 특수 피해 {s150}, 3초간 공격 속도 -30%',
+    steps: [{ aim: 'splash', special: 150, status: { name: 'slow', secs: 3, power: 0.3 } }],
+  },
+  clodsire: {
+    name: '독압정', mana: 80,
+    text: '주변 2칸의 적에게 독 5중첩. 자신에게 {s280} 보호막',
+    steps: [{ aim: 'around', n: 2, poison: 5 }, { aim: 'self', shield: 280 }],
+  },
+  diancie: {
+    name: '다이아스톰', mana: 90,
+    text: '주변 2칸의 적에게 물리 피해 {p120}. 자신과 옆 칸 아군에게 {s180} 보호막',
+    steps: [{ aim: 'around', n: 2, physical: 120 }, { aim: 'besideAllies', shield: 180 }],
+  },
+  palkia: {
+    name: '공간절단', mana: 120,
+    text: '적이 가장 많은 가로 2줄에 특수 피해 {s300}, 1초 기절',
+    steps: [{ aim: 'rows', special: 300, status: { name: 'stun', secs: 1 } }],
+  },
+  jynx: {
+    name: '악마의키스', mana: 100,
+    text: '가장 센 적 2마리에게 특수 피해 {s240}, 2초 기절',
+    steps: [{ aim: 'strongFoes', n: 2, special: 240, status: { name: 'stun', secs: 2 } }],
+  },
 }
 
 export type PlaceholderKind = 'strike' | 'blast' | 'shield' | 'heal'

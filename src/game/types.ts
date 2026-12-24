@@ -28,8 +28,19 @@ export type Aim =
   | 'near' // 자신에게 가까운 적 n마리
   | 'farthest'
   | 'line' // 자신에게서 대상을 지나 판 끝까지
+  | 'around' // 자신 주변 반경 n
+  | 'rows' // 적이 가장 많은 붙은 두 줄
+  | 'strongFoes' // 가장 센 적 n마리
+  | 'allFoes'
   | 'self'
+  | 'besideAllies' // 자신과 반경 n의 아군
   | 'lowAllies' // 체력 비율이 낮은 아군 n마리
+
+export interface StepStatus {
+  name: 'burn' | 'slow' | 'stun'
+  secs: number
+  power?: number
+}
 
 export interface SkillStep {
   aim: Aim
@@ -51,6 +62,14 @@ export interface SkillStep {
   volley?: number
   /** 쓰러뜨리면 돌려받는 기력 비율 */
   refund?: number
+  /** 화상의 세기는 정해져 있어 적지 않는다 */
+  status?: StepStatus
+  /** 대상 순서대로 하나씩 건다 */
+  eachStatus?: StepStatus[]
+  /** 거는 독 중첩 수 */
+  poison?: number
+  /** 잃는 자신의 최대 체력 비율 */
+  recoil?: number
   /** 못 쓰러뜨리면 잃는 자신의 최대 체력 비율 */
   recoilOnFail?: number
 }

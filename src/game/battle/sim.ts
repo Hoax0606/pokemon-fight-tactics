@@ -1,4 +1,5 @@
 import { CONFIG } from '../../data/config'
+import { EFFECT } from '../../data/synergies'
 import { unitDef } from '../../data/units'
 import { distance, neighbors, toBattleHex } from '../hex'
 import { Rng } from '../rng'
@@ -177,6 +178,12 @@ export class Sim {
       until: Math.max(old?.until ?? 0, this.tick + ticks),
       power: Math.max(old?.power ?? 0, power),
     }
+  }
+
+  addPoison(dst: Fighter, stacks: number): void {
+    if (!this.has(dst, 'poison')) dst.stacks.poison = 0
+    this.addStatus(dst, 'poison', seconds(EFFECT.poisonSeconds), EFFECT.skillPoison)
+    if (this.has(dst, 'poison')) dst.stacks.poison = Math.min(EFFECT.poisonMaxStacks, (dst.stacks.poison ?? 0) + stacks)
   }
 
   private clearDebuffs(f: Fighter): void {

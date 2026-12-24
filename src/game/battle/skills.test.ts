@@ -1,8 +1,9 @@
 import { expect, test } from 'vitest'
+import { EFFECT } from '../../data/synergies'
 import { UNITS, unitDef } from '../../data/units'
 import { skillText } from '../skillText'
 import type { SkillStep, Unit } from '../types'
-import { Sim } from './sim'
+import { Sim, seconds } from './sim'
 import { runSkill } from './skills'
 import { team } from './testkit'
 
@@ -18,6 +19,11 @@ const lost = (s: Sim, id: number) => s.fighters[id].maxHp - s.fighters[id].hp
 /** 정해진 계열의 진짜 기술을 쓴다 */
 const skill = (id: string) => unitDef(id).skill.steps
 const damages = (s: Sim, id: number) => s.events.flatMap((e) => (e.k === 'hp' && e.id === id && e.delta < 0 ? [-e.delta] : []))
+/** 모두 묶어 두고 시간만 흘린다 */
+const wait = (s: Sim, secs: number) => {
+  s.fighters.forEach((f) => (f.nextAttack = 1e9))
+  for (let i = 0; i < seconds(secs); i++) s.step()
+}
 const use = (s: Sim, steps: SkillStep[], id = 0) => runSkill(s, s.fighters[id], steps, 1, 0)
 
 test('설명에 적힌 수치는 실제 단계의 수치와 같다', () => {
@@ -94,7 +100,7 @@ test('전격부리는 기술을 아직 안 쓴 적에게 2배다', () => {
   const s = duel()
   s.fighters[1].hp = s.fighters[1].maxHp = 1e5
   use(s, skill('arctozolt'))
-  s.cast(s.fighters[1])
+  s.fighters[1].stacks.casts = 1
   use(s, skill('arctozolt'))
   const [fresh, after] = damages(s, 1)
   expect(fresh / after).toBeCloseTo(2)
@@ -214,4 +220,74 @@ test('헤비봄버는 자신의 최대 체력만큼 아프다', () => {
   s.useSkill(src, 1)
   expect(lost(s, 1)).toBeCloseTo(src.maxHp * 0.25)
   expect(src.shield).toBeGreaterThan(0)
+})
+
+test('독 시너지가 없어도 독은 1중첩에 정한 만큼 아프다', () => {
+  const s = duel(team(MELEE), team(MELEE, MELEE, MELEE))
+  const [, a, weak, immune] = s.fighters
+  s.fighters[0].at = { r: 3, c: 3 }
+  ;[a, weak, immune].forEach((f, i) => (f.at = { r: 2, c: 2 + i }))
+  s.addStatus(weak, 'poison', 1e9, 1)
+  s.addStatus(immune, 'immune', 1e9, 0)
+  use(s, skill('clodsire'))
+  expect(a.stacks.poison).toBe(EFFECT.poisonMaxStacks)
+  const before = a.hp
+  wait(s, 1.1)
+  expect(before - a.hp).toBeCloseTo(EFFECT.poisonMaxStacks * EFFECT.skillPoison)
+  expect(weak.maxHp - weak.hp).toBeCloseTo(EFFECT.poisonMaxStacks * EFFECT.skillPoison)
+  expect(immune.hp).toBe(immune.maxHp)
+})
+
+test('트라이어택은 셋에게 화상, 감속, 기절을 하나씩 건다', () => {
+  const s = duel(team(MELEE), team(MELEE, MELEE, MELEE))
+  use(s, skill('porygon-z'))
+  const got = s.foes('a').map((f) => Object.keys(f.statuses).join())
+  expect(got.sort()).toEqual(['burn', 'slow', 'stun'])
+})
+
+test('눈보라는 주변 2칸만 맞힌다', () => {
+  const s = duel(team(MELEE), team(MELEE, MELEE))
+  const [src, near, far] = s.fighters
+  src.at = { r: 4, c: 0 }
+  near.at = { r: 4, c: 2 }
+  far.at = { r: 4, c: 3 }
+  use(s, skill('abomasnow'))
+  expect([near.hp < near.maxHp, far.hp < far.maxHp]).toEqual([true, false])
+  expect(s.has(near, 'slow')).toBe(true)
+})
+
+test('공간절단은 적이 가장 많은 두 줄을 벤다', () => {
+  const s = duel(team(MELEE), team(MELEE, MELEE, MELEE, MELEE))
+  s.fighters[0].at = { r: 7, c: 0 }
+  const rows = [6, 1, 2, 1]
+  s.foes('a').forEach((f, i) => (f.at = { r: rows[i], c: i }))
+  use(s, skill('palkia'))
+  expect(s.foes('a').map((f) => f.hp < f.maxHp)).toEqual([false, true, true, true])
+})
+
+test('다이아스톰은 자신과 옆 칸 아군만 지킨다', () => {
+  const s = duel(team(MELEE, MELEE, MELEE))
+  use(s, skill('diancie'))
+  expect(s.team('a').map((f) => f.shield > 0)).toEqual([true, true, false])
+})
+
+test('악마의키스는 가장 센 둘을 고른다', () => {
+  const s = duel(team(MELEE), team(MELEE, MELEE, MELEE))
+  const [, a, b, c] = s.fighters
+  a.stats.atk = 90
+  b.stats.spAtk = 200
+  use(s, skill('jynx'))
+  expect([a, b, c].map((f) => s.has(f, 'stun'))).toEqual([true, true, false])
+})
+
+test('플레어드라이브는 화상을 입히고 자신도 다치지만 쓰러지지 않는다', () => {
+  const s = duel()
+  const [src, dst] = s.fighters
+  use(s, skill('infernape'))
+  expect(src.maxHp - src.hp).toBeCloseTo(src.maxHp * 0.08)
+  expect(dst.statuses.burn!.power).toBe(EFFECT.skillBurn)
+  src.hp = 2
+  dst.hp = dst.maxHp
+  use(s, skill('infernape'))
+  expect(src.hp).toBe(1)
 })
