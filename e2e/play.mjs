@@ -13,7 +13,7 @@ try {
   await drag(446, 515, 520, 350); ok('배치 수 초과 거절: ' + (await p.locator('.toast').innerText()), (await p.locator('.toast').getAttribute('data-failed')) === 'true')
   const b0 = (await save()).players[0].units.find((u) => u.pos.zone === 'board').uid
   await drag(446, 515, 625, 400); ok('자리 교환', (await save()).players[0].units.find((u) => u.pos.zone === 'board').uid !== b0)
-  await p.mouse.click(625, 385); await p.waitForTimeout(150); ok('유닛 선택', await p.locator('.info dl').count())
+  await p.mouse.click(625, 385); await p.waitForTimeout(150); ok('유닛 선택', await p.locator('.info dl').isVisible())
   await p.locator('.synergy').first().hover(); await p.waitForTimeout(150); await shot('a-info')
   await p.mouse.move(700, 200); const before = await save(); await p.reload(); await menu(p, '이어하기'); await p.waitForTimeout(700)
   ok('새로고침 뒤 이어하기', JSON.stringify(await save()) === JSON.stringify(before))

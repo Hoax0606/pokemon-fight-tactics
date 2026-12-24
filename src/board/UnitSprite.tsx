@@ -92,9 +92,11 @@ interface Props {
   now?: () => number
   selected?: boolean
   onPointerDown?: (e: ThreeEvent<PointerEvent>) => void
+  /** 마우스가 올라오면 true, 벗어나면 false */
+  onHover?: (on: boolean) => void
 }
 
-export function UnitSprite({ view, now, selected = false, onPointerDown }: Props) {
+export function UnitSprite({ view, now, selected = false, onPointerDown, onHover }: Props) {
   const root = useRef<THREE.Group>(null)
   const body = useRef<THREE.Mesh>(null)
   const bar = useRef<THREE.Mesh>(null)
@@ -160,15 +162,25 @@ export function UnitSprite({ view, now, selected = false, onPointerDown }: Props
     u.uBars.value = now ? 1 : 0
   })
 
+  // 앞뒤 유닛이 겹치면 앞의 유닛만 가리킨다. 가려진 쪽이 벗어난 다음에 올라오도록 순서를 지킨다.
+  const pointer = {
+    onPointerDown,
+    onPointerMove: (e: ThreeEvent<PointerEvent>) => {
+      if (!onHover || !view.alive) return
+      e.stopPropagation()
+      onHover(true)
+    },
+    onPointerOut: () => onHover?.(false),
+  }
   return (
     <group ref={root}>
       <mesh geometry={shadow} material={shadowMaterial} position-y={0.03} />
       {/* 작은 포켓몬도 쉽게 잡히게 칸 전체를 누를 수 있다. */}
-      {onPointerDown && <mesh geometry={grip} position-y={0.02} visible={false} raycast={hitSpot} onPointerDown={onPointerDown} />}
+      <mesh geometry={grip} position-y={0.02} visible={false} raycast={hitSpot} {...pointer} />
       {(now || selected) && (
         <mesh geometry={side === 'a' ? ALLY_RING : ENEMY_RING} material={ringMaterials[side]} position-y={0.04} />
       )}
-      <mesh ref={body} geometry={geometry} material={material} raycast={hitDrawn} onPointerDown={onPointerDown} />
+      <mesh ref={body} geometry={geometry} material={material} raycast={hitDrawn} {...pointer} />
       <mesh ref={bar} geometry={barGeometry} material={bars} rotation-x={-CAMERA_TILT} renderOrder={10}>
         <mesh ref={icon} geometry={iconGeometry} visible={false} renderOrder={11} />
       </mesh>

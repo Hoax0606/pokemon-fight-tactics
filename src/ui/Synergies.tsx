@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { type CSSProperties, useState } from 'react'
 import { TYPE_COLORS } from '../board/art'
 import { SYNERGIES } from '../data/synergies'
 import { countTypes, tierOf } from '../game/synergy'
@@ -11,13 +11,11 @@ export function Synergies({ units }: { units: Unit[] }) {
     .sort((a, b) => b.tier - a.tier || b.count - a.count)
   const detail = rows.find((r) => r.type === open)
   return (
-    <section className="panel synergies" aria-label="시너지">
-      <h2>시너지</h2>
+    <section className="synergies" aria-label="시너지">
       {rows.length === 0 && <p className="hint">유닛을 보드에 올리면 같은 타입끼리 효과가 켜집니다.</p>}
       <ul>
         {rows.map(({ type, count, tier }) => {
           const { name, tiers } = SYNERGIES[type]
-          const next = tiers[tier]
           return (
             <li key={type}>
               <button
@@ -29,11 +27,16 @@ export function Synergies({ units }: { units: Unit[] }) {
                 onFocus={() => setOpen(type)}
                 onBlur={() => setOpen(null)}
               >
-                <i style={{ background: TYPE_COLORS[type] }} />
+                <i className="hex" style={{ '--type': TYPE_COLORS[type] } as CSSProperties}>
+                  {count}
+                </i>
                 <b>{name}</b>
-                <span>{tier > 0 && `${tier}단계`}</span>
-                <span className="count">
-                  {count}/{next ?? tiers.at(-1)}
+                <span className="steps" aria-label={tier > 0 ? `${tier}단계` : '꺼짐'}>
+                  {tiers.map((n, i) => (
+                    <span key={n} data-on={tier === i + 1}>
+                      {n}
+                    </span>
+                  ))}
                 </span>
               </button>
             </li>

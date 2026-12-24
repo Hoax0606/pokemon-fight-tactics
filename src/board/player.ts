@@ -1,5 +1,6 @@
 import { CONFIG } from '../data/config'
 import { unitDef } from '../data/units'
+import { BattleLog } from '../game/battleLog'
 import type { BattleEvent, Side, Star, Status, UnitDef } from '../game/types'
 import { type Point, hexToWorld } from './coords'
 import { ONCE, dirOf } from './sheets'
@@ -68,6 +69,7 @@ export class BattlePlayer {
   tick = 0
   done = false
   readonly views = new Map<number, UnitView>()
+  readonly log = new BattleLog()
   private readonly events: BattleEvent[]
   private readonly endTick: number
   private readonly bodies = new Map<number, Body>()
@@ -155,6 +157,7 @@ export class BattlePlayer {
   }
 
   private apply(e: BattleEvent): void {
+    this.log.add(e)
     if (e.k === 'spawn') {
       const at = hexToWorld(e.at)
       this.bodies.set(e.id, { steps: [{ ...at, t: 0, ticks: 1 }], lean: { x: 0, z: 0 }, foe: null, melee: unitDef(e.defId).stats.range === 1 })

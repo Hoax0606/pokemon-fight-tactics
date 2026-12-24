@@ -5,11 +5,19 @@ import type { Command, Player } from '../game/types'
 import { nearMerge } from '../game/units'
 import { Icon, Portrait, TypeChip, reachOf } from './bits'
 
-export function Shop({ me, send }: { me: Player; send: (c: Command) => void }) {
+interface Props {
+  me: Player
+  send: (c: Command) => void
+  /** 끌고 있는 유닛의 값. 상점에 놓으면 판다. */
+  selling: number | null
+}
+
+export function Shop({ me, send, selling }: Props) {
   const max = me.level >= CONFIG.maxLevel
   const need = CONFIG.xpToNext[me.level - 1]
   return (
     <section className="shop" aria-label="상점">
+      {selling !== null && <p className="sell-zone">여기에 놓으면 {selling}골드에 판매</p>}
       <div className="shop-side">
         <p className="level">
           <b>레벨 {me.level}</b>

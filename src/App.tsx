@@ -1,16 +1,19 @@
-import { Suspense, lazy, useEffect, useState } from 'react'
+import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { roundKind } from './data/config'
-import { UNITS } from './data/units'
+import { UNITS, unitDef } from './data/units'
+import type { BattleLog } from './game/battleLog'
 import type { Command, MatchState, Star, Unit } from './game/types'
+import { sellPrice } from './game/units'
 import { type Settings, loadMatch, loadSettings, saveSettings } from './save/save'
 import { Items } from './ui/Items'
+import { Meter } from './ui/Meter'
 import { Players, nameOf } from './ui/Players'
 import { ResultScreen, SettingsDialog } from './ui/Screens'
 import { Shop } from './ui/Shop'
 import { Synergies } from './ui/Synergies'
 import { Title } from './ui/Title'
 import { TopBar } from './ui/TopBar'
-import { UnitInfo, UnitList } from './ui/UnitInfo'
+import { type Entry, type Target, UnitInfo, UnitList, same } from './ui/UnitInfo'
 import { type Action, type MatchView, useMatch } from './useMatch'
 
 // 3D는 커서 따로 받는다. 시작 화면을 먼저 보여 주고 그동안 미리 받는다.
@@ -143,7 +146,12 @@ interface GameProps {
 }
 
 function Game({ match, view, saveFailed, dispatch, settings, onSettings, openSettings }: GameProps) {
-  const [selected, setSelected] = useState<number | null>(null)
+  const [selected, setSelected] = useState<Target | null>(null)
+  const [hovered, setHovered] = useState<Target | null>(null)
+  const [dragging, setDragging] = useState<number | null>(null)
+  /** 마지막으로 본 전투의 기록. 다음 전투가 시작될 때까지 남는다. */
+  const [log, setLog] = useState<BattleLog | null>(null)
+  const tip = useRef<HTMLElement>(null)
   const [picked, setPicked] = useState<number | null>(null)
   const [viewing, setViewing] = useState(0)
   // 구경하던 중에 라운드가 바뀌면 내 보드로 돌아온다.
@@ -154,24 +162,54 @@ function Game({ match, view, saveFailed, dispatch, settings, onSettings, openSet
   }
   const me = match.players[0]
   const fight = match.phase === 'battle' ? (match.fights.find((f) => f.a === 0) ?? null) : null
+  // 전투가 시작되거나 끝나면 유닛이 바뀌므로 가리키던 것을 놓는다.
+  const [fought, setFought] = useState(fight)
+  if (fought !== fight) {
+    setFought(fight)
+    setHovered(null)
+    setSelected(null)
+    if (fight) setLog(null)
+  }
   const mine = viewing === 0 || !!fight || match.players[viewing].place !== null
   const shown = mine ? me : match.players[viewing]
   const units = mine ? me.units : shown.units.filter((u) => u.pos.zone === 'board')
-  const unit = units.find((u) => u.uid === selected) ?? null
   const send = (cmd: Command) => dispatch({ t: 'cmd', cmd })
-  const canSell = mine && unit && !(fight && unit.pos.zone === 'board')
-  const sell = () => {
-    if (!canSell) return
-    send({ t: 'sell', uid: unit.uid })
-    setSelected(null)
+  const unitOf = (t: Target | null) => (t?.on === 'unit' && units.find((u) => u.uid === t.id && !(fight && u.pos.zone === 'board'))) || null
+  const fighterOf = (t: Target | null) => {
+    const f = fight && t?.on === 'fighter' ? log?.units.get(t.id) : null
+    return f?.alive ? f : null
   }
-  const select = (uid: number | null) => {
-    if (picked !== null && uid !== null && mine) {
-      send({ t: 'equip', item: picked, uid })
+  const pointed = [hovered, selected].find((t) => unitOf(t) || fighterOf(t)) ?? null
+  const unit = unitOf(pointed)
+  const fighter = fighterOf(pointed)
+  const about = unit ?? fighter
+  const sell = (u: Unit | null) => {
+    if (!mine || !u) return
+    send({ t: 'sell', uid: u.uid })
+    setSelected(null)
+    setHovered(null)
+  }
+  const select = (t: Target | null) => {
+    if (picked !== null && unitOf(t) && mine) {
+      send({ t: 'equip', item: picked, uid: t!.id })
       setPicked(null)
     }
-    setSelected(uid)
+    setSelected(t)
   }
+  const held = dragging === null || !mine ? null : unitOf({ on: 'unit', id: dragging })
+  const nameAt = (defId: string, star: Star) => `${unitDef(defId).names[star - 1]} ${star}성`
+  const entries: Entry[] = [
+    ...(fight && log ? [...log.units.values()] : []).map((f) => ({
+      target: { on: 'fighter' as const, id: f.id },
+      label: `${nameAt(f.defId, f.star)}, ${f.side === 'a' ? '우리 편' : '상대 편'}`,
+    })),
+    ...units
+      .filter((u) => !fight || u.pos.zone === 'bench')
+      .map((u) => ({
+        target: { on: 'unit' as const, id: u.uid },
+        label: `${nameAt(u.defId, u.star)}, ${u.pos.zone === 'board' ? '보드' : '벤치'}`,
+      })),
+  ]
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -179,7 +217,7 @@ function Game({ match, view, saveFailed, dispatch, settings, onSettings, openSet
       // 한글 입력 상태에서도 되도록 글자가 아니라 자판 위치로 본다.
       if (e.code === 'KeyD') send({ t: 'reroll' })
       else if (e.code === 'KeyF') send({ t: 'buyXp' })
-      else if (e.code === 'KeyE') sell()
+      else if (e.code === 'KeyE') sell(unit)
       else if (e.code === 'Escape') {
         setPicked(null)
         setSelected(null)
@@ -212,6 +250,14 @@ function Game({ match, view, saveFailed, dispatch, settings, onSettings, openSet
             selected={selected}
             onMove={mine ? (uid, to) => send({ t: 'move', uid, to }) : undefined}
             onSelect={select}
+            onHover={(t, on) => setHovered((old) => (on ? (same(old, t) ? old : t) : same(old, t) ? null : old))}
+            onDrag={setDragging}
+            onDropOut={(uid, x, y) => {
+              if (document.elementFromPoint(x, y)?.closest('.shop')) sell(unitOf({ on: 'unit', id: uid }))
+            }}
+            onLog={setLog}
+            tip={tip}
+            pointed={pointed}
             onDone={() => dispatch({ t: 'finish' })}
           />
         </Suspense>
@@ -240,9 +286,20 @@ function Game({ match, view, saveFailed, dispatch, settings, onSettings, openSet
                   }
             }
           />
-          <UnitList units={units} selected={selected} onSelect={select} />
-          <UnitInfo unit={unit} onSell={canSell ? sell : undefined} />
+          <UnitList
+            entries={entries}
+            selected={selected}
+            onSelect={(t) => {
+              // 마우스가 다른 유닛 위에 있어도 방금 고른 유닛을 보여 준다.
+              setHovered(null)
+              select(t)
+            }}
+          />
+          {log && <Meter log={log} />}
         </aside>
+        <section ref={tip} className="info" id="unit-info" aria-label="유닛 정보" hidden={!about || dragging !== null}>
+          {about && <UnitInfo unit={about} fighter={fighter ?? undefined} log={log} canSell={mine && !!unit} />}
+        </section>
         <div className="banner">
           {fight ? (
             <p>
@@ -266,7 +323,7 @@ function Game({ match, view, saveFailed, dispatch, settings, onSettings, openSet
         <Toast view={view} />
         {saveFailed && <p className="save-failed">브라우저가 저장을 막아 이 판은 이어할 수 없습니다.</p>}
       </div>
-      <Shop me={me} send={send} />
+      <Shop me={me} send={send} selling={held && sellPrice(held)} />
     </div>
   )
 }

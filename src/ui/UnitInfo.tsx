@@ -1,31 +1,67 @@
+import { useEffect, useState } from 'react'
 import { itemName } from '../data/items'
 import { unitDef } from '../data/units'
+import type { BattleLog, LogUnit } from '../game/battleLog'
 import { skillText } from '../game/skillText'
 import type { Unit } from '../game/types'
 import { sellPrice, unitStats } from '../game/units'
-import { ItemTile, itemText } from './Items'
+import { itemText } from './Items'
 import { Portrait, Stars, TypeChip, reachOf } from './bits'
 
-export function UnitInfo({ unit, onSell }: { unit: Unit | null; onSell?: () => void }) {
-  if (!unit)
-    return (
-      <section className="panel info" aria-label="유닛 정보">
-        <h2>유닛 정보</h2>
-        <p className="hint">유닛을 누르면 능력치와 기술이 보입니다. 끌어서 옮길 수 있습니다.</p>
-      </section>
-    )
+/** 유닛 하나를 가리킨다. 전투 중인 유닛은 전투 안의 번호로 센다. */
+export type Target = { on: 'unit' | 'fighter'; id: number }
+export const same = (a: Target | null, b: Target | null) => a?.on === b?.on && a?.id === b?.id
+
+/** 기록이 바뀌는 동안 1초에 다섯 번까지만 다시 그린다. */
+export function useLog(log: BattleLog | null): void {
+  const [, setVersion] = useState(0)
+  useEffect(() => {
+    if (!log) return
+    const id = setInterval(() => setVersion(log.version), 200)
+    return () => clearInterval(id)
+  }, [log])
+}
+
+function Gauge({ name, now, max, extra = 0 }: { name: string; now: number; max: number; extra?: number }) {
+  const total = Math.max(max, now + extra)
+  return (
+    <p className="gauge" data-kind={name}>
+      <span>{name}</span>
+      <span className="track">
+        <i style={{ width: `${(now / total) * 100}%` }} />
+        <i style={{ width: `${(extra / total) * 100}%` }} />
+      </span>
+      <b>
+        {Math.round(now)}
+        {extra > 0 && ` +${Math.round(extra)}`} / {Math.round(max)}
+      </b>
+    </p>
+  )
+}
+
+interface Props {
+  unit: Pick<Unit, 'defId' | 'star' | 'items'>
+  /** 싸우는 중이면 지금 체력과 기력을 보여 준다. */
+  fighter?: LogUnit
+  log: BattleLog | null
+  canSell: boolean
+}
+
+export function UnitInfo({ unit, fighter, log, canSell }: Props) {
+  useLog(fighter ? log : null)
   const def = unitDef(unit.defId)
-  const s = unitStats(unit)
+  const whole: Unit = { uid: -1, pos: { zone: 'bench', slot: 0 }, ...unit }
+  const s = unitStats(whole)
   const stats: [string, string | number][] = [
-    ['체력', Math.round(s.hp)],
     ['공격', Math.round(s.atk)],
     ['방어', s.def],
+    ['공속', s.atkSpeed.toFixed(2)],
     ['특공', s.spAtk],
     ['특방', s.spDef],
-    ['공속', s.atkSpeed.toFixed(2)],
+    [reachOf(s.range), s.range],
   ]
   return (
-    <section className="panel info" aria-label="유닛 정보">
+    <>
       <header>
         <Portrait defId={unit.defId} star={unit.star} />
         <div>
@@ -36,12 +72,12 @@ export function UnitInfo({ unit, onSell }: { unit: Unit | null; onSell?: () => v
             {def.types.map((t) => (
               <TypeChip key={t} type={t} />
             ))}
-            <small>
-              {reachOf(s.range)} {s.range}
-            </small>
+            {fighter?.side === 'b' && <b className="foe">상대</b>}
           </p>
         </div>
       </header>
+      <Gauge name="체력" now={fighter?.hp ?? s.hp} max={fighter?.maxHp ?? s.hp} extra={fighter?.shield} />
+      <Gauge name="기력" now={fighter?.mana ?? s.manaStart} max={s.manaMax} />
       <dl>
         {stats.map(([name, value]) => (
           <div key={name}>
@@ -51,40 +87,46 @@ export function UnitInfo({ unit, onSell }: { unit: Unit | null; onSell?: () => v
         ))}
       </dl>
       <div className="skill">
-        <h3>
-          {def.skill.name} <small>기력 {s.manaStart}/{s.manaMax}</small>
-        </h3>
-        <p>{skillText(unit)}</p>
+        <h3>{def.skill.name}</h3>
+        <p>{skillText(whole)}</p>
       </div>
       {unit.items.length > 0 && (
         <ul className="equipped" aria-label="장착한 아이템">
           {unit.items.map((i, n) => (
-            <li key={n} title={`${itemName(i)}\n${itemText(i)}`}>
-              <ItemTile item={i} />
+            <li key={n}>
+              <b>{itemName(i)}</b> {itemText(i)}
             </li>
           ))}
         </ul>
       )}
-      {onSell && (
-        <button className="btn" onClick={onSell}>
-          {sellPrice(unit)}골드에 판매 <kbd>E</kbd>
-        </button>
+      {canSell && (
+        <p className="sell">
+          <kbd>E</kbd> 또는 상점으로 끌어 {sellPrice(whole)}골드에 판매
+        </p>
       )}
-    </section>
+    </>
   )
 }
 
+export interface Entry {
+  target: Target
+  label: string
+}
+
 /** 키보드와 화면 낭독기로 유닛을 고르는 목록. 초점이 들어올 때만 보인다. */
-export function UnitList({ units, selected, onSelect }: { units: Unit[]; selected: number | null; onSelect: (uid: number) => void }) {
+export function UnitList({ entries, selected, onSelect }: { entries: Entry[]; selected: Target | null; onSelect: (t: Target) => void }) {
   return (
     <ul className="panel unit-list" aria-label="유닛 목록">
-      {units.map((u) => (
-        <li key={u.uid}>
-          <button aria-pressed={selected === u.uid} onClick={() => onSelect(u.uid)}>
-            {unitDef(u.defId).names[u.star - 1]} {u.star}성, {u.pos.zone === 'board' ? '보드' : '벤치'}
-          </button>
-        </li>
-      ))}
+      {entries.map(({ target, label }) => {
+        const on = same(selected, target)
+        return (
+          <li key={`${target.on}${target.id}`}>
+            <button aria-pressed={on} aria-describedby={on ? 'unit-info' : undefined} onClick={() => onSelect(target)}>
+              {label}
+            </button>
+          </li>
+        )
+      })}
     </ul>
   )
 }
