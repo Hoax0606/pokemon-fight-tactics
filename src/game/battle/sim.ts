@@ -40,7 +40,7 @@ const OVERTIME = seconds(CONFIG.battleSeconds)
 const LIMIT = OVERTIME + seconds(CONFIG.overtimeSeconds)
 const MAX_ATTACK_SPEED = 5
 const other = (side: Side): Side => (side === 'a' ? 'b' : 'a')
-const DEBUFFS: Status[] = ['burn', 'poison', 'slow', 'stun']
+export const DEBUFFS: Status[] = ['burn', 'poison', 'slow', 'stun']
 const key = (h: Hex) => h.r * 7 + h.c
 
 function toFighter(unit: Unit, side: Side, id: number): Fighter {
@@ -212,23 +212,36 @@ export class Sim {
     this.emitHp(dst, gained)
   }
 
-  hit(src: Fighter | null, dst: Fighter, raw: number, kind: DamageKind, crit = false): void {
-    if (!dst.alive || this.has(dst, 'invuln')) return
+  /** 줄어든 보호막과 체력의 합을 돌려준다. pierce는 무시하는 방어 비율이다. */
+  hit(src: Fighter | null, dst: Fighter, raw: number, kind: DamageKind, crit = false, pierce = 0): number {
+    if (!dst.alive || this.has(dst, 'invuln')) return 0
     // 반사 피해는 이미 연장전 배율이 들어간 값에서 나온다.
     let amount = this.tick >= OVERTIME && kind !== 'reflect' ? raw * CONFIG.overtimeMult : raw
     if (src) this.eachEffect(src, (e, tier) => (amount *= e.damage?.(tier, dst) ?? 1))
-    if (kind === 'physical') amount *= 100 / (100 + dst.stats.def)
-    if (kind === 'special') amount *= 100 / (100 + dst.stats.spDef)
+    if (kind === 'physical') amount *= 100 / (100 + dst.stats.def * (1 - pierce))
+    if (kind === 'special') amount *= 100 / (100 + dst.stats.spDef * (1 - pierce))
     const absorbed = Math.min(dst.shield, amount)
     const lost = Math.min(dst.hp, amount - absorbed)
     dst.shield -= absorbed
     dst.hp -= lost
     this.emitHp(dst, -amount, crit)
-    if (dst.hp <= 0) return this.defeat(dst)
+    if (dst.hp <= 0) {
+      this.defeat(dst)
+      return absorbed + lost
+    }
     this.gainMana(dst, Math.min(CONFIG.manaOnHitMax, (lost / dst.maxHp) * CONFIG.manaOnHitScale))
     const broke = absorbed > 0 && dst.shield === 0
     this.eachEffect(dst, (e, tier) => e.whenHit?.(this, tier, dst, src, amount, broke))
     if (src) this.eachEffect(src, (e, tier) => dst.alive && e.afterHit?.(this, tier, dst))
+    return absorbed + lost
+  }
+
+  /** 기술의 반동. 자신을 쓰러뜨리지는 않는다. */
+  recoil(f: Fighter, amount: number): void {
+    const lost = Math.min(f.hp - 1, amount)
+    if (!f.alive || lost <= 0) return
+    f.hp -= lost
+    this.emitHp(f, -lost)
   }
 
   /** 되살리는 효과가 없으면 쓰러뜨린다. */
@@ -274,6 +287,7 @@ export class Sim {
 
   cast(src: Fighter): void {
     src.mana = 0
+    src.stacks.casts = (src.stacks.casts ?? 0) + 1
     this.emit({ k: 'mana', id: src.id, mana: 0 })
     this.useSkill(src, 1)
     this.eachEffect(src, (e, tier) => src.alive && e.onCast?.(this, tier, src))

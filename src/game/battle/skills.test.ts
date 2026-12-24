@@ -15,6 +15,9 @@ function duel(a = team(MELEE), b = team(MELEE)): Sim {
   return s
 }
 const lost = (s: Sim, id: number) => s.fighters[id].maxHp - s.fighters[id].hp
+/** 정해진 계열의 진짜 기술을 쓴다 */
+const skill = (id: string) => unitDef(id).skill.steps
+const damages = (s: Sim, id: number) => s.events.flatMap((e) => (e.k === 'hp' && e.id === id && e.delta < 0 ? [-e.delta] : []))
 const use = (s: Sim, steps: SkillStep[], id = 0) => runSkill(s, s.fighters[id], steps, 1, 0)
 
 test('설명에 적힌 수치는 실제 단계의 수치와 같다', () => {
@@ -69,4 +72,146 @@ test('설명은 별과 아이템을 반영한 값을 보여 준다', () => {
   expect(plain).not.toMatch(/[{}]/)
   expect(plain).toContain(unitDef(MELEE).skill.text.match(/\d+/)![0])
   expect(skillText(unit)).not.toBe(plain)
+})
+
+test('트리플악셀은 세 번 나눠 때리고 점점 세진다', () => {
+  const s = duel()
+  use(s, skill('weavile'))
+  const [a, b, c] = damages(s, 1)
+  expect(damages(s, 1)).toHaveLength(3)
+  expect(b / a).toBeCloseTo(70 / 40)
+  expect(c / a).toBeCloseTo(110 / 40)
+})
+
+test('드릴라이너는 방어를 절반만 본다', () => {
+  const s = duel()
+  s.fighters[1].stats.def = 100
+  use(s, skill('excadrill'))
+  expect(lost(s, 1)).toBeCloseTo(skill('excadrill')[0].physical! / 1.5)
+})
+
+test('전격부리는 기술을 아직 안 쓴 적에게 2배다', () => {
+  const s = duel()
+  s.fighters[1].hp = s.fighters[1].maxHp = 1e5
+  use(s, skill('arctozolt'))
+  s.cast(s.fighters[1])
+  use(s, skill('arctozolt'))
+  const [fresh, after] = damages(s, 1)
+  expect(fresh / after).toBeCloseTo(2)
+})
+
+test('만나자마자는 처음만 2배이고 재발동은 처음의 절반이다', () => {
+  const s = duel(team('golisopod'))
+  const [src, dst] = s.fighters
+  dst.hp = dst.maxHp = 1e5
+  s.cast(src)
+  s.useSkill(src, 0.5)
+  s.cast(src)
+  const [first, again, second] = damages(s, 1)
+  expect(first / second).toBeCloseTo(2)
+  expect(again / first).toBeCloseTo(0.5)
+})
+
+test('베놈쇼크는 독에 2배, 병상첨병은 상태이상 수만큼 세다', () => {
+  const s = duel()
+  const dst = s.fighters[1]
+  dst.hp = dst.maxHp = 1e5
+  use(s, skill('nihilego'))
+  use(s, skill('chandelure'))
+  s.addStatus(dst, 'poison', 1e9, 0)
+  use(s, skill('nihilego'))
+  use(s, skill('chandelure'))
+  s.addStatus(dst, 'burn', 1e9, 0)
+  use(s, skill('chandelure'))
+  const [venom, hex, venom2, hex2, hex3] = damages(s, 1)
+  expect(venom2 / venom).toBeCloseTo(2)
+  expect(hex2 / hex).toBeCloseTo(1.5)
+  expect(hex3 / hex).toBeCloseTo(2)
+})
+
+test('기가드레인과 우드혼은 입힌 피해의 절반을 회복한다', () => {
+  for (const id of ['bellossom', 'sawsbuck']) {
+    const s = duel(team(MELEE), team(MELEE, MELEE))
+    const src = s.fighters[0]
+    src.hp = 1
+    use(s, skill(id))
+    expect(src.hp - 1, id).toBeCloseTo((lost(s, 1) + lost(s, 2)) / 2)
+  }
+})
+
+test('바늘미사일은 대상이 쓰러지면 다음 적에게 간다', () => {
+  const s = duel(team(MELEE), team(MELEE, MELEE))
+  s.fighters[1].hp = s.fighters[2].hp = 60
+  use(s, skill('cacturne'))
+  expect(s.foes('a')).toHaveLength(0)
+})
+
+test('파동탄은 쓰러뜨리면 기력 절반을 돌려받는다', () => {
+  const s = duel(team('lucario'), team(MELEE, MELEE))
+  const src = s.fighters[0]
+  s.useSkill(src, 1)
+  expect(src.mana).toBe(0)
+  s.foes('a').forEach((f) => (f.hp = 1))
+  s.useSkill(src, 1)
+  expect(src.mana).toBe(src.stats.manaMax / 2)
+})
+
+test('무릎차기는 못 쓰러뜨리면 체력을 잃되 쓰러지지 않는다', () => {
+  const s = duel(team('medicham'))
+  const [src, dst] = s.fighters
+  dst.hp = dst.maxHp = 1e5
+  s.useSkill(src, 1)
+  expect(src.maxHp - src.hp).toBeCloseTo(src.maxHp * 0.1)
+  src.hp = 5
+  s.useSkill(src, 1)
+  expect(src).toMatchObject({ alive: true, hp: 1 })
+  dst.hp = 1
+  src.hp = 100
+  s.useSkill(src, 1)
+  expect(src.hp).toBe(100)
+})
+
+test('하이드로펌프는 가장 먼 적을 노린다', () => {
+  const s = duel(team(MELEE), team(MELEE, MELEE, MELEE))
+  const [, a, b, c] = s.fighters
+  s.fighters[0].at = { r: 7, c: 3 }
+  a.at = { r: 5, c: 3 }
+  b.at = { r: 0, c: 3 }
+  c.at = { r: 4, c: 3 }
+  use(s, skill('kingdra'))
+  expect([a, b, c].map((f) => f.hp < f.maxHp)).toEqual([false, true, false])
+})
+
+test('테크노버스터는 일직선만 맞고 뒤로 갈수록 세다', () => {
+  const s = duel(team(MELEE), team(MELEE, MELEE, MELEE, MELEE))
+  const [src, a, b, c, off] = s.fighters
+  src.at = { r: 4, c: 0 }
+  ;[a, b, c].forEach((f, i) => (f.at = { r: 4, c: 1 + i * 2 }))
+  off.at = { r: 2, c: 3 }
+  use(s, skill('genesect'))
+  expect(lost(s, b.id) / lost(s, a.id)).toBeCloseTo(1.25)
+  expect(lost(s, c.id) / lost(s, a.id)).toBeCloseTo(1.5)
+  expect(lost(s, off.id)).toBe(0)
+})
+
+test('10만볼트와 거대해머는 대상과 다른 적을 다른 세기로 때린다', () => {
+  for (const [id, count] of [['raichu', 2], ['tinkaton', 1]] as const) {
+    const s = duel(team(MELEE), team(MELEE, MELEE, MELEE, MELEE))
+    const [src, main, ...rest] = s.fighters
+    src.at = { r: 5, c: 0 }
+    main.at = { r: 4, c: 0 }
+    rest.forEach((f, i) => (f.at = { r: 4, c: 1 + i * 2 }))
+    use(s, skill(id))
+    const hit = rest.filter((f) => f.hp < f.maxHp)
+    expect(hit, id).toHaveLength(count)
+    for (const f of hit) expect(lost(s, f.id) / lost(s, main.id), id).toBeCloseTo(0.5)
+  }
+})
+
+test('헤비봄버는 자신의 최대 체력만큼 아프다', () => {
+  const s = duel(team('golurk'))
+  const src = s.fighters[0]
+  s.useSkill(src, 1)
+  expect(lost(s, 1)).toBeCloseTo(src.maxHp * 0.25)
+  expect(src.shield).toBeGreaterThan(0)
 })

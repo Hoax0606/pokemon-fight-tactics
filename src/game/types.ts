@@ -20,16 +20,39 @@ export interface Stats {
 }
 
 /** 기술 한 단계가 닿는 유닛 */
-export type Aim = 'target' | 'splash' | 'self' | 'lowAllies'
+export type Aim =
+  | 'target' // 지금 싸우는 적
+  | 'splash' // 대상과 반경 n
+  | 'ring' // 대상을 뺀 반경 n
+  | 'chain' // 대상을 뺀, 대상에게 가까운 적 n마리
+  | 'near' // 자신에게 가까운 적 n마리
+  | 'farthest'
+  | 'line' // 자신에게서 대상을 지나 판 끝까지
+  | 'self'
+  | 'lowAllies' // 체력 비율이 낮은 아군 n마리
 
 export interface SkillStep {
   aim: Aim
-  /** splash는 반경, lowAllies는 마릿수. 기본 1 */
+  /** 반경 또는 마릿수. 기본 1 */
   n?: number
   physical?: number
   special?: number
   heal?: number
   shield?: number
+  /** 자신의 최대 체력에 대한 물리 피해 비율 */
+  ofMaxHp?: number
+  /** 무시하는 방어 비율 0~1 */
+  pierce?: number
+  /** 입힌 피해 가운데 자신이 회복하는 비율 */
+  drain?: number
+  /** 조건이 맞으면 피해가 (1 + by)배. perStatus는 상태이상마다, behind는 앞에 맞은 적마다 by를 더한다 */
+  bonus?: { when: 'firstCast' | 'targetFresh' | 'poisoned' | 'perStatus' | 'behind'; by: number }
+  /** n번 때린다. 대상이 쓰러지면 남은 횟수는 다음 적에게 간다 */
+  volley?: number
+  /** 쓰러뜨리면 돌려받는 기력 비율 */
+  refund?: number
+  /** 못 쓰러뜨리면 잃는 자신의 최대 체력 비율 */
+  recoilOnFail?: number
 }
 
 export interface Skill {

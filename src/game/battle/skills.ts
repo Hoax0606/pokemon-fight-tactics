@@ -2,7 +2,7 @@ import { unitDef } from '../../data/units'
 import type { SkillStep } from '../types'
 import { starScale } from '../units'
 import { aimAt, aimsAtFoes } from './aim'
-import type { Fighter, Sim } from './sim'
+import { DEBUFFS, type Fighter, type Sim } from './sim'
 
 /**
  * 기술을 쓴다.
@@ -15,18 +15,42 @@ export function castSkill(s: Sim, src: Fighter, scale: number, extraRadius: numb
 export function runSkill(s: Sim, src: Fighter, steps: SkillStep[], scale: number, extraRadius: number): void {
   // 자리를 옮긴 뒤에도 같은 대상을 때리게 대상을 먼저 모두 고른다.
   const plan = steps.map((step) => [step, aimAt(s, src, step, extraRadius)] as const)
-  if (plan.some(([step, targets]) => aimsAtFoes(step) && !targets.length)) return
+  // 곁의 적만 노리는 단계는 비어도 된다.
+  if (steps.some(aimsAtFoes) && !s.targetOf(src)) return
   s.emit({ k: 'cast', id: src.id, targets: [...new Set(plan.flatMap(([, targets]) => targets.map((f) => f.id)))] })
-  for (const [step, targets] of plan) for (const dst of targets) runStep(s, src, dst, step, scale)
+  for (const [step, targets] of plan) targets.forEach((dst, order) => runStep(s, src, dst, step, scale, order))
 }
 
-function runStep(s: Sim, src: Fighter, dst: Fighter, step: SkillStep, scale: number): void {
-  const star = starScale(src.star)
-  const special = (n: number) => n * (src.stats.spAtk / 100) * star * scale
+/** order는 이 단계의 몇 번째 대상인지 */
+function runStep(s: Sim, src: Fighter, dst: Fighter, step: SkillStep, scale: number, order: number): void {
+  const special = (n: number) => n * (src.stats.spAtk / 100) * starScale(src.star) * scale
   // 지금 공격력에 별 배율이 이미 들어 있다.
   const physical = (n: number) => n * (src.stats.atk / unitDef(src.defId).stats.atk) * scale
-  if (step.physical) s.hit(src, dst, physical(step.physical), 'physical')
-  if (step.special) s.hit(src, dst, special(step.special), 'special')
+  const { pierce = 0 } = step
+  const hurt = physical(step.physical ?? 0) + (step.ofMaxHp ?? 0) * src.maxHp * scale
+  for (let i = 0; i < (step.volley ?? 1); i++) {
+    const to = step.volley && !dst.alive ? s.targetOf(src) : dst
+    if (!to) break
+    const more = bonusOf(src, to, step, order, s)
+    let dealt = 0
+    if (hurt) dealt += s.hit(src, to, hurt * more, 'physical', false, pierce)
+    if (step.special) dealt += s.hit(src, to, special(step.special) * more, 'special', false, pierce)
+    if (step.drain) s.heal(src, dealt * step.drain)
+  }
   if (step.heal) s.heal(dst, special(step.heal))
   if (step.shield) s.addShield(dst, special(step.shield))
+  if (step.refund && !dst.alive) s.gainMana(src, src.stats.manaMax * step.refund)
+  if (step.recoilOnFail && dst.alive) s.recoil(src, src.maxHp * step.recoilOnFail)
+}
+
+function bonusOf(src: Fighter, dst: Fighter, { bonus }: SkillStep, order: number, s: Sim): number {
+  if (!bonus) return 1
+  const times = {
+    firstCast: () => (src.stacks.casts === 1 ? 1 : 0),
+    targetFresh: () => (dst.stacks.casts ? 0 : 1),
+    poisoned: () => (s.has(dst, 'poison') ? 1 : 0),
+    perStatus: () => DEBUFFS.filter((x) => s.has(dst, x)).length,
+    behind: () => order,
+  }[bonus.when]()
+  return 1 + times * bonus.by
 }
