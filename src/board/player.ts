@@ -1,6 +1,8 @@
 import { CONFIG } from '../data/config'
+import { unitDef } from '../data/units'
 import type { BattleEvent, Side, Star, Status, UnitDef } from '../game/types'
 import { type Point, hexToWorld } from './coords'
+import { ONCE, dirOf } from './sheets'
 
 export type Anim = 'idle' | 'walk' | 'attack' | 'hurt' | 'faint'
 
@@ -19,21 +21,38 @@ export interface UnitView extends Point {
   anim: Anim
   /** 지금 동작이 시작된 틱 */
   animFrom: number
-  /** 마지막으로 바라본 방향. 1은 오른쪽 */
-  face: 1 | -1
+  /** 바라보는 방향. 0은 앞(아래), 2는 오른쪽, 4는 뒤 */
+  dir: number
   alive: boolean
 }
 
-interface Walk {
-  from: Point
-  to: Point
-  start: number
+/** 규칙이 정한 자리. t틱부터 ticks 동안 이 칸으로 온다. */
+interface Step extends Point {
+  t: number
   ticks: number
 }
 
+/** 화면에서 유닛을 움직이는 데만 쓰는 값 */
+interface Body {
+  steps: Step[]
+  /** 규칙이 정한 자리에서 벗어난 만큼 */
+  lean: Point
+  foe: number | null
+  melee: boolean
+}
+
+/** 앞뒤로 이만큼의 길을 평균 내어 모서리를 둥글린다(틱). */
+const SMOOTH = 9
+/** 근거리 유닛이 상대와 남기는 거리. 공격 그림이 이만큼을 뛰어들어 때린다. */
+const REACH = 1.1
+/** 원래 칸에서 벗어날 수 있는 거리 */
+const MAX_LEAN = 1.1
+/** 줄이 맞아 보이지 않게 유닛마다 조금씩 비켜 서는 거리 */
+const LOOSE = 0.2
+
 /** 한 번에 진행할 수 있는 최대 시간. 탭을 숨겼다 돌아와도 전투가 건너뛰지 않는다. */
 const MAX_STEP = 0.1
-const ANIM_TICKS = { attack: 12, hurt: 6 }
+const ANIM_TICKS = { attack: ONCE.attack * CONFIG.tickRate, hurt: ONCE.hurt * CONFIG.tickRate }
 /** 끝난 뒤 결과를 보여 주는 시간 */
 const LINGER_TICKS = 40
 
@@ -51,7 +70,7 @@ export class BattlePlayer {
   readonly views = new Map<number, UnitView>()
   private readonly events: BattleEvent[]
   private readonly endTick: number
-  private readonly walks = new Map<number, Walk>()
+  private readonly bodies = new Map<number, Body>()
   private next = 0
 
   constructor(events: BattleEvent[]) {
@@ -59,15 +78,19 @@ export class BattlePlayer {
     this.endTick = (events.at(-1)?.t ?? 0) + LINGER_TICKS
     while (events[this.next]?.k === 'spawn' || (events[this.next]?.t === 0 && events[this.next]?.k === 'mana'))
       this.apply(events[this.next++])
+    // 길을 미리 알아야 멈칫하지 않고 이어 걷는다.
+    for (const e of events)
+      if (e.k === 'move') this.bodies.get(e.id)?.steps.push({ ...hexToWorld(e.to), t: e.t, ticks: e.ticks })
   }
 
   /** 시간을 진행하고 그동안 일어난 사건을 돌려준다. */
   step(dtSeconds: number, speed: number): BattleEvent[] {
     if (this.done) return []
-    this.tick += Math.min(dtSeconds, MAX_STEP) * speed * CONFIG.tickRate
+    const ticks = Math.min(dtSeconds, MAX_STEP) * speed * CONFIG.tickRate
+    this.tick += ticks
     const from = this.next
     while (this.next < this.events.length && this.events[this.next].t <= this.tick) this.apply(this.events[this.next++])
-    for (const v of this.views.values()) this.settle(v)
+    for (const v of this.views.values()) this.settle(v, ticks)
     this.done = this.tick >= this.endTick
     return this.events.slice(from, this.next)
   }
@@ -77,32 +100,69 @@ export class BattlePlayer {
     v.animFrom = this.tick
   }
 
-  private settle(v: UnitView): void {
-    const walk = this.walks.get(v.id)
-    if (walk) {
-      const k = Math.min(1, (this.tick - walk.start) / walk.ticks)
-      v.x = walk.from.x + (walk.to.x - walk.from.x) * k
-      v.z = walk.from.z + (walk.to.z - walk.from.z) * k
-      if (k === 1) {
-        this.walks.delete(v.id)
-        if (v.anim === 'walk') this.play(v, 'idle')
-      }
-    }
-    if ((v.anim === 'attack' || v.anim === 'hurt') && this.tick - v.animFrom >= ANIM_TICKS[v.anim])
-      this.play(v, this.walks.has(v.id) ? 'walk' : 'idle')
+  /** 규칙대로라면 t틱에 있을 자리. axis 하나씩 구해 객체를 만들지 않는다. */
+  private raw(steps: Step[], axis: 'x' | 'z', t: number): number {
+    let i = steps.length - 1
+    while (i > 0 && steps[i].t > t) i--
+    if (i === 0) return steps[0][axis]
+    const from = steps[i - 1][axis]
+    return from + (steps[i][axis] - from) * Math.min(1, (t - steps[i].t) / steps[i].ticks)
   }
 
-  private lookAt(v: UnitView, x: number): void {
-    if (Math.abs(x - v.x) > 0.1) v.face = x > v.x ? 1 : -1
+  private path(steps: Step[], axis: 'x' | 'z'): number {
+    if (steps.length === 1) return steps[0][axis]
+    let [sum, weight] = [0, 0]
+    for (let k = -SMOOTH; k <= SMOOTH; k++) {
+      const w = SMOOTH + 1 - Math.abs(k)
+      sum += this.raw(steps, axis, this.tick + k) * w
+      weight += w
+    }
+    return sum / weight
+  }
+
+  private settle(v: UnitView, ticks: number): void {
+    const body = this.bodies.get(v.id)!
+    if ((v.anim === 'attack' || v.anim === 'hurt') && this.tick - v.animFrom >= ANIM_TICKS[v.anim]) this.play(v, 'idle')
+    if (!v.alive) return
+    const { lean } = body
+    const [x, z] = [this.path(body.steps, 'x'), this.path(body.steps, 'z')]
+    const [dx, dz] = [x - (v.x - lean.x), z - (v.z - lean.z)]
+    const moving = Math.hypot(dx, dz) > 0.03 * ticks
+    if (v.anim === 'idle' || v.anim === 'walk') {
+      if (moving) v.dir = dirOf(dx, dz)
+      if (moving !== (v.anim === 'walk')) this.play(v, moving ? 'walk' : 'idle')
+    }
+    // 근거리는 상대 앞까지 붙고, 나머지는 제자리에서 조금 비켜 선다.
+    let [toX, toZ] = [Math.sin(v.id * 12.9) * LOOSE, Math.cos(v.id * 7.3) * LOOSE]
+    const foe = body.foe === null ? undefined : this.views.get(body.foe)
+    if (body.melee && foe?.alive) {
+      const [ax, az] = [x - foe.x, z - foe.z]
+      const far = Math.hypot(ax, az) || 1
+      const go = Math.min(MAX_LEAN, Math.max(0, far - REACH)) / far
+      ;[toX, toZ] = [-ax * go, -az * go]
+    }
+    // 쓰러뜨린 뒤에는 다음 걸음까지 그 자리에 선다. 선 채로 뒤로 미끄러지지 않게.
+    else if (body.melee && foe) [toX, toZ] = [lean.x, lean.z]
+    const ease = 1 - Math.exp(-ticks * 0.16)
+    lean.x += (toX - lean.x) * ease
+    lean.z += (toZ - lean.z) * ease
+    v.x = x + lean.x
+    v.z = z + lean.z
+  }
+
+  private lookAt(v: UnitView, to: Point): void {
+    if (Math.hypot(to.x - v.x, to.z - v.z) > 0.1) v.dir = dirOf(to.x - v.x, to.z - v.z)
   }
 
   private apply(e: BattleEvent): void {
     if (e.k === 'spawn') {
+      const at = hexToWorld(e.at)
+      this.bodies.set(e.id, { steps: [{ ...at, t: 0, ticks: 1 }], lean: { x: 0, z: 0 }, foe: null, melee: unitDef(e.defId).stats.range === 1 })
       this.views.set(e.id, {
         id: e.id, side: e.side, defId: e.defId, star: e.star, clone: e.clone, scale: e.scale,
-        ...hexToWorld(e.at),
+        ...at,
         hp: e.hp, maxHp: e.hp, shield: 0, mana: 0, statuses: new Set(),
-        anim: 'idle', animFrom: 0, face: e.side === 'a' ? 1 : -1, alive: true,
+        anim: 'idle', animFrom: 0, dir: e.side === 'a' ? 4 : 0, alive: true,
       })
       return
     }
@@ -110,17 +170,14 @@ export class BattlePlayer {
     const v = this.views.get(e.id)
     if (!v) return
     switch (e.k) {
-      case 'move': {
-        const to = hexToWorld(e.to)
-        this.lookAt(v, to.x)
-        this.walks.set(e.id, { from: { x: v.x, z: v.z }, to, start: e.t, ticks: e.ticks })
-        this.play(v, 'walk')
+      case 'move':
+        this.bodies.get(e.id)!.foe = null
         break
-      }
       case 'attack':
       case 'cast': {
         const target = this.views.get(e.k === 'attack' ? e.target : e.targets[0])
-        if (target) this.lookAt(v, target.x)
+        if (target) this.lookAt(v, target)
+        if (e.k === 'attack') this.bodies.get(e.id)!.foe = e.target
         this.play(v, 'attack')
         break
       }
@@ -143,7 +200,6 @@ export class BattlePlayer {
       case 'death':
         v.hp = 0
         v.alive = false
-        this.walks.delete(e.id)
         this.play(v, 'faint')
         break
     }

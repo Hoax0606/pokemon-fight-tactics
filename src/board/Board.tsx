@@ -10,6 +10,7 @@ import { BattlePlayer, type UnitView } from './player'
 import { Effects, type EffectsApi } from './Effects'
 import { Field } from './Field'
 import { AutoScale, QUALITY, pixelRatio } from './quality'
+import { warmUp } from './sprites'
 import { CAMERA_TILT, UnitSprite, calm } from './UnitSprite'
 
 export interface BoardProps {
@@ -69,7 +70,7 @@ function FitCamera({ side }: { side: number }) {
 
 const viewOfUnit = (u: Unit): UnitView => ({
   id: u.uid, side: 'a', defId: u.defId, star: u.star, clone: false, scale: 1, ...posToWorld(u.pos),
-  hp: 1, maxHp: 1, shield: 0, mana: 0, statuses: new Set(), anim: 'idle', animFrom: 0, face: 1, alive: true,
+  hp: 1, maxHp: 1, shield: 0, mana: 0, statuses: new Set(), anim: 'idle', animFrom: 0, dir: 0, alive: true,
 })
 
 interface Drag {
@@ -204,11 +205,11 @@ export default function Board({ fight, speed, quality, onDone, side = 236, ...re
   const world = useRef<THREE.Group>(null)
   const effects = useRef<EffectsApi>(null)
   const [lost, setLost] = useState(false)
+  useEffect(warmUp, [])
   return (
     <>
       <Canvas
         flat
-        shadows="percentage"
         dpr={dpr}
         camera={{ fov: 26 }}
         onPointerMissed={() => rest.onSelect(null)}
@@ -220,7 +221,7 @@ export default function Board({ fight, speed, quality, onDone, side = 236, ...re
         <FitCamera side={side} />
         <Resolution quality={quality} onChange={setDpr} />
         <group ref={world}>
-          <Field />
+          <Field fighting={!!fight} />
           <Idle fight={fight} {...rest} />
           {fight && <Battle fight={fight} speed={speed} paused={lost} effects={effects} onDone={onDone} />}
           <Effects key={quality} ref={effects} world={world} max={calm.matches ? QUALITY.low.particles : QUALITY[quality].particles} />

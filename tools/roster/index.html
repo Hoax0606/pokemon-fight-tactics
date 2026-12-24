@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width" />
+<title>시즌 1 포켓몬 고르기</title>
+<link rel="icon" href="data:," />
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { font: 16px/1.4 system-ui, sans-serif; color: #3a2024; background: #e9f3dc; display: grid; grid-template-columns: minmax(0, 1fr) 500px; height: 100vh; }
+  .side { display: flex; flex-direction: column; min-height: 0; height: 100vh; }
+  .side > header { padding: 12px 16px; background: #fffaea; border-bottom: 2px solid #4a2c28; }
+  #team { border-left: 2px solid #4a2c28; background: #d5e2f5; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .row + .row { margin-top: 8px; }
+  h1 { font-size: 20px; }
+  #total { margin-left: auto; font-size: 22px; font-weight: 700; }
+  button, select, input[type='search'] { font: inherit; min-height: 36px; padding: 4px 12px; color: inherit; background: #fff; border: 2px solid #4a2c28; border-radius: 6px; }
+  input[type='search'] { flex: 1; min-width: 180px; }
+  button { cursor: pointer; }
+  button:hover:not(:disabled) { background: #ffe9a8; }
+  button:disabled { opacity: 0.45; cursor: default; }
+  :focus-visible { outline: 3px solid #173f8a; outline-offset: 1px; }
+  button.go { flex: 1 1 100%; min-height: 44px; font-weight: 700; color: #fff; background: #b5402c; }
+  button.go:hover:not(:disabled) { background: #96301f; }
+  #team header .row:last-of-type button { flex: 1 0 auto; padding: 4px 6px; font-size: 14px; }
+  #msg { min-height: 20px; margin-top: 8px; font-size: 14px; }
+  .type { min-height: 32px; padding: 2px 9px; border-width: 1px; font-size: 14px; }
+  .type.full { background: #cfe8c6; }
+  .type[aria-pressed='true'] { background: #ffd95e; box-shadow: 0 0 0 2px #4a2c28; }
+  .list { flex: 1; min-height: 0; overflow-y: auto; display: grid; align-content: start; gap: 12px; padding: 14px 16px 40px; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+  article { display: grid; grid-template-rows: 112px auto 1fr auto; gap: 6px; padding: 10px; background: #fffaea; border: 2px solid #d9bf9c; border-radius: 8px; }
+  .mine { border-color: #173f8a; box-shadow: 0 0 0 2px #173f8a; }
+  .luck { border-color: #b8860b; box-shadow: 0 0 0 1px #b8860b; }
+  .out { opacity: 0.55; }
+  .art { display: flex; justify-content: space-evenly; align-items: flex-end; overflow: hidden; background: #a9d98a; border-radius: 4px; }
+  .art canvas { image-rendering: pixelated; }
+  h2 { font-size: 18px; }
+  small { font-size: 13px; color: #6b5348; }
+  .tag { padding: 1px 7px; border-radius: 4px; font-size: 13px; background: #efe0c4; }
+  .tag.warn { background: #f6c9b8; }
+  article .row button { flex: 1; padding: 4px; }
+  button.add { font-weight: 700; color: #fff; background: #2f7d45; }
+  button.add:hover { background: #22613a; }
+  #slots { gap: 8px; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); padding: 12px 12px 40px; }
+  .slot { position: relative; }
+  .slot .pin { display: block; width: 100%; padding: 4px; background: #fffaea; font-size: 12px; line-height: 1.3; text-align: center; }
+  .slot .art { height: 60px; margin-bottom: 3px; }
+  .slot .pin > span:last-child { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .slot .off { position: absolute; top: -5px; right: -5px; width: 26px; min-height: 26px; padding: 0; line-height: 1; border-radius: 50%; }
+  .slot i { position: absolute; top: 5px; left: 6px; font-style: normal; font-size: 13px; pointer-events: none; }
+  .empty { grid-column: 1 / -1; padding: 40px 10px; text-align: center; }
+  @media (max-width: 1000px) { body { grid-template-columns: minmax(0, 1fr) 320px; } }
+</style>
+<section class="side" aria-label="포켓몬 찾기">
+  <header>
+    <div class="row">
+      <input type="search" id="name" placeholder="이름으로 찾기 (예: 이브이)" aria-label="포켓몬 이름으로 찾기" />
+      <select id="gen" aria-label="세대"><option value="0">모든 세대</option></select>
+      <select id="view" aria-label="보기"><option value="all">모두 보기</option><option value="free">명단에 없는 것만</option><option value="team">명단에 있는 것만</option><option value="out">제외한 것만</option></select>
+      <label><input type="checkbox" id="fan" /> 팬 그림만</label>
+    </div>
+    <div class="row" id="types" role="group" aria-label="타입 (두 개까지)"></div>
+    <div class="row"><small id="found" role="status"></small></div>
+  </header>
+  <main class="list" id="cards"></main>
+</section>
+<aside class="side" id="team" aria-label="시즌 1 명단">
+  <header>
+    <div class="row"><h1>시즌 1 명단</h1><span id="total"></span></div>
+    <div class="row"><button class="go" id="fill"></button></div>
+    <div class="row"><button id="again">🎲 무작위만 다시 뽑기</button><button id="undo">되돌리기</button><button id="copy">목록 복사</button><button id="clear">비우기</button></div>
+    <p id="msg" role="status"></p>
+  </header>
+  <div class="list" id="slots"></div>
+</aside>
+<script type="module">
+  import { KO, MUST, NEED, SIZES, count, draw, short } from './draw.mjs'
+  const $ = (s) => document.querySelector(s)
+  const lines = await (await fetch('./lines.json')).json()
+  const key = (l) => l.ids.at(-1), byKey = new Map(lines.map((l) => [key(l), l])), name = (k) => byKey.get(k).names.at(-1)
+  const FULL = SIZES[0], MAX = SIZES.at(-1) // 무작위로 뽑을 때만 쓰는 개수. 직접 넣는 것은 막지 않는다.
+
+  // team 명단 · keep 그중 고정한 것(나머지는 무작위) · out 무작위로도 안 나오게 제외한 것 · skip 방금 빼서 다음 한 번은 안 나올 것
+  let s
+  try { s = JSON.parse(localStorage['pft:roster']); if (![...s.team, ...s.keep, ...s.out].every((k) => byKey.has(k))) throw 0 } catch { const keep = MUST.map((n) => key(lines.find((l) => l.names.includes(n)))); s = { team: [...keep], keep, out: [], fan: false } }
+  s.skip ??= []
+  // 세대마다 마지막 도감 번호. 계열 안에 그 세대 포켓몬이 하나라도 있으면 그 세대로 본다.
+  const LAST = [0, 151, 251, 386, 493, 649, 721, 809, 905, 1025]
+  const inGen = (l, g) => l.ids.some((id) => id > LAST[g - 1] && id <= LAST[g])
+  $('#gen').append(...LAST.slice(1).map((_, i) => new Option(`${i + 1}세대`, i + 1)))
+  let picked = [], note = ''
+  const team = () => s.team.map((k) => byKey.get(k))
+
+  // sprites/0006/Idle-Anim.png 처럼 놓인 대기 동작의 앞모습(첫 줄)을 움직여 보여 준다.
+  const cache = new Map()
+  const load = (id) => cache.get(id) ?? cache.set(id, (async () => {
+    const dir = `./sprites/${String(id).padStart(4, '0')}`
+    const xml = new DOMParser().parseFromString(await (await fetch(`${dir}/AnimData.xml`)).text(), 'text/xml')
+    const anims = [...xml.querySelectorAll('Anim')], find = (n) => anims.find((a) => a.querySelector('Name')?.textContent === n)
+    let a = find('Idle'); while (a?.querySelector('CopyOf')) a = find(a.querySelector('CopyOf').textContent)
+    const img = new Image(); img.src = `${dir}/${a.querySelector('Name').textContent}-Anim.png`; await img.decode()
+    const w = +a.querySelector('FrameWidth').textContent, h = +a.querySelector('FrameHeight').textContent
+    // 여백을 뺀 실제 몸 크기
+    const c = document.createElement('canvas'); c.width = img.width; c.height = h
+    const g = c.getContext('2d'); g.drawImage(img, 0, 0); const d = g.getImageData(0, 0, c.width, h).data
+    let [l, t, r, b] = [w, h, 0, 0]
+    for (let y = 0; y < h; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3]) { l = Math.min(l, x % w); r = Math.max(r, (x % w) + 1); t = Math.min(t, y); b = Math.max(b, y + 1) }
+    const time = [...a.querySelectorAll('Duration')].map((x) => +x.textContent)
+    return { img, w, l, t, bw: r - l, bh: b - t, time, all: time.reduce((p, q) => p + q, 0) }
+  })()).get(id)
+  const still = matchMedia('(prefers-reduced-motion: reduce)')
+  const live = []
+  setInterval(() => {
+    const tick = still.matches ? 0 : (performance.now() / 1000) * 60
+    for (const { c, a, art } of live) {
+      if (!art.seen) continue
+      let t = tick % a.all, i = 0; while (t >= a.time[i] && i < a.time.length - 1) t -= a.time[i++]
+      if (c.frame === i) continue
+      c.frame = i; const g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height); g.drawImage(a.img, i * a.w + a.l, a.t, a.bw, a.bh, 0, 0, a.bw, a.bh)
+    }
+  }, 50)
+
+  const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e }
+  // 화면에 들어온 그림만 불러와 움직인다.
+  const watch = new IntersectionObserver((list) => { for (const { target, isIntersecting } of list) { target.seen = isIntersecting; if (isIntersecting && !target.done) { target.done = true; paint(target) } } }, { rootMargin: '200px' })
+  function artOf(l, ids, w, h, max) { const art = el('span', { className: 'art', ids, box: [w, h, max], line: l }); watch.observe(art); return art }
+  async function paint(art) {
+    const [w, h, max] = art.box, all = await Promise.all(art.ids.map((id) => load(id).catch(() => null))), got = all.filter(Boolean)
+    const wide = got.reduce((n, a) => n + a.bw, 0), tall = Math.max(...got.map((a) => a.bh))
+    const size = Math.max(1, Math.min(max, Math.floor(Math.min(w / wide, h / tall))))
+    art.replaceChildren(...all.map((a) => {
+      if (!a) return el('small', { textContent: '그림 없음' })
+      const c = el('canvas', { width: a.bw, height: a.bh }); c.style.width = `${a.bw * size}px`; live.push({ c, a, art }); return c
+    }))
+  }
+
+  // 모든 조작은 act 를 지나므로 되돌리기가 된다.
+  const past = []
+  const act = (f) => { past.push(JSON.stringify(s)); f(); show() }
+  const without = (list, k) => list.filter((x) => x !== k)
+  const put = (k) => act(() => {
+    // 같은 계열의 다른 진화가 있을 때만 그 자리에 바꿔 넣는다. 개수는 막지 않는다.
+    const off = s.team.find((x) => byKey.get(x).chain === byKey.get(k).chain)
+    s.out = without(s.out, k); s.keep = [...without(s.keep, off), k]
+    s.team = off ? s.team.map((x) => (x === off ? k : x)) : [...s.team, k]
+    note = off ? `${name(off)} 대신 ${name(k)} 넣음 (같은 계열)` : `${name(k)} 넣음`
+  })
+  const take = (k) => act(() => { s.team = without(s.team, k); s.keep = without(s.keep, k); s.skip.push(k); note = `${name(k)} 뺌` })
+  const pin = (k) => act(() => { const on = s.keep.includes(k); s.keep = on ? without(s.keep, k) : [...s.keep, k]; note = `${name(k)} ${on ? '고정 풂' : '고정함'}` })
+  const ban = (k) => act(() => { const on = s.out.includes(k); s.out = on ? without(s.out, k) : [...s.out, k]; note = on ? `${name(k)} 제외 취소` : `${name(k)} 제외함 · 무작위로 나오지 않습니다` })
+  const roll = (from) => act(() => {
+    const pool = lines.filter((l) => !s.out.includes(key(l)) && !s.skip.includes(key(l)) && (!s.fan || !l.original))
+    s.team = draw(pool, from.map((k) => byKey.get(k)), Math.floor(Math.random() * 1e6)).map(key); s.skip = []
+    note = `무작위로 ${s.team.filter((k) => !from.includes(k)).length}개를 뽑았습니다`
+  })
+
+  // 카드와 칸은 한 번만 만들고, 누를 때마다 상태만 바꾼다.
+  const button = (text, label, onclick, className = '') => { const b = el('button', { textContent: text, onclick, className }); b.setAttribute('aria-label', label); return b }
+  const cards = new Map(), slots = new Map()
+  const once = (map, k, make) => { if (!map.has(k)) map.set(k, make(k)); const e = map.get(k); e.update(); return e }
+  function card(k) {
+    const l = byKey.get(k), n = name(k), acts = el('div', { className: 'row' })
+    const tags = el('div', { className: 'row' }, ...l.types.map((t) => el('span', { className: 'tag', textContent: KO[t] })), ...(l.legend ? [el('span', { className: 'tag', textContent: '전설' })] : []), el('span', { className: l.original ? 'tag warn' : 'tag', textContent: l.original ? '원작 그림' : '팬 그림' }))
+    const box = el('article', {}, artOf(l, l.ids, 205, 108, 3), el('div', {}, el('h2', { textContent: n }), el('small', { textContent: l.names.length > 1 ? l.names.join(' → ') : '진화하지 않음' })), tags, acts)
+    box.update = () => {
+      const now = s.keep.includes(k) ? 'mine' : s.team.includes(k) ? 'luck' : s.out.includes(k) ? 'out' : ''
+      if (box.now === now) return
+      const at = acts.contains(document.activeElement)
+      box.now = box.className = now
+      acts.replaceChildren(...{
+        '': () => [button('명단에 넣기', `${n} 명단에 넣기`, () => put(k), 'add'), button('제외', `${n} 제외`, () => ban(k))],
+        mine: () => [button('명단에서 빼기', `${n} 명단에서 빼기`, () => take(k))],
+        luck: () => [button('📌 고정', `${n} 고정`, () => pin(k)), button('명단에서 빼기', `${n} 명단에서 빼기`, () => take(k))],
+        out: () => [button('제외 취소', `${n} 제외 취소`, () => ban(k))],
+      }[now]())
+      if (at) acts.firstChild.focus({ preventScroll: true })
+    }
+    return box
+  }
+  function slot(k) {
+    const l = byKey.get(k), n = name(k), mark = el('i'), main = el('button', { className: 'pin', title: `${n} · ${l.types.map((t) => KO[t]).join('/')}`, onclick: () => pin(k) }, artOf(l, [k], 72, 56, 2), el('span', { textContent: n }))
+    const box = el('div', {}, main, mark, button('✕', `${n} 빼기`, () => take(k), 'off'))
+    box.update = () => { const on = s.keep.includes(k); box.className = 'slot'; main.className = `pin ${on ? 'mine' : 'luck'}`; mark.textContent = on ? '📌' : '🎲'; main.setAttribute('aria-pressed', on); main.setAttribute('aria-label', `${n} 고정`) }
+    return box
+  }
+  const fit = (box, list) => { const now = box.children; if (list.length !== now.length || list.some((e, i) => e !== now[i])) box.replaceChildren(...list) }
+
+  function show() {
+    localStorage['pft:roster'] = JSON.stringify(s)
+    const all = team(), n = count(all), mine = count(s.keep.map((k) => byKey.get(k))), miss = short(all), find = $('#name').value.trim(), gen = +$('#gen').value, view = $('#view').value
+    $('#fan').checked = s.fan
+    $('#total').textContent = `${all.length}개`
+    const gap = FULL - all.length
+    $('#fill').textContent = gap > 0 ? `🎲 빈자리 ${gap}개 무작위로 채우기` : miss && all.length < MAX ? '🎲 모자란 타입 채우기' : miss ? '모자란 타입은 직접 넣어 주세요' : '타입이 모두 찼습니다'
+    $('#fill').disabled = gap <= 0 && (!miss || all.length >= MAX)
+    $('#again').disabled = s.keep.length === all.length
+    $('#undo').disabled = !past.length; $('#clear').disabled = !all.length
+    $('#msg').textContent = `${note ? note + ' · ' : ''}📌 고정 ${s.keep.length} · 🎲 무작위 ${all.length - s.keep.length} · ${miss ? `타입 ${miss}칸 모자람` : '타입 모두 참'}`; note = ''
+
+    const focus = document.activeElement?.dataset?.type
+    $('#types').replaceChildren(...Object.keys(KO).map((t) => {
+      const b = el('button', { className: `type${n[t] >= NEED[t] ? ' full' : ''}`, textContent: `${KO[t]} ${n[t]}/${NEED[t]}${n[t] >= NEED[t] ? ' ✓' : ''}`, title: `고정한 것 ${mine[t]}, 무작위 ${n[t] - mine[t]}`, onclick: () => { picked = picked.includes(t) ? picked.filter((x) => x !== t) : [...picked, t].slice(-2); $('#cards').scrollTop = 0; show() } })
+      b.dataset.type = t; b.setAttribute('aria-pressed', picked.includes(t)); return b
+    }))
+    if (focus) $(`[data-type=${focus}]`).focus()
+
+    const list = lines.filter((l) => { const k = key(l); return picked.every((t) => l.types.includes(t)) && (!gen || inGen(l, gen)) && (!find || l.names.some((x) => x.includes(find))) && (!s.fan || !l.original) && (view === 'all' || (view === 'out' ? s.out.includes(k) : (view === 'team') === s.team.includes(k))) })
+    $('#found').textContent = `${list.length}개 보임 · ${picked.length ? `${picked.map((t) => KO[t]).join(' + ')} 타입 (한 번 더 누르면 풀림)` : '타입을 누르면 그 타입만 보입니다. 두 개까지 고를 수 있습니다.'}`
+    fit($('#cards'), list.length ? list.map((l) => once(cards, key(l), card)) : [el('p', { className: 'empty', textContent: '여기에 맞는 포켓몬이 없습니다.' })])
+    fit($('#slots'), all.length ? s.team.map((k) => once(slots, k, slot)) : [el('p', { className: 'empty', textContent: '아직 비어 있습니다. 왼쪽에서 "명단에 넣기"를 누르거나 무작위로 채워 보세요.' })])
+  }
+  for (const id of ['#gen', '#view']) $(id).onchange = () => { $('#cards').scrollTop = 0; show() }
+  $('#name').oninput = () => show()
+  $('#fan').onchange = (e) => { s.fan = e.target.checked; show() }
+  $('#fill').onclick = () => roll(s.team)
+  $('#again').onclick = () => roll(s.keep)
+  $('#undo').onclick = () => { s = JSON.parse(past.pop()); note = '되돌렸습니다'; show() }
+  $('#clear').onclick = () => act(() => { s.team = []; s.keep = []; note = '비웠습니다. 되돌리기를 누르면 돌아옵니다' })
+  $('#copy').onclick = async () => {
+    const text = team().map((l) => `${l.names.join('→')}${s.keep.includes(key(l)) ? ' ★' : ''}: ${l.types.map((t) => KO[t]).join('/')}`).join('\n')
+    try { await navigator.clipboard.writeText(text); $('#msg').textContent = `명단 ${s.team.length}개를 복사했습니다. 채팅에 붙여 넣으시면 됩니다.` } catch { $('#msg').textContent = '복사하지 못했습니다. 브라우저의 복사 권한을 확인해 주세요.' }
+  }
+  show()
+</script>
+</html>

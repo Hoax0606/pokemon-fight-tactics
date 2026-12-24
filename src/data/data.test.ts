@@ -1,6 +1,8 @@
 import { expect, test } from 'vitest'
+import season from '../../tools/roster/season1.json'
 import type { TypeId } from '../game/types'
 import { CONFIG, cycle, roundKind } from './config'
+import { CREDITS } from './credits'
 import { ITEM_NAMES, VITAMINS, VITAMIN_STATS, itemName } from './items'
 import { SYNERGIES } from './synergies'
 import { UNITS, unitDef, wildTeam } from './units'
@@ -36,14 +38,45 @@ test('시너지는 18종이고 단계가 기획과 같다', () => {
   }
 })
 
-test('유닛 20계열은 id가 다르고 모든 타입이 2계열 이상 나온다', () => {
-  expect(new Set(UNITS.map((u) => u.id)).size).toBe(20)
-  for (const type of Object.keys(SYNERGIES) as TypeId[])
-    expect(UNITS.filter((u) => u.types.includes(type)).length, type).toBeGreaterThanOrEqual(2)
-  for (const u of UNITS) expect(new Set(u.types).size).toBe(u.types.length)
-  expect([1, 2, 3, 4, 5].map((c) => UNITS.filter((u) => u.cost === c).length)).toEqual([5, 5, 4, 3, 3])
+test('시즌 1은 63계열이고 코스트별 수가 정한 대로다', () => {
+  expect(new Set(UNITS.map((u) => u.id)).size).toBe(63)
+  expect(UNITS.filter((u) => u.id.startsWith('tmp-'))).toEqual([])
+  expect([1, 2, 3, 4, 5].map((c) => UNITS.filter((u) => u.cost === c).length)).toEqual([14, 14, 12, 13, 10])
+  for (const u of UNITS) expect(new Set(u.types).size, u.id).toBe(u.types.length)
   expect(unitDef(UNITS[3].id)).toBe(UNITS[3])
   expect(() => unitDef('없음')).toThrow()
+})
+
+test('명단은 사용자가 정한 것과 이름, 타입, 코스트, 그림, 진화 순서가 같다', () => {
+  const inGame = UNITS.map((u) => ({ cost: u.cost, types: u.types, forms: [...new Set(u.names.map((name, i) => `${name} ${u.dex[i]}`))] }))
+  const chosen = season.map((l) => ({ cost: l.cost, types: l.types, forms: l.mons.map((m) => `${m.name} ${m.folder.replace('/', '-')}`) }))
+  const sorted = (xs: { forms: string[] }[]) => xs.toSorted((a, b) => a.forms[0].localeCompare(b.forms[0]))
+  expect(sorted(inGame)).toEqual(sorted(chosen))
+})
+
+test('모든 타입은 마지막 시너지 단계를 딱 채울 만큼 있다', () => {
+  for (const [type, s] of Object.entries(SYNERGIES))
+    expect(UNITS.filter((u) => u.types.includes(type as TypeId)).length, type).toBe(s.tiers.at(-1))
+})
+
+test('드래곤과 페어리는 3코스트부터 나온다', () => {
+  for (const u of UNITS) if (u.types.includes('dragon') || u.types.includes('fairy')) expect(u.cost, u.id).toBeGreaterThanOrEqual(3)
+})
+
+test('별이 오르면 진화하고, 더 진화할 수 없으면 그대로다', () => {
+  expect(unitDef('charizard').names).toEqual(['파이리', '리자드', '리자몽'])
+  expect(unitDef('pelipper').names).toEqual(['갈모매', '패리퍼', '패리퍼'])
+  expect(unitDef('lapras').names).toEqual(['라프라스', '라프라스', '라프라스'])
+  for (const u of UNITS) for (const s of [1, 2]) expect(u.dex[s] === u.dex[s - 1], u.id).toBe(u.names[s] === u.names[s - 1])
+})
+
+test('모든 유닛에 그림 제작자와 이용 조건이 있다', () => {
+  expect(CREDITS.map((c) => c.defId).sort()).toEqual(UNITS.map((u) => u.id).sort())
+  for (const c of CREDITS) {
+    expect(c.authors.length, c.defId).toBeGreaterThan(0)
+    expect(c.license, c.defId).toBeTruthy()
+    expect(c.source).toMatch(/^https:/)
+  }
 })
 
 test('영양제는 7종이고 이름과 능력치가 있다', () => {

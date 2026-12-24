@@ -3,7 +3,7 @@ import { unitDef } from '../data/units'
 import { interest } from '../game/economy'
 import type { Command, Player } from '../game/types'
 import { nearMerge } from '../game/units'
-import { Icon, Portrait, TypeChip } from './bits'
+import { Icon, Portrait, TypeChip, reachOf } from './bits'
 
 export function Shop({ me, send }: { me: Player; send: (c: Command) => void }) {
   const max = me.level >= CONFIG.maxLevel
@@ -49,6 +49,7 @@ export function Shop({ me, send }: { me: Player; send: (c: Command) => void }) {
                   ))}
                 </span>
                 <span className="card-foot">
+                  <span>{reachOf(def.stats.range)}</span>
                   <span className="owned">{me.gold < def.cost ? '골드 부족' : merges ? '승급 가능' : same.length ? `보유 ${same.length}` : ''}</span>
                   <Price value={def.cost} />
                 </span>

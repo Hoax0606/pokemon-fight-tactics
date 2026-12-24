@@ -48,21 +48,69 @@ test('탭이 오래 숨겨졌다 돌아와도 0.1초만 진행한다', () => {
   expect(p.tick).toBeCloseTo(9)
 })
 
-test('이동은 두 칸 사이를 이어서 움직인다', () => {
-  const at = { r: 4, c: 0 }
-  const to = { r: 4, c: 1 }
+const NEAR = UNITS.find((u) => u.stats.range === 1)!.id
+const FAR = UNITS.find((u) => u.stats.range > 1)!.id
+const stand = (id: number, side: 'a' | 'b', r: number, c: number, defId = NEAR): BattleEvent => ({
+  t: 0, k: 'spawn', id, side, defId, star: 1, at: { r, c }, hp: 100, scale: 1, clone: false,
+})
+const gap = (p: BattlePlayer, i: number, j: number) => {
+  const [a, b] = [p.views.get(i)!, p.views.get(j)!]
+  return Math.hypot(a.x - b.x, a.z - b.z)
+}
+
+test('여러 칸을 갈 때 멈칫하거나 꺾이지 않고 목적지 가까이에 선다', () => {
+  const path = [{ r: 5, c: 1 }, { r: 4, c: 2 }, { r: 4, c: 3 }, { r: 3, c: 3 }]
   const p = new BattlePlayer([
-    { t: 0, k: 'spawn', id: 0, side: 'a', defId: UNITS[0].id, star: 1, at, hp: 100, scale: 1, clone: false },
-    { t: 0, k: 'move', id: 0, to, ticks: 15 },
-    { t: 60, k: 'end', winner: 'a' },
+    stand(0, 'a', 5, 0),
+    ...path.map((to, i): BattleEvent => ({ t: 10 + i * 15, k: 'move', id: 0, to, ticks: 15 })),
+    { t: 200, k: 'end', winner: 'a' },
   ])
-  for (let i = 0; i < 15; i++) p.step(1 / 60, 1)
   const v = p.views.get(0)!
-  expect(v.x).toBeCloseTo((hexToWorld(at).x + hexToWorld(to).x) / 2)
-  expect(v.anim).toBe('walk')
-  for (let i = 0; i < 20; i++) p.step(1 / 60, 1)
-  expect(v.x).toBeCloseTo(hexToWorld(to).x)
+  let [x, z, vx, vz] = [v.x, v.z, 0, 0]
+  let jolt = 0
+  for (let i = 0; i < 300; i++) {
+    p.step(1 / 60, 1)
+    const [nx, nz] = [v.x - x, v.z - z]
+    jolt = Math.max(jolt, Math.hypot(nx - vx, nz - vz))
+    if (p.tick > 25 && p.tick < 55) {
+      expect(Math.hypot(nx, nz) * 60).toBeGreaterThan(1.5)
+      expect(v.anim).toBe('walk')
+    }
+    ;[x, z, vx, vz] = [v.x, v.z, nx, nz]
+  }
+  expect(jolt).toBeLessThan(0.02)
+  const end = hexToWorld(path.at(-1)!)
+  expect(Math.hypot(v.x - end.x, v.z - end.z)).toBeLessThan(0.3)
   expect(v.anim).toBe('idle')
+})
+
+test('근거리는 상대에게 바짝 붙고 원거리는 떨어져서 싸운다', () => {
+  const p = new BattlePlayer([
+    stand(0, 'a', 4, 0), stand(1, 'b', 3, 0),
+    stand(2, 'a', 4, 6, FAR), stand(3, 'b', 1, 5, FAR),
+    ...[[0, 1], [1, 0], [2, 3], [3, 2]].map(([id, target]): BattleEvent => ({ t: 1, k: 'attack', id, target, miss: false })),
+    { t: 100, k: 'end', winner: 'a' },
+  ])
+  const before = gap(p, 2, 3)
+  for (let i = 0; i < 90; i++) p.step(1 / 60, 1)
+  expect(gap(p, 0, 1)).toBeLessThan(1.3)
+  expect(gap(p, 0, 1)).toBeGreaterThan(0.9)
+  expect(Math.abs(gap(p, 2, 3) - before)).toBeLessThan(0.5)
+})
+
+test('상대가 쓰러져도 근거리는 선 채로 뒤로 미끄러지지 않는다', () => {
+  const p = new BattlePlayer([
+    stand(0, 'a', 4, 0), stand(1, 'b', 3, 0),
+    { t: 1, k: 'attack', id: 0, target: 1, miss: false },
+    { t: 60, k: 'death', id: 1 },
+    { t: 200, k: 'end', winner: 'a' },
+  ])
+  while (p.tick < 60) p.step(1 / 60, 1)
+  const { x, z } = p.views.get(0)!
+  while (p.tick < 120) p.step(1 / 60, 1)
+  const after = p.views.get(0)!
+  expect(after.anim).toBe('idle')
+  expect(Math.hypot(after.x - x, after.z - z)).toBeLessThan(0.05)
 })
 
 test('이름이 바뀌지 않는 승급만 크기를 키운다', () => {
@@ -74,4 +122,23 @@ test('이름이 바뀌지 않는 승급만 크기를 키운다', () => {
   const none = ([1, 2, 3] as const).map((s) => sizeOf(names('가', '가', '가'), s))
   expect(none[1]).toBeGreaterThan(1)
   expect(none[2]).toBeGreaterThan(none[1])
+})
+
+test('싸울 때는 상대 쪽을, 움직일 때는 가는 쪽을 본다', () => {
+  const spawn = (id: number, side: 'a' | 'b', at: { r: number; c: number }): BattleEvent => ({
+    t: 0, k: 'spawn', id, side, defId: UNITS[0].id, star: 1, at, hp: 100, scale: 1, clone: false,
+  })
+  const p = new BattlePlayer([
+    spawn(0, 'a', { r: 4, c: 3 }),
+    spawn(1, 'b', { r: 4, c: 0 }),
+    { t: 1, k: 'attack', id: 0, target: 1, miss: false },
+    { t: 30, k: 'move', id: 0, to: { r: 4, c: 4 }, ticks: 5 },
+    { t: 60, k: 'end', winner: 'a' },
+  ])
+  const v = p.views.get(0)!
+  expect([v.dir, p.views.get(1)!.dir]).toEqual([4, 0])
+  p.step(0.1, 1)
+  expect(v.dir).toBe(6)
+  for (let i = 0; i < 60; i++) p.step(1 / 60, 1)
+  expect(v.dir).toBe(2)
 })

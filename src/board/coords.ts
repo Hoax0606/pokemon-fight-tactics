@@ -1,6 +1,7 @@
 import { CONFIG } from '../data/config'
 import { COLS, ROWS } from '../game/hex'
 import type { Hex, Pos } from '../game/types'
+import { samePos } from '../game/units'
 
 export interface Point {
   x: number
@@ -43,4 +44,10 @@ export function worldToPos(x: number, z: number): Pos | null {
   if (Math.abs(z - BENCH_Z) < BENCH_STEP / 2 && slot >= 0 && slot < CONFIG.benchSize) return { zone: 'bench', slot }
   const h = worldToHex(x, z)
   return h && h.r >= ROWS / 2 ? { zone: 'board', row: h.r - ROWS / 2, col: h.c } : null
+}
+
+/** 두 점이 같은 칸(또는 같은 벤치 자리)에 있는가 */
+export function sameSpot(a: Point, b: Point): boolean {
+  const [p, q] = [worldToPos(a.x, a.z), worldToPos(b.x, b.z)]
+  return !!p && !!q && samePos(p, q)
 }

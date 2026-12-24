@@ -1,5 +1,7 @@
-import { TYPE_COLORS, portrait } from '../board/art'
+import { TYPE_COLORS } from '../board/art'
+import { SHEET_URLS, sheetOf } from '../board/sheets'
 import { SYNERGIES } from '../data/synergies'
+import { unitDef } from '../data/units'
 import type { Star, TypeId } from '../game/types'
 
 const PATHS = {
@@ -31,6 +33,8 @@ export function Stars({ star }: { star: Star }) {
   )
 }
 
+export const reachOf = (range: number) => (range === 1 ? '근거리' : '원거리')
+
 export function TypeChip({ type }: { type: TypeId }) {
   return (
     <span className="chip">
@@ -40,6 +44,16 @@ export function TypeChip({ type }: { type: TypeId }) {
   )
 }
 
+/** 그림판에서 앞을 보고 선 첫 장만 잘라 보여 준다. */
 export function Portrait({ defId, star }: { defId: string; star: Star }) {
-  return <img className="portrait" src={portrait(defId, star)} alt="" draggable={false} />
+  const { size, idle } = sheetOf(defId, star)
+  const [x, y, w, h] = idle.rows[0]
+  const side = Math.max(w, h, 20) + 2
+  return (
+    <svg className="portrait" viewBox={`0 0 ${side} ${side}`} aria-hidden="true">
+      <svg x={Math.floor((side - w) / 2)} y={side - h - 1} width={w} height={h} viewBox={`${x} ${y} ${w} ${h}`}>
+        <image href={SHEET_URLS[unitDef(defId).dex[star - 1]]} width={size[0]} height={size[1]} />
+      </svg>
+    </svg>
+  )
 }

@@ -3,7 +3,7 @@ import { unitDef } from '../data/units'
 import type { Unit, UnitDef } from '../game/types'
 import { sellPrice, starScale, unitStats } from '../game/units'
 import { ItemTile, itemText } from './Items'
-import { Portrait, Stars, TypeChip } from './bits'
+import { Portrait, Stars, TypeChip, reachOf } from './bits'
 
 function skillText({ skill }: UnitDef, amount: number): string {
   const n = Math.round(amount)
@@ -29,7 +29,7 @@ export function UnitInfo({ unit, onSell }: { unit: Unit | null; onSell?: () => v
     ['특공', s.spAtk],
     ['특방', s.spDef],
     ['공속', s.atkSpeed.toFixed(2)],
-    ['사거리', s.range],
+    ['사거리', `${reachOf(s.range)} ${s.range}`],
     ['기력', `${s.manaStart}/${s.manaMax}`],
   ]
   return (

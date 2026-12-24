@@ -1,0 +1,71 @@
+import { existsSync, statSync } from 'node:fs'
+import { expect, test } from 'vitest'
+import { UNITS } from '../data/units'
+import { sizeOf } from './player'
+import { dirOf, frameAt, sheetOf, unitSize } from './sheets'
+
+const STARS = [1, 2, 3] as const
+
+test('모든 유닛의 별마다 그림 파일이 있고 25MiB보다 작다', () => {
+  for (const u of UNITS)
+    for (const star of STARS) {
+      const file = `src/assets/sprites/${u.dex[star - 1]}.png`
+      expect(existsSync(file), `${u.names[star - 1]}: node tools/roster/sheets.mjs 를 실행하세요`).toBe(true)
+      expect(statSync(file).size).toBeLessThan(25 * 1024 * 1024)
+    }
+})
+
+test('모든 동작의 모든 장이 그림판 안에 있다', () => {
+  for (const u of UNITS)
+    for (const star of STARS) {
+      const s = sheetOf(u.id, star)
+      for (const anim of ['idle', 'walk', 'attack', 'hurt', 'faint'] as const)
+        for (let dir = 0; dir < 8; dir++)
+          for (const t of [0, 0.1, 0.3, 5]) {
+            const f = frameAt(s, anim, dir, t)
+            expect(f.w * f.h, u.id).toBeGreaterThan(0)
+            expect(f.x >= 0 && f.y >= 0 && f.x + f.w <= s.size[0] && f.y + f.h <= s.size[1], `${u.id} ${anim} ${dir}`).toBe(true)
+          }
+    }
+})
+
+test('방향은 앞에서 시작해 오른쪽으로 돈다', () => {
+  expect([[0, 1], [1, 1], [1, 0], [1, -1], [0, -1], [-1, -1], [-1, 0], [-1, 1]].map(([x, z]) => dirOf(x, z))).toEqual([0, 1, 2, 3, 4, 5, 6, 7])
+})
+
+test('왼쪽은 오른쪽 그림을 뒤집는다', () => {
+  const s = sheetOf('charizard', 3)
+  const [right, left] = [frameAt(s, 'idle', 2, 0), frameAt(s, 'idle', 6, 0)]
+  expect([right.flip, left.flip]).toEqual([false, true])
+  expect([left.x, left.y, left.w]).toEqual([right.x, right.y, right.w])
+  expect(left.left).toBe(-(right.left + right.w))
+})
+
+test('원거리는 제자리에서 쏜다', () => {
+  // 공격 그림의 폭이 서 있는 폭보다 한참 넓으면 앞으로 뛰어나갔다는 뜻이다.
+  for (const u of UNITS.filter((u) => u.stats.range > 1))
+    for (const star of STARS) {
+      const { attack, idle } = sheetOf(u.id, star)
+      const drift = attack.rows[2][4] + attack.rows[2][2] / 2 - (idle.rows[2][4] + idle.rows[2][2] / 2)
+      expect(Math.abs(drift), u.names[star - 1]).toBeLessThan(Math.max(8, idle.rows[2][2] / 4))
+    }
+})
+
+test('대기는 되풀이되고, 공격은 정해진 시간에 한 번 끝난다', () => {
+  const s = sheetOf('charizard', 3)
+  const loop = s.idle.ends.at(-1)! / 60
+  expect(frameAt(s, 'idle', 0, loop + 0.001)).toEqual(frameAt(s, 'idle', 0, 0.001))
+  const [x, , w] = s.attack.rows[0]
+  expect(frameAt(s, 'attack', 0, 0).x).toBe(x)
+  expect(frameAt(s, 'attack', 0, 9).x).toBe(x + (s.attack.ends.length - 1) * (w + 1))
+})
+
+test('포켓몬은 알아볼 만큼 크고 한 칸을 넘지 않는다', () => {
+  for (const u of UNITS)
+    for (const star of STARS) {
+      const s = sheetOf(u.id, star)
+      const height = s.tall * unitSize(s, sizeOf(u, star))
+      expect(height, u.id).toBeGreaterThanOrEqual(0.63)
+      expect(height, u.id).toBeLessThanOrEqual(1.2)
+    }
+})

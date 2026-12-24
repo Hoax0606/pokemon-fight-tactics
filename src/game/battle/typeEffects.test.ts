@@ -11,7 +11,7 @@ import { team, violations } from './testkit'
 vi.mock('../../data/units', async () => {
   const { TYPES } = await import('../../data/synergies')
   const make = (id: string, types: TypeId[], manaMax: number): UnitDef => ({
-    id, names: [id, id, id], types, cost: 1,
+    id, names: [id, id, id], dex: [id, id, id], types, cost: 1,
     stats: { hp: 1000, atk: 50, def: 0, spAtk: 100, spDef: 0, atkSpeed: 1, manaStart: 0, manaMax, range: 1 },
     skill: { kind: 'strike', power: 100, radius: 0 },
   })

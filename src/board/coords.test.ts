@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { CONFIG } from '../data/config'
 import { COLS, ROWS, distance } from '../game/hex'
 import type { Pos } from '../game/types'
-import { hexToWorld, posToWorld, worldToHex, worldToPos } from './coords'
+import { BENCH_STEP, HEX_RADIUS, hexToWorld, posToWorld, sameSpot, worldToHex, worldToPos } from './coords'
 
 const cells = Array.from({ length: ROWS * COLS }, (_, i) => ({ r: Math.floor(i / COLS), c: i % COLS }))
 const spots: Pos[] = [
@@ -39,4 +39,14 @@ test('상대 진영과 판 밖에는 놓을 수 없다', () => {
   expect(worldToPos(foe.x, foe.z)).toBeNull()
   expect(worldToPos(50, 0)).toBeNull()
   expect(worldToHex(0, 50)).toBeNull()
+})
+
+test('칸 모서리까지 그 칸이고, 옆 칸과 겹치지 않는다', () => {
+  const at = posToWorld({ zone: 'board', row: 1, col: 3 })
+  const corner = (k: number) => ({ x: at.x + Math.cos(Math.PI / 6) * HEX_RADIUS * k, z: at.z + 0.5 * HEX_RADIUS * k })
+  expect(sameSpot(at, corner(0.95))).toBe(true)
+  expect(sameSpot(at, corner(1.05))).toBe(false)
+  const slot = posToWorld({ zone: 'bench', slot: 2 })
+  expect(sameSpot(slot, { x: slot.x + BENCH_STEP * 0.45, z: slot.z })).toBe(true)
+  expect(sameSpot(slot, { x: slot.x + BENCH_STEP * 0.55, z: slot.z })).toBe(false)
 })

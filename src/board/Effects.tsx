@@ -15,7 +15,7 @@ export interface EffectsApi {
 const FIELD: Record<Extract<BattleEvent, { k: 'field' }>['effect'], TypeId> = {
   firestorm: 'fire', tidal: 'water', tree: 'grass', freeze: 'ice',
 }
-const chest = (v: UnitView): At => ({ x: v.x, y: 0.7, z: v.z })
+const chest = (v: UnitView): At => ({ x: v.x, y: 0.4, z: v.z })
 
 interface Props {
   max: number
@@ -51,7 +51,7 @@ export function Effects({ max, world, ref }: Props) {
         if (e.k === 'attack') {
           const target = views.get(e.target)
           if (!target) continue
-          if (def.stats.range > 1) p.shoot(chest(v), chest(target), main, 7, 0.16)
+          if (def.stats.range > 1) p.shoot(chest(v), chest(target), main, 7, 0.22)
           else if (!e.miss) p.burst(chest(target), main, 5, 0.7)
         } else if (e.k === 'cast') {
           p.burst(chest(v), main, 12, 1.1)

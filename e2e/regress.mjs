@@ -11,15 +11,15 @@ await step('뒤 유닛', async () => {
   // 화면을 훑으며 고른 유닛이 바뀌는 지점을 찾는다: 뒤 유닛의 배 부분
   const picks = []
   for (const y of [302, 288, 272]) { await p.keyboard.press('Escape'); await p.mouse.click(622, y); await p.waitForTimeout(90); picks.push(await p.locator('.info h2').innerText()) }
-  ok('뒤 유닛 선택 ' + picks.join('/'), picks.filter((t) => t.startsWith('임시 1')).length >= 2)
+  ok('뒤 유닛 선택 ' + picks.join('/'), picks.filter((t) => t.startsWith('불꽃숭이')).length >= 2)
   await shot(p, 'regress-units')
 })
 await step('아이템', async () => {
-  await p.keyboard.press('Escape'); await p.mouse.click(622, 280); await p.waitForTimeout(150)
+  await p.keyboard.press('Escape'); await p.mouse.click(622, 300); await p.waitForTimeout(150)
   const r = await p.evaluate(() => { const i = document.querySelector('.equipped')?.getBoundingClientRect(), s = document.querySelector('.info .btn').getBoundingClientRect(); return i && [i.bottom, s.top] })
   ok('장착 아이템이 버튼에 안 가림 ' + r, r && r[0] <= r[1] + 1)
 })
-await step('키보드 선택', async () => { await p.keyboard.press('Escape'); await p.getByRole('button', { name: /임시 3.*보드/ }).focus({ timeout: 800 }); await p.keyboard.press('Enter'); await p.waitForTimeout(100); ok('키보드로 유닛 선택', (await p.locator('.info h2').innerText()).startsWith('임시 3')) })
+await step('키보드 선택', async () => { await p.keyboard.press('Escape'); await p.getByRole('button', { name: /꼬부기.*보드/ }).focus({ timeout: 800 }); await p.keyboard.press('Enter'); await p.waitForTimeout(100); ok('키보드로 유닛 선택', (await p.locator('.info h2').innerText()).startsWith('꼬부기')) })
 await step('구매 뒤 초점', async () => { await p.locator('button.card').first().focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(100); ok('구매 뒤 초점 유지', await p.evaluate(() => document.activeElement.classList.contains('card'))) })
 await step('두 번 Enter', async () => {
   await p.getByRole('button', { name: '물결' }).click(); await p.getByRole('button', { name: '전투 시작' }).focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(80); await p.keyboard.press('Enter'); await p.waitForTimeout(80)

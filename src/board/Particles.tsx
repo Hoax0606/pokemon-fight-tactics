@@ -92,15 +92,15 @@ export function Particles({ max, ref }: { max: number; ref: React.Ref<ParticlesA
     return {
       burst(at, type, count, power = 1) {
         for (let i = 0; i < scaled(count); i++) {
-          const v = { x: spread() * 2.4 * power, y: (1 + Math.random() * 2.2) * power, z: spread() * 2.4 * power }
-          emit(at, v, type, 0.35 + Math.random() * 0.35, 0.24 + Math.random() * 0.24, 6)
+          const v = { x: spread() * 1.5 * power, y: (0.7 + Math.random() * 1.5) * power, z: spread() * 1.5 * power }
+          emit(at, v, type, 0.35 + Math.random() * 0.35, 0.16 + Math.random() * 0.16, 4)
         }
         flush()
       },
       shoot(from, to, type, count, seconds) {
         const v = { x: (to.x - from.x) / seconds, y: (to.y - from.y) / seconds, z: (to.z - from.z) / seconds }
         const n = scaled(count)
-        for (let i = 0; i < n; i++) emit(from, v, type, seconds, 0.55 - (0.35 * i) / n, 0, i * 0.018)
+        for (let i = 0; i < n; i++) emit(from, v, type, seconds, 0.4 - (0.25 * i) / n, 0, i * 0.018)
         flush()
       },
     }

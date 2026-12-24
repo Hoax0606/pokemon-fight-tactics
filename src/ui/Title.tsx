@@ -1,4 +1,5 @@
 import { Suspense, lazy, useEffect, useState } from 'react'
+import { Credits } from './Credits'
 import { Friends } from './Friends'
 import logo from './logo.png'
 import { type IconName, PixelIcon } from './PixelIcon'
@@ -33,6 +34,7 @@ const MODES: Mode[] = [
 export function Title({ savedRound, message, onNew, onLoad, onSettings }: TitleProps) {
   const [picking, setPicking] = useState(false)
   const [returned, setReturned] = useState(false)
+  const [credits, setCredits] = useState(false)
   const resume = savedRound !== null
   const back = () => {
     setPicking(false)
@@ -56,6 +58,7 @@ export function Title({ savedRound, message, onNew, onLoad, onSettings }: TitleP
             <h1>
               <img src={logo} alt="Pokemon Fight Tactics" />
             </h1>
+            <button onClick={() => setCredits(true)}>제작자</button>
             <button onClick={onSettings}>설정</button>
           </header>
           <div className="lobby">
@@ -74,6 +77,7 @@ export function Title({ savedRound, message, onNew, onLoad, onSettings }: TitleP
           <Friends />
         </>
       )}
+      {credits && <Credits onClose={() => setCredits(false)} />}
       <footer>
         이 게임은 비공식, 비영리 팬게임입니다. Nintendo, Game Freak, The Pokémon Company와 관련이 없으며 이들의 승인을 받지
         않았습니다.

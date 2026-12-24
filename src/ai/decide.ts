@@ -99,10 +99,10 @@ const isMelee = (u: Unit) => unitDef(u.defId).stats.range === 1
 
 function arrange(me: Player, main: TypeId[]): Command | null {
   const strong = me.units.filter(onBoard).sort((a, b) => power(b, main) - power(a, main))
-  // 같은 계열은 시너지에 한 번만 세므로, 보드에서 가장 센 한 마리 말고는 낮게 본다.
+  // 같은 계열은 시너지에 한 번만 세므로, 보드에서 가장 센 한 마리 말고는 타입 점수 없이 낮게 본다.
   const worth = (u: Unit) => {
     const first = strong.find((o) => o.defId === u.defId)
-    return power(u, main) * (first && first !== u ? 0.7 : 1)
+    return first && first !== u ? power(u, []) * 0.7 : power(u, main)
   }
   const board = strong.toSorted((a, b) => worth(a) - worth(b))
   const [best] = me.units.filter((u) => !onBoard(u)).sort((a, b) => worth(b) - worth(a))

@@ -29,6 +29,8 @@ export interface UnitDef {
   id: string
   /** 별 1, 2, 3일 때의 이름 */
   names: [string, string, string]
+  /** 별마다 쓰는 그림 번호 (도감 번호) */
+  dex: [string, string, string]
   types: TypeId[]
   cost: Cost
   stats: Stats

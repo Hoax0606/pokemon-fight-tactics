@@ -3,34 +3,46 @@ import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { CONFIG } from '../data/config'
 import { unitDef } from '../data/units'
+import { sameSpot } from './coords'
 import { type UnitView, sizeOf } from './player'
-import { frameOf, isOpaque } from './sprites'
+import { type Cell, frameAt, sheetOf, unitSize } from './sheets'
+import { cellGeometry, isOpaque, setCell, textureOf } from './sprites'
 import { STATUS_ORDER, statusMaterial } from './statusIcons'
 
 /** 카메라가 내려다보는 각도만큼 그림을 눕혀 정면을 보게 한다. */
 export const CAMERA_TILT = 0.94
-const HEIGHT = 1.9
+/** 발끝보다 아래로 뻗는 공격 그림이 땅에 묻히지 않게 카메라 쪽으로 띄우는 거리 */
+const FLOAT = 0.6
 const ALLY = '#1f7ae0'
 const ENEMY = '#d8412f'
 
-const shadow = new THREE.CircleGeometry(0.5, 24).rotateX(-Math.PI / 2)
+const grip = new THREE.CircleGeometry(1.1, 12).rotateX(-Math.PI / 2)
+const shadow = new THREE.CircleGeometry(0.32, 24).rotateX(-Math.PI / 2)
 // 색을 구분하지 못해도 편을 알 수 있게 아군은 원, 상대는 각진 테두리를 쓴다.
-const ALLY_RING = new THREE.RingGeometry(0.56, 0.66, 32).rotateX(-Math.PI / 2)
-const ENEMY_RING = new THREE.RingGeometry(0.58, 0.74, 4).rotateX(-Math.PI / 2)
+const ALLY_RING = new THREE.RingGeometry(0.36, 0.43, 32).rotateX(-Math.PI / 2)
+const ENEMY_RING = new THREE.RingGeometry(0.38, 0.5, 4).rotateX(-Math.PI / 2)
 const shadowMaterial = new THREE.MeshBasicMaterial({ color: '#16301f', transparent: true, opacity: 0.35, depthWrite: false })
 const ringMaterials = {
   a: new THREE.MeshBasicMaterial({ color: ALLY }),
   b: new THREE.MeshBasicMaterial({ color: ENEMY }),
 }
-const barGeometry = new THREE.PlaneGeometry(1.15, 0.55)
+const barGeometry = new THREE.PlaneGeometry(0.86, 0.41)
 
-const iconGeometry = new THREE.PlaneGeometry(0.46, 0.46).translate(-0.8, -0.1, 0)
+const iconGeometry = new THREE.PlaneGeometry(0.36, 0.36).translate(-0.62, -0.08, 0)
 
 /** 그림이 그려진 곳만 누를 수 있다. */
 function hitDrawn(this: THREE.Mesh, ray: THREE.Raycaster, hits: THREE.Intersection[]) {
   const all: THREE.Intersection[] = []
   THREE.Mesh.prototype.raycast.call(this, ray, all)
-  hits.push(...all.filter((h) => h.uv && isOpaque(h.uv.x, h.uv.y)))
+  const { map } = this.material as THREE.MeshBasicMaterial
+  hits.push(...all.filter((h) => h.uv && isOpaque(map!, h.uv.x, h.uv.y)))
+}
+
+/** 유닛이 선 칸 안만 누를 수 있다. */
+function hitSpot(this: THREE.Mesh, ray: THREE.Raycaster, hits: THREE.Intersection[]) {
+  const all: THREE.Intersection[] = []
+  THREE.Mesh.prototype.raycast.call(this, ray, all)
+  hits.push(...all.filter((h) => sameSpot(h.point, this.parent!.position)))
 }
 
 export const calm = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -89,19 +101,19 @@ export function UnitSprite({ view, now, selected = false, onPointerDown }: Props
   const icon = useRef<THREE.Mesh>(null)
   const { defId, star, side } = view
   const def = unitDef(defId)
-  const size = sizeOf(def, star)
+  const sheet = sheetOf(defId, star)
+  const dot = unitSize(sheet, sizeOf(def, star))
+  const cell = useRef({} as Cell)
 
   const { geometry, material, bars } = useMemo(() => {
-    const f = frameOf(defId, star, 'idle', 0)
-    const geometry = new THREE.PlaneGeometry(HEIGHT, HEIGHT).translate(0, HEIGHT / 2, 0)
-    const uv = geometry.attributes.uv
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, f.u + uv.getX(i) * f.w, f.v + uv.getY(i) * f.h)
+    const geometry = cellGeometry()
+    setCell(geometry, frameAt(sheet, 'idle', 0, 0), sheet, dot)
     return {
       geometry,
-      material: new THREE.MeshBasicMaterial({ map: f.texture, alphaTest: 0.5, alphaToCoverage: true, side: THREE.DoubleSide }),
+      material: new THREE.MeshBasicMaterial({ map: textureOf(def.dex[star - 1]), alphaTest: 0.5, alphaToCoverage: true }),
       bars: barMaterial(side === 'a' ? '#2fa84f' : ENEMY, star),
     }
-  }, [defId, star, side])
+  }, [def, sheet, dot, star, side])
   useEffect(
     () => () => {
       geometry.dispose()
@@ -116,28 +128,25 @@ export function UnitSprite({ view, now, selected = false, onPointerDown }: Props
     if (!g || !m || !b || !i) return
     const time = now?.() ?? clock.elapsedTime
     const t = time - view.animFrom / CONFIG.tickRate
-    const beat = Math.sin(time * 3 + view.id * 1.7)
-    let [lift, lean, push, fade] = [0, 0, 0, 1]
-    if (view.anim === 'walk') lift = Math.abs(Math.sin(time * 12)) * 0.16
-    if (view.anim === 'attack') push = Math.sin(Math.min(1, t / 0.3) * Math.PI) * 0.38
-    if (view.anim === 'hurt') lean = Math.sin(t * 50) * 0.06
-    if (calm.matches) lift = lean = push = 0
-    if (view.anim === 'faint') {
-      fade = Math.max(0, 1 - t / 0.45)
-      if (!calm.matches) lean = (1 - fade) * 1.2
-    }
+    const c = cell.current
+    const [x, y, flip] = [c.x, c.y, c.flip]
+    if (calm.matches) frameAt(sheet, 'idle', view.dir, 0, c)
+    // 되풀이되는 동작은 전체 시계를 따른다. 칸마다 걸음이 처음으로 돌아가지 않고, 나란히 선 유닛이 똑같이 숨 쉬지 않는다.
+    else frameAt(sheet, view.anim, view.dir, view.anim === 'idle' || view.anim === 'walk' ? time + view.id * 0.37 : t, c)
+    if (c.x !== x || c.y !== y || c.flip !== flip) setCell(geometry, c, sheet, dot)
+    const fade = view.anim === 'faint' ? Math.max(0, 1 - t / 0.45) : 1
     g.visible = fade > 0
-    g.position.set(view.x + push * view.face, 0, view.z)
-    const s = size * view.scale * fade
-    m.scale.set(s * view.face, s * (calm.matches ? 1 : 1 + beat * 0.02), s)
-    m.position.set(0, 0.06 + lift, 0.3)
-    m.rotation.set(-CAMERA_TILT, 0, lean)
+    g.position.set(view.x, 0, view.z)
+    const s = view.scale * fade
+    m.scale.setScalar(s)
+    m.position.set(0, 0.06 + FLOAT * Math.sin(CAMERA_TILT), 0.3 + FLOAT * Math.cos(CAMERA_TILT))
+    m.rotation.set(-CAMERA_TILT, 0, calm.matches ? 0 : (1 - fade) * 1.2)
     const dazed = view.statuses.has('stun')
     material.color.set(
       view.anim === 'hurt' ? '#ffb0a0' : dazed ? '#8fd0ff' : view.statuses.has('poison') ? '#d6a0ea' : view.statuses.has('burn') ? '#ffc08a' : '#ffffff',
     )
     // 준비 화면에는 막대가 없으므로 별을 키워 머리에 붙인다.
-    const above = HEIGHT * s + (now ? 0.1 : -0.12)
+    const above = sheet.tall * dot * s + (now ? 0.22 : 0.12)
     b.position.set(0, 0.06 + above * Math.cos(CAMERA_TILT), 0.3 - above * Math.sin(CAMERA_TILT))
     b.scale.setScalar(now ? 1 : 1.3)
     b.visible = view.alive
@@ -154,6 +163,8 @@ export function UnitSprite({ view, now, selected = false, onPointerDown }: Props
   return (
     <group ref={root}>
       <mesh geometry={shadow} material={shadowMaterial} position-y={0.03} />
+      {/* 작은 포켓몬도 쉽게 잡히게 칸 전체를 누를 수 있다. */}
+      {onPointerDown && <mesh geometry={grip} position-y={0.02} visible={false} raycast={hitSpot} onPointerDown={onPointerDown} />}
       {(now || selected) && (
         <mesh geometry={side === 'a' ? ALLY_RING : ENEMY_RING} material={ringMaterials[side]} position-y={0.04} />
       )}

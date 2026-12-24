@@ -1,0 +1,9783 @@
+[
+ {
+  "names": [
+   "쏘드라",
+   "시드라",
+   "킹드라"
+  ],
+  "types": [
+   "water",
+   "dragon"
+  ],
+  "mons": [
+   {
+    "id": 116,
+    "name": "쏘드라",
+    "folder": "0116",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 24,
+      "h": 48,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 24,
+      "h": 48,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 64,
+      "h": 72,
+      "frames": 10,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 48,
+      "h": 72,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   },
+   {
+    "id": 117,
+    "name": "시드라",
+    "folder": "0117",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 32,
+      "h": 64,
+      "frames": 8,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 40,
+      "h": 56,
+      "frames": 5,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 72,
+      "h": 80,
+      "frames": 10,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 48,
+      "h": 72,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   },
+   {
+    "id": 230,
+    "name": "킹드라",
+    "folder": "0230",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 40,
+      "h": 72,
+      "frames": 12,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 40,
+      "h": 64,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 64,
+      "h": 80,
+      "frames": 10,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 56,
+      "h": 72,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   }
+  ],
+  "cost": 3
+ },
+ {
+  "names": [
+   "파이리",
+   "리자드",
+   "리자몽"
+  ],
+  "types": [
+   "fire",
+   "flying"
+  ],
+  "mons": [
+   {
+    "id": 4,
+    "name": "파이리",
+    "folder": "0004",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 32,
+      "h": 40,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 32,
+      "h": 32,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 64,
+      "h": 64,
+      "frames": 11,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 48,
+      "h": 56,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   },
+   {
+    "id": 5,
+    "name": "리자드",
+    "folder": "0005",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 32,
+      "h": 56,
+      "frames": 6,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 24,
+      "h": 32,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 72,
+      "h": 80,
+      "frames": 14,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 48,
+      "h": 64,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   },
+   {
+    "id": 6,
+    "name": "리자몽",
+    "folder": "0006",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 40,
+      "h": 48,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 40,
+      "h": 48,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 80,
+      "h": 88,
+      "frames": 14,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 64,
+      "h": 64,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ],
+       [
+        "Emboarger",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ],
+     [
+      "Emboarger",
+      "PMDCollab_1"
+     ]
+    ]
+   }
+  ],
+  "cost": 3
+ },
+ {
+  "names": [
+   "꼬부기",
+   "어니부기",
+   "거북왕"
+  ],
+  "types": [
+   "water"
+  ],
+  "mons": [
+   {
+    "id": 7,
+    "name": "꼬부기",
+    "folder": "0007",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 32,
+      "h": 32,
+      "frames": 8,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 32,
+      "h": 32,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 64,
+      "h": 72,
+      "frames": 10,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 40,
+      "h": 56,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   },
+   {
+    "id": 8,
+    "name": "어니부기",
+    "folder": "0008",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 24,
+      "h": 40,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 32,
+      "h": 40,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 64,
+      "h": 72,
+      "frames": 11,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 48,
+      "h": 48,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   },
+   {
+    "id": 9,
+    "name": "거북왕",
+    "folder": "0009",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 40,
+      "h": 40,
+      "frames": 8,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 32,
+      "h": 40,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 64,
+      "h": 72,
+      "frames": 13,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 40,
+      "h": 40,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   }
+  ],
+  "cost": 1
+ },
+ {
+  "names": [
+   "이상해씨",
+   "이상해풀",
+   "이상해꽃"
+  ],
+  "types": [
+   "grass",
+   "poison"
+  ],
+  "mons": [
+   {
+    "id": 1,
+    "name": "이상해씨",
+    "folder": "0001",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 32,
+      "h": 40,
+      "frames": 3,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 40,
+      "h": 40,
+      "frames": 6,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 64,
+      "h": 72,
+      "frames": 11,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 40,
+      "h": 56,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   },
+   {
+    "id": 2,
+    "name": "이상해풀",
+    "folder": "0002",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 32,
+      "h": 32,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 32,
+      "h": 32,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 64,
+      "h": 64,
+      "frames": 9,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 48,
+      "h": 56,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   },
+   {
+    "id": 3,
+    "name": "이상해꽃",
+    "folder": "0003",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 32,
+      "h": 32,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 32,
+      "h": 32,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 72,
+      "h": 72,
+      "frames": 11,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 48,
+      "h": 48,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   }
+  ],
+  "cost": 2
+ },
+ {
+  "names": [
+   "피츄",
+   "피카츄",
+   "라이츄"
+  ],
+  "types": [
+   "electric"
+  ],
+  "mons": [
+   {
+    "id": 172,
+    "name": "피츄",
+    "folder": "0172",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 32,
+      "h": 48,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 32,
+      "h": 48,
+      "frames": 8,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 72,
+      "h": 80,
+      "frames": 10,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 40,
+      "h": 48,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   },
+   {
+    "id": 25,
+    "name": "피카츄",
+    "folder": "0025",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 40,
+      "h": 56,
+      "frames": 6,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 32,
+      "h": 40,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 80,
+      "h": 80,
+      "frames": 10,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 48,
+      "h": 64,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   },
+   {
+    "id": 26,
+    "name": "라이츄",
+    "folder": "0026",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 40,
+      "h": 56,
+      "frames": 6,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 40,
+      "h": 48,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 72,
+      "h": 80,
+      "frames": 10,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 56,
+      "h": 64,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   }
+  ],
+  "cost": 2
+ },
+ {
+  "names": [
+   "미뇽",
+   "신뇽",
+   "망나뇽"
+  ],
+  "types": [
+   "dragon",
+   "flying"
+  ],
+  "mons": [
+   {
+    "id": 147,
+    "name": "미뇽",
+    "folder": "0147",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 32,
+      "h": 40,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 32,
+      "h": 40,
+      "frames": 5,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 64,
+      "h": 80,
+      "frames": 10,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 48,
+      "h": 64,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   },
+   {
+    "id": 148,
+    "name": "신뇽",
+    "folder": "0148",
+    "anims": {
+     "Idle": {
+      "file": "Walk-Anim.png",
+      "w": 48,
+      "h": 56,
+      "frames": 7,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 48,
+      "h": 56,
+      "frames": 7,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 80,
+      "h": 80,
+      "frames": 10,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 48,
+      "h": 72,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   },
+   {
+    "id": 149,
+    "name": "망나뇽",
+    "folder": "0149",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 40,
+      "h": 64,
+      "frames": 7,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 40,
+      "h": 56,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 72,
+      "h": 80,
+      "frames": 13,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 48,
+      "h": 72,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   }
+  ],
+  "cost": 5
+ },
+ {
+  "names": [
+   "따라큐"
+  ],
+  "types": [
+   "ghost",
+   "fairy"
+  ],
+  "mons": [
+   {
+    "id": 778,
+    "name": "따라큐",
+    "folder": "0778",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 32,
+      "h": 48,
+      "frames": 4,
+      "credit": [
+       [
+        "baronessfaron",
+        "PMDCollab_2"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 32,
+      "h": 48,
+      "frames": 4,
+      "credit": [
+       [
+        "baronessfaron",
+        "PMDCollab_2"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 72,
+      "h": 72,
+      "frames": 10,
+      "credit": [
+       [
+        "baronessfaron",
+        "PMDCollab_2"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 48,
+      "h": 56,
+      "frames": 2,
+      "credit": [
+       [
+        "baronessfaron",
+        "PMDCollab_2"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "baronessfaron",
+      "PMDCollab_2"
+     ]
+    ]
+   }
+  ],
+  "cost": 4
+ },
+ {
+  "names": [
+   "불켜미",
+   "램프라",
+   "샹델라"
+  ],
+  "types": [
+   "ghost",
+   "fire"
+  ],
+  "mons": [
+   {
+    "id": 607,
+    "name": "불켜미",
+    "folder": "0607",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 24,
+      "h": 32,
+      "frames": 4,
+      "credit": [
+       [
+        "Emmuffin",
+        "PMDCollab_1"
+       ],
+       [
+        "Emmuffin",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 24,
+      "h": 32,
+      "frames": 4,
+      "credit": [
+       [
+        "Emmuffin",
+        "PMDCollab_1"
+       ],
+       [
+        "Emmuffin",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 64,
+      "h": 80,
+      "frames": 10,
+      "credit": [
+       [
+        "Emmuffin",
+        "PMDCollab_1"
+       ],
+       [
+        "Emmuffin",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 48,
+      "h": 48,
+      "frames": 2,
+      "credit": [
+       [
+        "Emmuffin",
+        "PMDCollab_1"
+       ],
+       [
+        "Emmuffin",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "Emmuffin",
+      "PMDCollab_1"
+     ]
+    ]
+   },
+   {
+    "id": 608,
+    "name": "램프라",
+    "folder": "0608",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 32,
+      "h": 40,
+      "frames": 8,
+      "credit": [
+       [
+        "baronessfaron",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 32,
+      "h": 40,
+      "frames": 8,
+      "credit": [
+       [
+        "baronessfaron",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 64,
+      "h": 72,
+      "frames": 13,
+      "credit": [
+       [
+        "baronessfaron",
+        "PMDCollab_1"
+       ],
+       [
+        "baronessfaron",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 32,
+      "h": 64,
+      "frames": 2,
+      "credit": [
+       [
+        "baronessfaron",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "baronessfaron",
+      "PMDCollab_1"
+     ],
+     [
+      "baronessfaron",
+      "CC_BY-NC_4"
+     ]
+    ]
+   },
+   {
+    "id": 609,
+    "name": "샹델라",
+    "folder": "0609",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 40,
+      "h": 56,
+      "frames": 8,
+      "credit": [
+       [
+        "baronessfaron",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 40,
+      "h": 64,
+      "frames": 8,
+      "credit": [
+       [
+        "baronessfaron",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 80,
+      "h": 80,
+      "frames": 13,
+      "credit": [
+       [
+        "baronessfaron",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 40,
+      "h": 64,
+      "frames": 2,
+      "credit": [
+       [
+        "baronessfaron",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "baronessfaron",
+      "PMDCollab_1"
+     ]
+    ]
+   }
+  ],
+  "cost": 3
+ },
+ {
+  "names": [
+   "라프라스"
+  ],
+  "types": [
+   "water",
+   "ice"
+  ],
+  "mons": [
+   {
+    "id": 131,
+    "name": "라프라스",
+    "folder": "0131",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 48,
+      "h": 56,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 48,
+      "h": 56,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 88,
+      "h": 88,
+      "frames": 12,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 56,
+      "h": 96,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   }
+  ],
+  "cost": 1
+ },
+ {
+  "names": [
+   "갈모매",
+   "패리퍼"
+  ],
+  "types": [
+   "water",
+   "flying"
+  ],
+  "mons": [
+   {
+    "id": 278,
+    "name": "갈모매",
+    "folder": "0278",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 32,
+      "h": 48,
+      "frames": 18,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 32,
+      "h": 40,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 64,
+      "h": 72,
+      "frames": 14,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 48,
+      "h": 72,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   },
+   {
+    "id": 279,
+    "name": "패리퍼",
+    "folder": "0279",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 32,
+      "h": 40,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 32,
+      "h": 40,
+      "frames": 6,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 72,
+      "h": 72,
+      "frames": 12,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 40,
+      "h": 72,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   }
+  ],
+  "cost": 1
+ },
+ {
+  "names": [
+   "펄기아"
+  ],
+  "types": [
+   "water",
+   "dragon"
+  ],
+  "mons": [
+   {
+    "id": 484,
+    "name": "펄기아",
+    "folder": "0484",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 72,
+      "h": 104,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 80,
+      "h": 104,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 104,
+      "h": 160,
+      "frames": 15,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 88,
+      "h": 112,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   }
+  ],
+  "cost": 5
+ },
+ {
+  "names": [
+   "릴링",
+   "릴리요"
+  ],
+  "types": [
+   "rock",
+   "grass"
+  ],
+  "mons": [
+   {
+    "id": 345,
+    "name": "릴링",
+    "folder": "0345",
+    "anims": {
+     "Idle": {
+      "file": "Walk-Anim.png",
+      "w": 24,
+      "h": 32,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 24,
+      "h": 32,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 72,
+      "h": 72,
+      "frames": 12,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 48,
+      "h": 64,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   },
+   {
+    "id": 346,
+    "name": "릴리요",
+    "folder": "0346",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 48,
+      "h": 48,
+      "frames": 8,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 32,
+      "h": 48,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 72,
+      "h": 80,
+      "frames": 12,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 56,
+      "h": 64,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   }
+  ],
+  "cost": 5
+ },
+ {
+  "names": [
+   "선인왕",
+   "밤선인"
+  ],
+  "types": [
+   "grass",
+   "dark"
+  ],
+  "mons": [
+   {
+    "id": 331,
+    "name": "선인왕",
+    "folder": "0331",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 32,
+      "h": 32,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 32,
+      "h": 32,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 72,
+      "h": 72,
+      "frames": 10,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 48,
+      "h": 56,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   },
+   {
+    "id": 332,
+    "name": "밤선인",
+    "folder": "0332",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 32,
+      "h": 64,
+      "frames": 6,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 32,
+      "h": 56,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 72,
+      "h": 80,
+      "frames": 10,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 48,
+      "h": 64,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   }
+  ],
+  "cost": 2
+ },
+ {
+  "names": [
+   "모다피",
+   "우츠동",
+   "우츠보트"
+  ],
+  "types": [
+   "grass",
+   "poison"
+  ],
+  "mons": [
+   {
+    "id": 69,
+    "name": "모다피",
+    "folder": "0069",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 24,
+      "h": 32,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 24,
+      "h": 32,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 72,
+      "h": 72,
+      "frames": 10,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 48,
+      "h": 48,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   },
+   {
+    "id": 70,
+    "name": "우츠동",
+    "folder": "0070",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 32,
+      "h": 32,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 32,
+      "h": 32,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 64,
+      "h": 80,
+      "frames": 10,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 48,
+      "h": 56,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   },
+   {
+    "id": 71,
+    "name": "우츠보트",
+    "folder": "0071",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 32,
+      "h": 56,
+      "frames": 9,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 32,
+      "h": 56,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 72,
+      "h": 80,
+      "frames": 10,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 48,
+      "h": 64,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   }
+  ],
+  "cost": 3
+ },
+ {
+  "names": [
+   "뚜벅쵸",
+   "냄새꼬",
+   "아르코"
+  ],
+  "types": [
+   "grass"
+  ],
+  "mons": [
+   {
+    "id": 43,
+    "name": "뚜벅쵸",
+    "folder": "0043",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 24,
+      "h": 40,
+      "frames": 5,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 24,
+      "h": 40,
+      "frames": 8,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 72,
+      "h": 80,
+      "frames": 15,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 56,
+      "h": 48,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   },
+   {
+    "id": 44,
+    "name": "냄새꼬",
+    "folder": "0044",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 32,
+      "h": 32,
+      "frames": 5,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 32,
+      "h": 32,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 72,
+      "h": 80,
+      "frames": 15,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 48,
+      "h": 64,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   },
+   {
+    "id": 182,
+    "name": "아르코",
+    "folder": "0182",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 24,
+      "h": 32,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 24,
+      "h": 32,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 64,
+      "h": 72,
+      "frames": 10,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 56,
+      "h": 56,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   }
+  ],
+  "cost": 2
+ },
+ {
+  "names": [
+   "과사삭벌레",
+   "과미르",
+   "과미드라"
+  ],
+  "types": [
+   "grass",
+   "dragon"
+  ],
+  "mons": [
+   {
+    "id": 840,
+    "name": "과사삭벌레",
+    "folder": "0840",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 24,
+      "h": 32,
+      "frames": 6,
+      "credit": [
+       [
+        "Emmuffin",
+        "PMDCollab_1"
+       ],
+       [
+        "Emmuffin",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 24,
+      "h": 24,
+      "frames": 5,
+      "credit": [
+       [
+        "Emmuffin",
+        "PMDCollab_1"
+       ],
+       [
+        "Emmuffin",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 72,
+      "h": 72,
+      "frames": 10,
+      "credit": [
+       [
+        "Emmuffin",
+        "PMDCollab_1"
+       ],
+       [
+        "Emmuffin",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 40,
+      "h": 48,
+      "frames": 2,
+      "credit": [
+       [
+        "Emmuffin",
+        "PMDCollab_1"
+       ],
+       [
+        "Emmuffin",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "Emmuffin",
+      "PMDCollab_1"
+     ]
+    ]
+   },
+   {
+    "id": 1011,
+    "name": "과미르",
+    "folder": "1011",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 24,
+      "h": 48,
+      "frames": 4,
+      "credit": [
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 32,
+      "h": 40,
+      "frames": 4,
+      "credit": [
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 72,
+      "h": 80,
+      "frames": 14,
+      "credit": [
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 32,
+      "h": 48,
+      "frames": 2,
+      "credit": [
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "Soulja",
+      "CC_BY-NC_4"
+     ]
+    ]
+   },
+   {
+    "id": 1019,
+    "name": "과미드라",
+    "folder": "1019",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 40,
+      "h": 56,
+      "frames": 3,
+      "credit": [
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ],
+       [
+        "Emmuffin",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 48,
+      "h": 56,
+      "frames": 4,
+      "credit": [
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ],
+       [
+        "Emmuffin",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 80,
+      "h": 72,
+      "frames": 14,
+      "credit": [
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ],
+       [
+        "Emmuffin",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 40,
+      "h": 64,
+      "frames": 2,
+      "credit": [
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ],
+       [
+        "Emmuffin",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "Soulja",
+      "CC_BY-NC_4"
+     ],
+     [
+      "Emmuffin",
+      "CC_BY-NC_4"
+     ]
+    ]
+   }
+  ],
+  "cost": 4
+ },
+ {
+  "names": [
+   "이어롤",
+   "이어롭"
+  ],
+  "types": [
+   "normal"
+  ],
+  "mons": [
+   {
+    "id": 427,
+    "name": "이어롤",
+    "folder": "0427",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 32,
+      "h": 56,
+      "frames": 7,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 32,
+      "h": 56,
+      "frames": 6,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 64,
+      "h": 80,
+      "frames": 11,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 40,
+      "h": 56,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   },
+   {
+    "id": 428,
+    "name": "이어롭",
+    "folder": "0428",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 32,
+      "h": 56,
+      "frames": 7,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 40,
+      "h": 64,
+      "frames": 9,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 72,
+      "h": 88,
+      "frames": 10,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 48,
+      "h": 56,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   }
+  ],
+  "cost": 5
+ },
+ {
+  "names": [
+   "깜까미"
+  ],
+  "types": [
+   "dark",
+   "ghost"
+  ],
+  "mons": [
+   {
+    "id": 302,
+    "name": "깜까미",
+    "folder": "0302",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 32,
+      "h": 40,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 24,
+      "h": 40,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 64,
+      "h": 72,
+      "frames": 10,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 56,
+      "h": 72,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   }
+  ],
+  "cost": 2
+ },
+ {
+  "names": [
+   "뿔카노",
+   "코뿌리",
+   "거대코뿌리"
+  ],
+  "types": [
+   "ground",
+   "rock"
+  ],
+  "mons": [
+   {
+    "id": 111,
+    "name": "뿔카노",
+    "folder": "0111",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 40,
+      "h": 32,
+      "frames": 3,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 32,
+      "h": 32,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 64,
+      "h": 72,
+      "frames": 10,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 48,
+      "h": 56,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   },
+   {
+    "id": 112,
+    "name": "코뿌리",
+    "folder": "0112",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 48,
+      "h": 48,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 32,
+      "h": 48,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 72,
+      "h": 80,
+      "frames": 10,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 48,
+      "h": 64,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   },
+   {
+    "id": 464,
+    "name": "거대코뿌리",
+    "folder": "0464",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 48,
+      "h": 64,
+      "frames": 11,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 48,
+      "h": 56,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 80,
+      "h": 80,
+      "frames": 14,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 48,
+      "h": 88,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   }
+  ],
+  "cost": 3
+ },
+ {
+  "names": [
+   "포푸니",
+   "포푸니라"
+  ],
+  "types": [
+   "dark",
+   "ice"
+  ],
+  "mons": [
+   {
+    "id": 215,
+    "name": "포푸니",
+    "folder": "0215",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 32,
+      "h": 56,
+      "frames": 7,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 32,
+      "h": 48,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 72,
+      "h": 80,
+      "frames": 10,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 64,
+      "h": 64,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   },
+   {
+    "id": 461,
+    "name": "포푸니라",
+    "folder": "0461",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 32,
+      "h": 48,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 32,
+      "h": 48,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 64,
+      "h": 88,
+      "frames": 10,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 40,
+      "h": 56,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   }
+  ],
+  "cost": 1
+ },
+ {
+  "names": [
+   "노라키",
+   "신비록"
+  ],
+  "types": [
+   "normal",
+   "psychic"
+  ],
+  "mons": [
+   {
+    "id": 234,
+    "name": "노라키",
+    "folder": "0234",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 40,
+      "h": 48,
+      "frames": 14,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 40,
+      "h": 64,
+      "frames": 6,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 72,
+      "h": 88,
+      "frames": 11,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 64,
+      "h": 80,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   },
+   {
+    "id": 899,
+    "name": "신비록",
+    "folder": "0899",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 40,
+      "h": 48,
+      "frames": 14,
+      "credit": [
+       [
+        "VOID",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 40,
+      "h": 64,
+      "frames": 6,
+      "credit": [
+       [
+        "VOID",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 80,
+      "h": 88,
+      "frames": 11,
+      "credit": [
+       [
+        "VOID",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 56,
+      "h": 80,
+      "frames": 2,
+      "credit": [
+       [
+        "VOID",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "VOID",
+      "CC_BY-NC_4"
+     ]
+    ]
+   }
+  ],
+  "cost": 2
+ },
+ {
+  "names": [
+   "에몽가"
+  ],
+  "types": [
+   "electric",
+   "flying"
+  ],
+  "mons": [
+   {
+    "id": 587,
+    "name": "에몽가",
+    "folder": "0587",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 32,
+      "h": 48,
+      "frames": 6,
+      "credit": [
+       [
+        "baronessfaron",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 32,
+      "h": 32,
+      "frames": 4,
+      "credit": [
+       [
+        "baronessfaron",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 72,
+      "h": 72,
+      "frames": 10,
+      "credit": [
+       [
+        "baronessfaron",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 40,
+      "h": 64,
+      "frames": 2,
+      "credit": [
+       [
+        "baronessfaron",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "baronessfaron",
+      "PMDCollab_1"
+     ]
+    ]
+   }
+  ],
+  "cost": 2
+ },
+ {
+  "names": [
+   "뽀뽀라",
+   "루주라"
+  ],
+  "types": [
+   "ice",
+   "psychic"
+  ],
+  "mons": [
+   {
+    "id": 238,
+    "name": "뽀뽀라",
+    "folder": "0238",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 24,
+      "h": 40,
+      "frames": 5,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 24,
+      "h": 32,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 72,
+      "h": 80,
+      "frames": 10,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 48,
+      "h": 64,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   },
+   {
+    "id": 124,
+    "name": "루주라",
+    "folder": "0124",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 32,
+      "h": 40,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 32,
+      "h": 40,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 72,
+      "h": 72,
+      "frames": 10,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 40,
+      "h": 56,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   }
+  ],
+  "cost": 5
+ },
+ {
+  "names": [
+   "두더류",
+   "몰드류"
+  ],
+  "types": [
+   "ground",
+   "steel"
+  ],
+  "mons": [
+   {
+    "id": 529,
+    "name": "두더류",
+    "folder": "0529",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 32,
+      "h": 40,
+      "frames": 3,
+      "credit": [
+       [
+        "baronessfaron",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 32,
+      "h": 32,
+      "frames": 4,
+      "credit": [
+       [
+        "baronessfaron",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 72,
+      "h": 80,
+      "frames": 11,
+      "credit": [
+       [
+        "baronessfaron",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 40,
+      "h": 56,
+      "frames": 2,
+      "credit": [
+       [
+        "baronessfaron",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "baronessfaron",
+      "CC_BY-NC_4"
+     ]
+    ]
+   },
+   {
+    "id": 530,
+    "name": "몰드류",
+    "folder": "0530",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 40,
+      "h": 48,
+      "frames": 4,
+      "credit": [
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 40,
+      "h": 48,
+      "frames": 4,
+      "credit": [
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 80,
+      "h": 80,
+      "frames": 11,
+      "credit": [
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ],
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 48,
+      "h": 56,
+      "frames": 2,
+      "credit": [
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "Soulja",
+      "CC_BY-NC_4"
+     ]
+    ]
+   }
+  ],
+  "cost": 1
+ },
+ {
+  "names": [
+   "동챙이",
+   "두까비",
+   "두빅굴"
+  ],
+  "types": [
+   "water",
+   "ground"
+  ],
+  "mons": [
+   {
+    "id": 535,
+    "name": "동챙이",
+    "folder": "0535",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 24,
+      "h": 24,
+      "frames": 4,
+      "credit": [
+       [
+        "JFain",
+        "PMDCollab_1"
+       ],
+       [
+        "JFain",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 32,
+      "h": 32,
+      "frames": 6,
+      "credit": [
+       [
+        "JFain",
+        "PMDCollab_1"
+       ],
+       [
+        "JFain",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 72,
+      "h": 64,
+      "frames": 10,
+      "credit": [
+       [
+        "JFain",
+        "PMDCollab_1"
+       ],
+       [
+        "JFain",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 48,
+      "h": 56,
+      "frames": 2,
+      "credit": [
+       [
+        "JFain",
+        "PMDCollab_1"
+       ],
+       [
+        "JFain",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "JFain",
+      "PMDCollab_1"
+     ]
+    ]
+   },
+   {
+    "id": 536,
+    "name": "두까비",
+    "folder": "0536",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 24,
+      "h": 40,
+      "frames": 6,
+      "credit": [
+       [
+        "JFain",
+        "PMDCollab_2"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 24,
+      "h": 32,
+      "frames": 4,
+      "credit": [
+       [
+        "JFain",
+        "PMDCollab_2"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 64,
+      "h": 80,
+      "frames": 10,
+      "credit": [
+       [
+        "JFain",
+        "PMDCollab_2"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 40,
+      "h": 48,
+      "frames": 2,
+      "credit": [
+       [
+        "JFain",
+        "PMDCollab_2"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "JFain",
+      "PMDCollab_2"
+     ]
+    ]
+   },
+   {
+    "id": 537,
+    "name": "두빅굴",
+    "folder": "0537",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 48,
+      "h": 48,
+      "frames": 10,
+      "credit": [
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 40,
+      "h": 48,
+      "frames": 4,
+      "credit": [
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 72,
+      "h": 80,
+      "frames": 13,
+      "credit": [
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 48,
+      "h": 64,
+      "frames": 2,
+      "credit": [
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "Soulja",
+      "CC_BY-NC_4"
+     ]
+    ]
+   }
+  ],
+  "cost": 3
+ },
+ {
+  "names": [
+   "꼬시레",
+   "갑주무사"
+  ],
+  "types": [
+   "bug",
+   "water"
+  ],
+  "mons": [
+   {
+    "id": 767,
+    "name": "꼬시레",
+    "folder": "0767",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 40,
+      "h": 32,
+      "frames": 4,
+      "credit": [
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ],
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 40,
+      "h": 32,
+      "frames": 4,
+      "credit": [
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ],
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 64,
+      "h": 72,
+      "frames": 13,
+      "credit": [
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ],
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 40,
+      "h": 40,
+      "frames": 2,
+      "credit": [
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "Soulja",
+      "CC_BY-NC_4"
+     ]
+    ]
+   },
+   {
+    "id": 768,
+    "name": "갑주무사",
+    "folder": "0768",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 40,
+      "h": 56,
+      "frames": 10,
+      "credit": [
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ],
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 40,
+      "h": 56,
+      "frames": 4,
+      "credit": [
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ],
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 72,
+      "h": 96,
+      "frames": 13,
+      "credit": [
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ],
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 48,
+      "h": 72,
+      "frames": 2,
+      "credit": [
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ],
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "Soulja",
+      "CC_BY-NC_4"
+     ]
+    ]
+   }
+  ],
+  "cost": 3
+ },
+ {
+  "names": [
+   "냐오불",
+   "냐오히트",
+   "어흥염"
+  ],
+  "types": [
+   "fire",
+   "dark"
+  ],
+  "mons": [
+   {
+    "id": 725,
+    "name": "냐오불",
+    "folder": "0725",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 24,
+      "h": 24,
+      "frames": 4,
+      "credit": [
+       [
+        "Top_Kec",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 32,
+      "h": 40,
+      "frames": 5,
+      "credit": [
+       [
+        "Top_Kec",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 72,
+      "h": 72,
+      "frames": 11,
+      "credit": [
+       [
+        "Top_Kec",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 40,
+      "h": 56,
+      "frames": 2,
+      "credit": [
+       [
+        "Top_Kec",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "Top_Kec",
+      "PMDCollab_1"
+     ]
+    ]
+   },
+   {
+    "id": 726,
+    "name": "냐오히트",
+    "folder": "0726",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 40,
+      "h": 48,
+      "frames": 8,
+      "credit": [
+       [
+        "baronessfaron",
+        "CC_BY-NC_4"
+       ],
+       [
+        "◥θ┴θ◤",
+        "CC_BY-NC_4"
+       ],
+       [
+        "baronessfaron",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 40,
+      "h": 48,
+      "frames": 4,
+      "credit": [
+       [
+        "baronessfaron",
+        "CC_BY-NC_4"
+       ],
+       [
+        "◥θ┴θ◤",
+        "CC_BY-NC_4"
+       ],
+       [
+        "baronessfaron",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 80,
+      "h": 88,
+      "frames": 10,
+      "credit": [
+       [
+        "baronessfaron",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 32,
+      "h": 56,
+      "frames": 2,
+      "credit": [
+       [
+        "baronessfaron",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "baronessfaron",
+      "CC_BY-NC_4"
+     ],
+     [
+      "◥θ┴θ◤",
+      "CC_BY-NC_4"
+     ]
+    ]
+   },
+   {
+    "id": 727,
+    "name": "어흥염",
+    "folder": "0727",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 32,
+      "h": 48,
+      "frames": 4,
+      "credit": [
+       [
+        "avalancheman",
+        "PMDCollab_1"
+       ],
+       [
+        "G〜",
+        "PMDCollab_2"
+       ],
+       [
+        "G〜",
+        "PMDCollab_2"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 32,
+      "h": 48,
+      "frames": 4,
+      "credit": [
+       [
+        "avalancheman",
+        "PMDCollab_1"
+       ],
+       [
+        "G〜",
+        "PMDCollab_2"
+       ],
+       [
+        "G〜",
+        "PMDCollab_2"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 72,
+      "h": 80,
+      "frames": 14,
+      "credit": [
+       [
+        "avalancheman",
+        "PMDCollab_1"
+       ],
+       [
+        "G〜",
+        "PMDCollab_2"
+       ],
+       [
+        "G〜",
+        "PMDCollab_2"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 48,
+      "h": 64,
+      "frames": 2,
+      "credit": [
+       [
+        "avalancheman",
+        "PMDCollab_1"
+       ],
+       [
+        "G〜",
+        "PMDCollab_2"
+       ],
+       [
+        "G〜",
+        "PMDCollab_2"
+       ],
+       [
+        "G〜",
+        "PMDCollab_2"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "avalancheman",
+      "PMDCollab_1"
+     ],
+     [
+      "G〜",
+      "PMDCollab_2"
+     ]
+    ]
+   }
+  ],
+  "cost": 5
+ },
+ {
+  "names": [
+   "폭거북스"
+  ],
+  "types": [
+   "fire",
+   "dragon"
+  ],
+  "mons": [
+   {
+    "id": 776,
+    "name": "폭거북스",
+    "folder": "0776",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 40,
+      "h": 56,
+      "frames": 10,
+      "credit": [
+       [
+        "Emmuffin",
+        "PMDCollab_2"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 40,
+      "h": 56,
+      "frames": 4,
+      "credit": [
+       [
+        "Emmuffin",
+        "PMDCollab_2"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 72,
+      "h": 88,
+      "frames": 13,
+      "credit": [
+       [
+        "Emmuffin",
+        "PMDCollab_2"
+       ],
+       [
+        "Emmuffin",
+        "PMDCollab_2"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 64,
+      "h": 80,
+      "frames": 2,
+      "credit": [
+       [
+        "Emmuffin",
+        "PMDCollab_2"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "Emmuffin",
+      "PMDCollab_2"
+     ]
+    ]
+   }
+  ],
+  "cost": 4
+ },
+ {
+  "names": [
+   "불꽃숭이",
+   "파이숭이",
+   "초염몽"
+  ],
+  "types": [
+   "fire",
+   "fighting"
+  ],
+  "mons": [
+   {
+    "id": 390,
+    "name": "불꽃숭이",
+    "folder": "0390",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 24,
+      "h": 40,
+      "frames": 5,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 32,
+      "h": 48,
+      "frames": 7,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 64,
+      "h": 80,
+      "frames": 10,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 32,
+      "h": 48,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   },
+   {
+    "id": 391,
+    "name": "파이숭이",
+    "folder": "0391",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 32,
+      "h": 56,
+      "frames": 11,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 48,
+      "h": 56,
+      "frames": 9,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 72,
+      "h": 88,
+      "frames": 11,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 40,
+      "h": 64,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   },
+   {
+    "id": 392,
+    "name": "초염몽",
+    "folder": "0392",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 40,
+      "h": 64,
+      "frames": 15,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 40,
+      "h": 56,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 72,
+      "h": 88,
+      "frames": 13,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 48,
+      "h": 72,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   }
+  ],
+  "cost": 1
+ },
+ {
+  "names": [
+   "텅비드"
+  ],
+  "types": [
+   "rock",
+   "poison"
+  ],
+  "mons": [
+   {
+    "id": 793,
+    "name": "텅비드",
+    "folder": "0793",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 32,
+      "h": 48,
+      "frames": 7,
+      "credit": [
+       [
+        "Emmuffin",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 32,
+      "h": 48,
+      "frames": 7,
+      "credit": [
+       [
+        "Emmuffin",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 64,
+      "h": 72,
+      "frames": 14,
+      "credit": [
+       [
+        "Emmuffin",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 48,
+      "h": 72,
+      "frames": 2,
+      "credit": [
+       [
+        "Emmuffin",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "Emmuffin",
+      "PMDCollab_1"
+     ]
+    ]
+   }
+  ],
+  "cost": 2
+ },
+ {
+  "names": [
+   "파쪼옥",
+   "전툴라"
+  ],
+  "types": [
+   "bug",
+   "electric"
+  ],
+  "mons": [
+   {
+    "id": 595,
+    "name": "파쪼옥",
+    "folder": "0595",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 24,
+      "h": 24,
+      "frames": 10,
+      "credit": [
+       [
+        "baronessfaron",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 24,
+      "h": 16,
+      "frames": 4,
+      "credit": [
+       [
+        "baronessfaron",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 56,
+      "h": 48,
+      "frames": 11,
+      "credit": [
+       [
+        "baronessfaron",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 32,
+      "h": 40,
+      "frames": 2,
+      "credit": [
+       [
+        "baronessfaron",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "baronessfaron",
+      "PMDCollab_1"
+     ]
+    ]
+   },
+   {
+    "id": 596,
+    "name": "전툴라",
+    "folder": "0596",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 40,
+      "h": 40,
+      "frames": 10,
+      "credit": [
+       [
+        "JFain",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 40,
+      "h": 40,
+      "frames": 4,
+      "credit": [
+       [
+        "JFain",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 72,
+      "h": 64,
+      "frames": 11,
+      "credit": [
+       [
+        "JFain",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 56,
+      "h": 48,
+      "frames": 2,
+      "credit": [
+       [
+        "JFain",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "JFain",
+      "PMDCollab_1"
+     ]
+    ]
+   }
+  ],
+  "cost": 3
+ },
+ {
+  "names": [
+   "마샤도"
+  ],
+  "types": [
+   "fighting",
+   "ghost"
+  ],
+  "mons": [
+   {
+    "id": 802,
+    "name": "마샤도",
+    "folder": "0802",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 24,
+      "h": 40,
+      "frames": 7,
+      "credit": [
+       [
+        "Dejais",
+        "PMDCollab_1"
+       ],
+       [
+        "Dejais",
+        "CC_BY-NC_4"
+       ],
+       [
+        "Dejais",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 24,
+      "h": 40,
+      "frames": 4,
+      "credit": [
+       [
+        "Dejais",
+        "PMDCollab_1"
+       ],
+       [
+        "Dejais",
+        "CC_BY-NC_4"
+       ],
+       [
+        "Dejais",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 72,
+      "h": 80,
+      "frames": 10,
+      "credit": [
+       [
+        "Dejais",
+        "PMDCollab_1"
+       ],
+       [
+        "Dejais",
+        "CC_BY-NC_4"
+       ],
+       [
+        "Dejais",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 48,
+      "h": 64,
+      "frames": 2,
+      "credit": [
+       [
+        "Dejais",
+        "PMDCollab_1"
+       ],
+       [
+        "Dejais",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "Dejais",
+      "PMDCollab_1"
+     ],
+     [
+      "Dejais",
+      "CC_BY-NC_4"
+     ]
+    ]
+   }
+  ],
+  "cost": 5
+ },
+ {
+  "names": [
+   "타타륜"
+  ],
+  "types": [
+   "ghost",
+   "grass"
+  ],
+  "mons": [
+   {
+    "id": 781,
+    "name": "타타륜",
+    "folder": "0781",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 48,
+      "h": 96,
+      "frames": 8,
+      "credit": [
+       [
+        "baronessfaron",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 48,
+      "h": 96,
+      "frames": 8,
+      "credit": [
+       [
+        "baronessfaron",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 96,
+      "h": 96,
+      "frames": 13,
+      "credit": [
+       [
+        "baronessfaron",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 72,
+      "h": 104,
+      "frames": 2,
+      "credit": [
+       [
+        "baronessfaron",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "baronessfaron",
+      "PMDCollab_1"
+     ]
+    ]
+   }
+  ],
+  "cost": 3
+ },
+ {
+  "names": [
+   "아마루스",
+   "아마루르가"
+  ],
+  "types": [
+   "rock",
+   "ice"
+  ],
+  "mons": [
+   {
+    "id": 698,
+    "name": "아마루스",
+    "folder": "0698",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 32,
+      "h": 48,
+      "frames": 2,
+      "credit": [
+       [
+        "Emmuffin",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 32,
+      "h": 48,
+      "frames": 4,
+      "credit": [
+       [
+        "Emmuffin",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 64,
+      "h": 80,
+      "frames": 10,
+      "credit": [
+       [
+        "Emmuffin",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 40,
+      "h": 56,
+      "frames": 2,
+      "credit": [
+       [
+        "Emmuffin",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "Emmuffin",
+      "PMDCollab_1"
+     ]
+    ]
+   },
+   {
+    "id": 699,
+    "name": "아마루르가",
+    "folder": "0699",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 48,
+      "h": 80,
+      "frames": 14,
+      "credit": [
+       [
+        "Emmuffin",
+        "PMDCollab_1"
+       ],
+       [
+        "Emmuffin",
+        "PMDCollab_2"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 48,
+      "h": 80,
+      "frames": 4,
+      "credit": [
+       [
+        "Emmuffin",
+        "PMDCollab_1"
+       ],
+       [
+        "Emmuffin",
+        "PMDCollab_2"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 80,
+      "h": 104,
+      "frames": 12,
+      "credit": [
+       [
+        "Emmuffin",
+        "PMDCollab_1"
+       ],
+       [
+        "Emmuffin",
+        "PMDCollab_2"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 56,
+      "h": 112,
+      "frames": 2,
+      "credit": [
+       [
+        "Emmuffin",
+        "PMDCollab_1"
+       ],
+       [
+        "Emmuffin",
+        "PMDCollab_2"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "Emmuffin",
+      "PMDCollab_1"
+     ],
+     [
+      "Emmuffin",
+      "PMDCollab_2"
+     ]
+    ]
+   }
+  ],
+  "cost": 2
+ },
+ {
+  "names": [
+   "활화르바",
+   "불카모스"
+  ],
+  "types": [
+   "bug",
+   "fire"
+  ],
+  "mons": [
+   {
+    "id": 636,
+    "name": "활화르바",
+    "folder": "0636",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 24,
+      "h": 40,
+      "frames": 10,
+      "credit": [
+       [
+        "baronessfaron",
+        "PMDCollab_2"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 32,
+      "h": 40,
+      "frames": 3,
+      "credit": [
+       [
+        "baronessfaron",
+        "PMDCollab_2"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 64,
+      "h": 72,
+      "frames": 11,
+      "credit": [
+       [
+        "baronessfaron",
+        "PMDCollab_2"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 40,
+      "h": 64,
+      "frames": 2,
+      "credit": [
+       [
+        "baronessfaron",
+        "PMDCollab_2"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "baronessfaron",
+      "PMDCollab_2"
+     ]
+    ]
+   },
+   {
+    "id": 637,
+    "name": "불카모스",
+    "folder": "0637",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 48,
+      "h": 56,
+      "frames": 7,
+      "credit": [
+       [
+        "powercristal",
+        "PMDCollab_1"
+       ],
+       [
+        "pi3.14",
+        "CC_BY-NC_4"
+       ],
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 48,
+      "h": 48,
+      "frames": 4,
+      "credit": [
+       [
+        "powercristal",
+        "PMDCollab_1"
+       ],
+       [
+        "pi3.14",
+        "CC_BY-NC_4"
+       ],
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 64,
+      "h": 80,
+      "frames": 11,
+      "credit": [
+       [
+        "powercristal",
+        "PMDCollab_1"
+       ],
+       [
+        "pi3.14",
+        "CC_BY-NC_4"
+       ],
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 56,
+      "h": 72,
+      "frames": 2,
+      "credit": [
+       [
+        "powercristal",
+        "PMDCollab_1"
+       ],
+       [
+        "pi3.14",
+        "CC_BY-NC_4"
+       ],
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "powercristal",
+      "PMDCollab_1"
+     ],
+     [
+      "pi3.14",
+      "CC_BY-NC_4"
+     ],
+     [
+      "Soulja",
+      "CC_BY-NC_4"
+     ]
+    ]
+   }
+  ],
+  "cost": 4
+ },
+ {
+  "names": [
+   "야도뇽",
+   "염뉴트"
+  ],
+  "types": [
+   "poison",
+   "fire"
+  ],
+  "mons": [
+   {
+    "id": 757,
+    "name": "야도뇽",
+    "folder": "0757",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 40,
+      "h": 40,
+      "frames": 2,
+      "credit": [
+       [
+        "baronessfaron",
+        "PMDCollab_1"
+       ],
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 40,
+      "h": 40,
+      "frames": 4,
+      "credit": [
+       [
+        "baronessfaron",
+        "PMDCollab_1"
+       ],
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 72,
+      "h": 80,
+      "frames": 10,
+      "credit": [
+       [
+        "baronessfaron",
+        "PMDCollab_1"
+       ],
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 40,
+      "h": 56,
+      "frames": 2,
+      "credit": [
+       [
+        "baronessfaron",
+        "PMDCollab_1"
+       ],
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "baronessfaron",
+      "PMDCollab_1"
+     ],
+     [
+      "Soulja",
+      "CC_BY-NC_4"
+     ]
+    ]
+   },
+   {
+    "id": 758,
+    "name": "염뉴트",
+    "folder": "0758",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 48,
+      "h": 48,
+      "frames": 6,
+      "credit": [
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 48,
+      "h": 40,
+      "frames": 4,
+      "credit": [
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 72,
+      "h": 72,
+      "frames": 10,
+      "credit": [
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 48,
+      "h": 64,
+      "frames": 2,
+      "credit": [
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "Soulja",
+      "CC_BY-NC_4"
+     ]
+    ]
+   }
+  ],
+  "cost": 5
+ },
+ {
+  "names": [
+   "가보리",
+   "갱도라",
+   "보스로라"
+  ],
+  "types": [
+   "steel",
+   "rock"
+  ],
+  "mons": [
+   {
+    "id": 304,
+    "name": "가보리",
+    "folder": "0304",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 24,
+      "h": 32,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 24,
+      "h": 24,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 72,
+      "h": 72,
+      "frames": 10,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 48,
+      "h": 48,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   },
+   {
+    "id": 305,
+    "name": "갱도라",
+    "folder": "0305",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 32,
+      "h": 40,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 32,
+      "h": 32,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 64,
+      "h": 72,
+      "frames": 10,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 40,
+      "h": 48,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   },
+   {
+    "id": 306,
+    "name": "보스로라",
+    "folder": "0306",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 40,
+      "h": 48,
+      "frames": 6,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 40,
+      "h": 48,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 72,
+      "h": 80,
+      "frames": 10,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 56,
+      "h": 72,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   }
+  ],
+  "cost": 4
+ },
+ {
+  "names": [
+   "골비람",
+   "골루그"
+  ],
+  "types": [
+   "ground",
+   "ghost"
+  ],
+  "mons": [
+   {
+    "id": 622,
+    "name": "골비람",
+    "folder": "0622",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 32,
+      "h": 48,
+      "frames": 5,
+      "credit": [
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 32,
+      "h": 48,
+      "frames": 4,
+      "credit": [
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 72,
+      "h": 88,
+      "frames": 9,
+      "credit": [
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 40,
+      "h": 56,
+      "frames": 2,
+      "credit": [
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "Soulja",
+      "CC_BY-NC_4"
+     ]
+    ]
+   },
+   {
+    "id": 623,
+    "name": "골루그",
+    "folder": "0623",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 48,
+      "h": 72,
+      "frames": 4,
+      "credit": [
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 48,
+      "h": 72,
+      "frames": 4,
+      "credit": [
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 88,
+      "h": 112,
+      "frames": 9,
+      "credit": [
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 48,
+      "h": 88,
+      "frames": 2,
+      "credit": [
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "Soulja",
+      "CC_BY-NC_4"
+     ]
+    ]
+   }
+  ],
+  "cost": 3
+ },
+ {
+  "names": [
+   "판짱",
+   "부란다"
+  ],
+  "types": [
+   "fighting",
+   "dark"
+  ],
+  "mons": [
+   {
+    "id": 674,
+    "name": "판짱",
+    "folder": "0674",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 24,
+      "h": 40,
+      "frames": 6,
+      "credit": [
+       [
+        "baronessfaron",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 24,
+      "h": 40,
+      "frames": 4,
+      "credit": [
+       [
+        "baronessfaron",
+        "CC_BY-NC_4"
+       ],
+       [
+        "baronessfaron",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 72,
+      "h": 80,
+      "frames": 10,
+      "credit": [
+       [
+        "baronessfaron",
+        "CC_BY-NC_4"
+       ],
+       [
+        "baronessfaron",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 48,
+      "h": 56,
+      "frames": 2,
+      "credit": [
+       [
+        "baronessfaron",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "baronessfaron",
+      "CC_BY-NC_4"
+     ]
+    ]
+   },
+   {
+    "id": 675,
+    "name": "부란다",
+    "folder": "0675",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 40,
+      "h": 56,
+      "frames": 6,
+      "credit": [
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ],
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 40,
+      "h": 56,
+      "frames": 4,
+      "credit": [
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ],
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 88,
+      "h": 96,
+      "frames": 12,
+      "credit": [
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ],
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 56,
+      "h": 64,
+      "frames": 2,
+      "credit": [
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "Soulja",
+      "CC_BY-NC_4"
+     ]
+    ]
+   }
+  ],
+  "cost": 5
+ },
+ {
+  "names": [
+   "콘팡",
+   "도나리"
+  ],
+  "types": [
+   "bug",
+   "poison"
+  ],
+  "mons": [
+   {
+    "id": 48,
+    "name": "콘팡",
+    "folder": "0048",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 24,
+      "h": 40,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 32,
+      "h": 48,
+      "frames": 5,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 72,
+      "h": 80,
+      "frames": 14,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 48,
+      "h": 56,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   },
+   {
+    "id": 49,
+    "name": "도나리",
+    "folder": "0049",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 32,
+      "h": 56,
+      "frames": 8,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 40,
+      "h": 48,
+      "frames": 12,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 72,
+      "h": 80,
+      "frames": 14,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 56,
+      "h": 64,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   }
+  ],
+  "cost": 2
+ },
+ {
+  "names": [
+   "별가사리",
+   "아쿠스타"
+  ],
+  "types": [
+   "water",
+   "psychic"
+  ],
+  "mons": [
+   {
+    "id": 120,
+    "name": "별가사리",
+    "folder": "0120",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 24,
+      "h": 32,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 24,
+      "h": 32,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 64,
+      "h": 64,
+      "frames": 15,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 48,
+      "h": 56,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   },
+   {
+    "id": 121,
+    "name": "아쿠스타",
+    "folder": "0121",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 24,
+      "h": 32,
+      "frames": 8,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 24,
+      "h": 40,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 64,
+      "h": 64,
+      "frames": 15,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 56,
+      "h": 56,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   }
+  ],
+  "cost": 4
+ },
+ {
+  "names": [
+   "테일로",
+   "스왈로"
+  ],
+  "types": [
+   "normal",
+   "flying"
+  ],
+  "mons": [
+   {
+    "id": 276,
+    "name": "테일로",
+    "folder": "0276",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 32,
+      "h": 32,
+      "frames": 5,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 32,
+      "h": 32,
+      "frames": 5,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 64,
+      "h": 64,
+      "frames": 14,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 40,
+      "h": 56,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   },
+   {
+    "id": 277,
+    "name": "스왈로",
+    "folder": "0277",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 32,
+      "h": 64,
+      "frames": 14,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 32,
+      "h": 32,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 64,
+      "h": 72,
+      "frames": 14,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 56,
+      "h": 72,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   }
+  ],
+  "cost": 1
+ },
+ {
+  "names": [
+   "요가랑",
+   "요가램"
+  ],
+  "types": [
+   "fighting",
+   "psychic"
+  ],
+  "mons": [
+   {
+    "id": 307,
+    "name": "요가랑",
+    "folder": "0307",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 24,
+      "h": 32,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 24,
+      "h": 40,
+      "frames": 8,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 64,
+      "h": 72,
+      "frames": 10,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 56,
+      "h": 64,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   },
+   {
+    "id": 308,
+    "name": "요가램",
+    "folder": "0308",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 24,
+      "h": 56,
+      "frames": 8,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 24,
+      "h": 56,
+      "frames": 8,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 72,
+      "h": 80,
+      "frames": 11,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 56,
+      "h": 80,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   }
+  ],
+  "cost": 4
+ },
+ {
+  "names": [
+   "사철록",
+   "바라철록"
+  ],
+  "types": [
+   "normal",
+   "grass"
+  ],
+  "mons": [
+   {
+    "id": 585,
+    "name": "사철록",
+    "folder": "0585",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 24,
+      "h": 48,
+      "frames": 7,
+      "credit": [
+       [
+        "baronessfaron",
+        "PMDCollab_1"
+       ],
+       [
+        "baronessfaron",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 32,
+      "h": 56,
+      "frames": 6,
+      "credit": [
+       [
+        "baronessfaron",
+        "PMDCollab_1"
+       ],
+       [
+        "baronessfaron",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 64,
+      "h": 72,
+      "frames": 11,
+      "credit": [
+       [
+        "baronessfaron",
+        "PMDCollab_1"
+       ],
+       [
+        "baronessfaron",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 48,
+      "h": 64,
+      "frames": 2,
+      "credit": [
+       [
+        "baronessfaron",
+        "PMDCollab_1"
+       ],
+       [
+        "baronessfaron",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "baronessfaron",
+      "PMDCollab_1"
+     ]
+    ]
+   },
+   {
+    "id": 586,
+    "name": "바라철록",
+    "folder": "0586",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 40,
+      "h": 56,
+      "frames": 14,
+      "credit": [
+       [
+        "baronessfaron",
+        "PMDCollab_1"
+       ],
+       [
+        "baronessfaron",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 40,
+      "h": 64,
+      "frames": 6,
+      "credit": [
+       [
+        "baronessfaron",
+        "PMDCollab_1"
+       ],
+       [
+        "baronessfaron",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 80,
+      "h": 88,
+      "frames": 11,
+      "credit": [
+       [
+        "baronessfaron",
+        "PMDCollab_1"
+       ],
+       [
+        "baronessfaron",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 48,
+      "h": 80,
+      "frames": 2,
+      "credit": [
+       [
+        "baronessfaron",
+        "PMDCollab_1"
+       ],
+       [
+        "baronessfaron",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "baronessfaron",
+      "PMDCollab_1"
+     ],
+     [
+      "baronessfaron",
+      "CC_BY-NC_4"
+     ]
+    ]
+   }
+  ],
+  "cost": 2
+ },
+ {
+  "names": [
+   "물짱이",
+   "늪짱이",
+   "대짱이"
+  ],
+  "types": [
+   "water",
+   "ground"
+  ],
+  "mons": [
+   {
+    "id": 258,
+    "name": "물짱이",
+    "folder": "0258",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 24,
+      "h": 40,
+      "frames": 7,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 32,
+      "h": 40,
+      "frames": 6,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 72,
+      "h": 80,
+      "frames": 10,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 48,
+      "h": 56,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   },
+   {
+    "id": 259,
+    "name": "늪짱이",
+    "folder": "0259",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 24,
+      "h": 32,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 24,
+      "h": 32,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 64,
+      "h": 72,
+      "frames": 10,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 40,
+      "h": 56,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   },
+   {
+    "id": 260,
+    "name": "대짱이",
+    "folder": "0260",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 32,
+      "h": 64,
+      "frames": 6,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ],
+       [
+        "Emmuffin",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 32,
+      "h": 48,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ],
+       [
+        "Emmuffin",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 64,
+      "h": 80,
+      "frames": 13,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ],
+       [
+        "Emmuffin",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 48,
+      "h": 56,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ],
+       [
+        "Emmuffin",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ],
+     [
+      "Emmuffin",
+      "PMDCollab_1"
+     ]
+    ]
+   }
+  ],
+  "cost": 1
+ },
+ {
+  "names": [
+   "태우지네",
+   "다태우지네"
+  ],
+  "types": [
+   "fire",
+   "bug"
+  ],
+  "mons": [
+   {
+    "id": 850,
+    "name": "태우지네",
+    "folder": "0850",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 32,
+      "h": 32,
+      "frames": 2,
+      "credit": [
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 40,
+      "h": 40,
+      "frames": 4,
+      "credit": [
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 72,
+      "h": 72,
+      "frames": 13,
+      "credit": [
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 40,
+      "h": 48,
+      "frames": 2,
+      "credit": [
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "Soulja",
+      "CC_BY-NC_4"
+     ]
+    ]
+   },
+   {
+    "id": 851,
+    "name": "다태우지네",
+    "folder": "0851",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 56,
+      "h": 64,
+      "frames": 4,
+      "credit": [
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ],
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 64,
+      "h": 48,
+      "frames": 4,
+      "credit": [
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ],
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 96,
+      "h": 88,
+      "frames": 11,
+      "credit": [
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ],
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 64,
+      "h": 64,
+      "frames": 2,
+      "credit": [
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "Soulja",
+      "CC_BY-NC_4"
+     ]
+    ]
+   }
+  ],
+  "cost": 1
+ },
+ {
+  "names": [
+   "페라페"
+  ],
+  "types": [
+   "normal",
+   "flying"
+  ],
+  "mons": [
+   {
+    "id": 441,
+    "name": "페라페",
+    "folder": "0441",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 32,
+      "h": 48,
+      "frames": 8,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 32,
+      "h": 48,
+      "frames": 6,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 64,
+      "h": 80,
+      "frames": 14,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 40,
+      "h": 48,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   }
+  ],
+  "cost": 1
+ },
+ {
+  "names": [
+   "카르본",
+   "카디나르마"
+  ],
+  "types": [
+   "fire",
+   "psychic"
+  ],
+  "mons": [
+   {
+    "id": 935,
+    "name": "카르본",
+    "folder": "0935",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 24,
+      "h": 48,
+      "frames": 4,
+      "credit": [
+       [
+        "Emmuffin",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 24,
+      "h": 48,
+      "frames": 4,
+      "credit": [
+       [
+        "Emmuffin",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 64,
+      "h": 80,
+      "frames": 11,
+      "credit": [
+       [
+        "Emmuffin",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 40,
+      "h": 56,
+      "frames": 2,
+      "credit": [
+       [
+        "Emmuffin",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "Emmuffin",
+      "PMDCollab_1"
+     ]
+    ]
+   },
+   {
+    "id": 936,
+    "name": "카디나르마",
+    "folder": "0936",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 32,
+      "h": 56,
+      "frames": 15,
+      "credit": [
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 32,
+      "h": 56,
+      "frames": 4,
+      "credit": [
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ],
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ],
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 64,
+      "h": 88,
+      "frames": 13,
+      "credit": [
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ],
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ],
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 40,
+      "h": 56,
+      "frames": 2,
+      "credit": [
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "Soulja",
+      "CC_BY-NC_4"
+     ]
+    ]
+   }
+  ],
+  "cost": 1
+ },
+ {
+  "names": [
+   "야돈",
+   "야도란"
+  ],
+  "types": [
+   "water",
+   "psychic"
+  ],
+  "mons": [
+   {
+    "id": 79,
+    "name": "야돈",
+    "folder": "0079",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 24,
+      "h": 32,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 24,
+      "h": 32,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 64,
+      "h": 64,
+      "frames": 10,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 48,
+      "h": 56,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   },
+   {
+    "id": 80,
+    "name": "야도란",
+    "folder": "0080",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 40,
+      "h": 40,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 32,
+      "h": 40,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 64,
+      "h": 72,
+      "frames": 18,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 56,
+      "h": 56,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   }
+  ],
+  "cost": 1
+ },
+ {
+  "names": [
+   "곤율랭",
+   "곤율거니"
+  ],
+  "types": [
+   "dark",
+   "fighting"
+  ],
+  "mons": [
+   {
+    "id": 559,
+    "name": "곤율랭",
+    "folder": "0559",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 24,
+      "h": 40,
+      "frames": 2,
+      "credit": [
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ],
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 24,
+      "h": 40,
+      "frames": 4,
+      "credit": [
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ],
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 64,
+      "h": 72,
+      "frames": 10,
+      "credit": [
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ],
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 32,
+      "h": 48,
+      "frames": 2,
+      "credit": [
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ],
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "Soulja",
+      "CC_BY-NC_4"
+     ]
+    ]
+   },
+   {
+    "id": 560,
+    "name": "곤율거니",
+    "folder": "0560",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 32,
+      "h": 56,
+      "frames": 6,
+      "credit": [
+       [
+        "baronessfaron",
+        "PMDCollab_1"
+       ],
+       [
+        "baronessfaron",
+        "PMDCollab_2"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 32,
+      "h": 48,
+      "frames": 4,
+      "credit": [
+       [
+        "baronessfaron",
+        "PMDCollab_1"
+       ],
+       [
+        "baronessfaron",
+        "PMDCollab_2"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 72,
+      "h": 88,
+      "frames": 14,
+      "credit": [
+       [
+        "baronessfaron",
+        "PMDCollab_1"
+       ],
+       [
+        "baronessfaron",
+        "PMDCollab_2"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 40,
+      "h": 64,
+      "frames": 2,
+      "credit": [
+       [
+        "baronessfaron",
+        "PMDCollab_1"
+       ],
+       [
+        "baronessfaron",
+        "PMDCollab_2"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "baronessfaron",
+      "PMDCollab_1"
+     ],
+     [
+      "baronessfaron",
+      "PMDCollab_2"
+     ]
+    ]
+   }
+  ],
+  "cost": 2
+ },
+ {
+  "names": [
+   "캡싸이",
+   "스코빌런"
+  ],
+  "types": [
+   "grass",
+   "fire"
+  ],
+  "mons": [
+   {
+    "id": 951,
+    "name": "캡싸이",
+    "folder": "0951",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 24,
+      "h": 40,
+      "frames": 4,
+      "credit": [
+       [
+        "pi3.14",
+        "CC_BY-NC_4"
+       ],
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 24,
+      "h": 40,
+      "frames": 12,
+      "credit": [
+       [
+        "pi3.14",
+        "CC_BY-NC_4"
+       ],
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 64,
+      "h": 72,
+      "frames": 14,
+      "credit": [
+       [
+        "pi3.14",
+        "CC_BY-NC_4"
+       ],
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 32,
+      "h": 48,
+      "frames": 2,
+      "credit": [
+       [
+        "pi3.14",
+        "CC_BY-NC_4"
+       ],
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "pi3.14",
+      "CC_BY-NC_4"
+     ],
+     [
+      "Soulja",
+      "CC_BY-NC_4"
+     ]
+    ]
+   },
+   {
+    "id": 952,
+    "name": "스코빌런",
+    "folder": "0952",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 40,
+      "h": 40,
+      "frames": 10,
+      "credit": [
+       [
+        "pi3.14",
+        "PMDCollab_2"
+       ],
+       [
+        "baronessfaron",
+        "PMDCollab_2"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 40,
+      "h": 40,
+      "frames": 4,
+      "credit": [
+       [
+        "pi3.14",
+        "PMDCollab_2"
+       ],
+       [
+        "baronessfaron",
+        "PMDCollab_2"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 72,
+      "h": 72,
+      "frames": 13,
+      "credit": [
+       [
+        "pi3.14",
+        "PMDCollab_2"
+       ],
+       [
+        "baronessfaron",
+        "PMDCollab_2"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 48,
+      "h": 64,
+      "frames": 2,
+      "credit": [
+       [
+        "pi3.14",
+        "PMDCollab_2"
+       ],
+       [
+        "baronessfaron",
+        "PMDCollab_2"
+       ],
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "pi3.14",
+      "PMDCollab_2"
+     ],
+     [
+      "baronessfaron",
+      "PMDCollab_2"
+     ],
+     [
+      "Soulja",
+      "CC_BY-NC_4"
+     ]
+    ]
+   }
+  ],
+  "cost": 4
+ },
+ {
+  "names": [
+   "리오르",
+   "루카리오"
+  ],
+  "types": [
+   "fighting",
+   "steel"
+  ],
+  "mons": [
+   {
+    "id": 447,
+    "name": "리오르",
+    "folder": "0447",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 32,
+      "h": 40,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 24,
+      "h": 40,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 72,
+      "h": 72,
+      "frames": 15,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 40,
+      "h": 56,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   },
+   {
+    "id": 448,
+    "name": "루카리오",
+    "folder": "0448",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 32,
+      "h": 56,
+      "frames": 6,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 32,
+      "h": 48,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 64,
+      "h": 72,
+      "frames": 15,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 40,
+      "h": 56,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   }
+  ],
+  "cost": 3
+ },
+ {
+  "names": [
+   "우파",
+   "토오"
+  ],
+  "types": [
+   "poison",
+   "ground"
+  ],
+  "mons": [
+   {
+    "id": 194,
+    "name": "우파",
+    "folder": "0194/0002",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 24,
+      "h": 32,
+      "frames": 2,
+      "credit": [
+       [
+        "Uni",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 32,
+      "h": 40,
+      "frames": 8,
+      "credit": [
+       [
+        "Uni",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 72,
+      "h": 72,
+      "frames": 10,
+      "credit": [
+       [
+        "Uni",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 48,
+      "h": 40,
+      "frames": 2,
+      "credit": [
+       [
+        "Uni",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "Uni",
+      "CC_BY-NC_4"
+     ]
+    ]
+   },
+   {
+    "id": 980,
+    "name": "토오",
+    "folder": "0980",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 48,
+      "h": 40,
+      "frames": 11,
+      "credit": [
+       [
+        "Katach314",
+        "CC_BY-NC_4"
+       ],
+       [
+        "Katach314",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 48,
+      "h": 40,
+      "frames": 4,
+      "credit": [
+       [
+        "Katach314",
+        "CC_BY-NC_4"
+       ],
+       [
+        "Katach314",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 88,
+      "h": 80,
+      "frames": 10,
+      "credit": [
+       [
+        "Katach314",
+        "CC_BY-NC_4"
+       ],
+       [
+        "Katach314",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 56,
+      "h": 48,
+      "frames": 2,
+      "credit": [
+       [
+        "Katach314",
+        "CC_BY-NC_4"
+       ],
+       [
+        "Katach314",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "Katach314",
+      "CC_BY-NC_4"
+     ]
+    ]
+   }
+  ],
+  "cost": 4
+ },
+ {
+  "names": [
+   "파치르돈"
+  ],
+  "types": [
+   "electric",
+   "ice"
+  ],
+  "mons": [
+   {
+    "id": 881,
+    "name": "파치르돈",
+    "folder": "0881",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 32,
+      "h": 56,
+      "frames": 11,
+      "credit": [
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ],
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 32,
+      "h": 56,
+      "frames": 4,
+      "credit": [
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ],
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 72,
+      "h": 88,
+      "frames": 10,
+      "credit": [
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ],
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ],
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 48,
+      "h": 72,
+      "frames": 2,
+      "credit": [
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ],
+       [
+        "Soulja",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "Soulja",
+      "CC_BY-NC_4"
+     ]
+    ]
+   }
+  ],
+  "cost": 1
+ },
+ {
+  "names": [
+   "눈쓰개",
+   "눈설왕"
+  ],
+  "types": [
+   "grass",
+   "ice"
+  ],
+  "mons": [
+   {
+    "id": 459,
+    "name": "눈쓰개",
+    "folder": "0459",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 32,
+      "h": 40,
+      "frames": 6,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 32,
+      "h": 40,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 64,
+      "h": 72,
+      "frames": 14,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 40,
+      "h": 56,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   },
+   {
+    "id": 460,
+    "name": "눈설왕",
+    "folder": "0460",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 40,
+      "h": 56,
+      "frames": 7,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 32,
+      "h": 48,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 64,
+      "h": 80,
+      "frames": 14,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 40,
+      "h": 64,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   }
+  ],
+  "cost": 2
+ },
+ {
+  "names": [
+   "마기아나"
+  ],
+  "types": [
+   "steel",
+   "fairy"
+  ],
+  "mons": [
+   {
+    "id": 801,
+    "name": "마기아나",
+    "folder": "0801",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 32,
+      "h": 48,
+      "frames": 2,
+      "credit": [
+       [
+        "baronessfaron",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 24,
+      "h": 48,
+      "frames": 4,
+      "credit": [
+       [
+        "baronessfaron",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 64,
+      "h": 96,
+      "frames": 11,
+      "credit": [
+       [
+        "baronessfaron",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 48,
+      "h": 72,
+      "frames": 2,
+      "credit": [
+       [
+        "baronessfaron",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "baronessfaron",
+      "PMDCollab_1"
+     ]
+    ]
+   }
+  ],
+  "cost": 3
+ },
+ {
+  "names": [
+   "이브이",
+   "님피아"
+  ],
+  "types": [
+   "fairy"
+  ],
+  "mons": [
+   {
+    "id": 133,
+    "name": "이브이",
+    "folder": "0133",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 24,
+      "h": 32,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 40,
+      "h": 48,
+      "frames": 7,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 64,
+      "h": 72,
+      "frames": 11,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 48,
+      "h": 48,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   },
+   {
+    "id": 700,
+    "name": "님피아",
+    "folder": "0700",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 32,
+      "h": 48,
+      "frames": 8,
+      "credit": [
+       [
+        "baronessfaron",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 32,
+      "h": 48,
+      "frames": 4,
+      "credit": [
+       [
+        "baronessfaron",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 72,
+      "h": 88,
+      "frames": 14,
+      "credit": [
+       [
+        "baronessfaron",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 40,
+      "h": 64,
+      "frames": 2,
+      "credit": [
+       [
+        "baronessfaron",
+        "CC_BY-NC_4"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "baronessfaron",
+      "CC_BY-NC_4"
+     ]
+    ]
+   }
+  ],
+  "cost": 4
+ },
+ {
+  "names": [
+   "에레키드",
+   "에레브",
+   "에레키블"
+  ],
+  "types": [
+   "electric"
+  ],
+  "mons": [
+   {
+    "id": 239,
+    "name": "에레키드",
+    "folder": "0239",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 32,
+      "h": 56,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 32,
+      "h": 48,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 72,
+      "h": 88,
+      "frames": 10,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 56,
+      "h": 64,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   },
+   {
+    "id": 125,
+    "name": "에레브",
+    "folder": "0125",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 40,
+      "h": 56,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 40,
+      "h": 56,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 72,
+      "h": 72,
+      "frames": 10,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 48,
+      "h": 64,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   },
+   {
+    "id": 466,
+    "name": "에레키블",
+    "folder": "0466",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 48,
+      "h": 56,
+      "frames": 7,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 40,
+      "h": 48,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 64,
+      "h": 80,
+      "frames": 12,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 56,
+      "h": 64,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   }
+  ],
+  "cost": 5
+ },
+ {
+  "names": [
+   "디안시"
+  ],
+  "types": [
+   "rock",
+   "fairy"
+  ],
+  "mons": [
+   {
+    "id": 719,
+    "name": "디안시",
+    "folder": "0719",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 24,
+      "h": 56,
+      "frames": 8,
+      "credit": [
+       [
+        "Emmuffin",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 32,
+      "h": 56,
+      "frames": 5,
+      "credit": [
+       [
+        "Emmuffin",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 64,
+      "h": 80,
+      "frames": 10,
+      "credit": [
+       [
+        "Emmuffin",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 32,
+      "h": 72,
+      "frames": 2,
+      "credit": [
+       [
+        "Emmuffin",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "Emmuffin",
+      "PMDCollab_1"
+     ]
+    ]
+   }
+  ],
+  "cost": 4
+ },
+ {
+  "names": [
+   "어리짱",
+   "벼리짱",
+   "두드리짱"
+  ],
+  "types": [
+   "fairy",
+   "steel"
+  ],
+  "mons": [
+   {
+    "id": 957,
+    "name": "어리짱",
+    "folder": "0957",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 32,
+      "h": 24,
+      "frames": 4,
+      "credit": [
+       [
+        "JFain",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 32,
+      "h": 24,
+      "frames": 4,
+      "credit": [
+       [
+        "JFain",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 64,
+      "h": 64,
+      "frames": 10,
+      "credit": [
+       [
+        "JFain",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 40,
+      "h": 40,
+      "frames": 2,
+      "credit": [
+       [
+        "JFain",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "JFain",
+      "PMDCollab_1"
+     ]
+    ]
+   },
+   {
+    "id": 958,
+    "name": "벼리짱",
+    "folder": "0958",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 32,
+      "h": 32,
+      "frames": 4,
+      "credit": [
+       [
+        "JFain",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 32,
+      "h": 32,
+      "frames": 4,
+      "credit": [
+       [
+        "JFain",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 80,
+      "h": 64,
+      "frames": 13,
+      "credit": [
+       [
+        "JFain",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 40,
+      "h": 48,
+      "frames": 2,
+      "credit": [
+       [
+        "JFain",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "JFain",
+      "PMDCollab_1"
+     ]
+    ]
+   },
+   {
+    "id": 959,
+    "name": "두드리짱",
+    "folder": "0959",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 88,
+      "h": 96,
+      "frames": 10,
+      "credit": [
+       [
+        "Emmuffin",
+        "PMDCollab_2"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 80,
+      "h": 96,
+      "frames": 4,
+      "credit": [
+       [
+        "Emmuffin",
+        "PMDCollab_2"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 120,
+      "h": 112,
+      "frames": 12,
+      "credit": [
+       [
+        "Emmuffin",
+        "PMDCollab_2"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 104,
+      "h": 120,
+      "frames": 2,
+      "credit": [
+       [
+        "Emmuffin",
+        "PMDCollab_2"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "Emmuffin",
+      "PMDCollab_2"
+     ]
+    ]
+   }
+  ],
+  "cost": 4
+ },
+ {
+  "names": [
+   "게노세크트"
+  ],
+  "types": [
+   "bug",
+   "steel"
+  ],
+  "mons": [
+   {
+    "id": 649,
+    "name": "게노세크트",
+    "folder": "0649",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 32,
+      "h": 56,
+      "frames": 4,
+      "credit": [
+       [
+        "Emboarger",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 32,
+      "h": 56,
+      "frames": 4,
+      "credit": [
+       [
+        "Emboarger",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 64,
+      "h": 64,
+      "frames": 11,
+      "credit": [
+       [
+        "Emboarger",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 48,
+      "h": 72,
+      "frames": 2,
+      "credit": [
+       [
+        "Emboarger",
+        "PMDCollab_1"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "Emboarger",
+      "PMDCollab_1"
+     ]
+    ]
+   }
+  ],
+  "cost": 4
+ },
+ {
+  "names": [
+   "파치리스"
+  ],
+  "types": [
+   "electric"
+  ],
+  "mons": [
+   {
+    "id": 417,
+    "name": "파치리스",
+    "folder": "0417",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 40,
+      "h": 56,
+      "frames": 9,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 40,
+      "h": 56,
+      "frames": 8,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 64,
+      "h": 72,
+      "frames": 13,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 56,
+      "h": 56,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   }
+  ],
+  "cost": 2
+ },
+ {
+  "names": [
+   "폴리곤",
+   "폴리곤2",
+   "폴리곤Z"
+  ],
+  "types": [
+   "normal"
+  ],
+  "mons": [
+   {
+    "id": 137,
+    "name": "폴리곤",
+    "folder": "0137",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 32,
+      "h": 40,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 32,
+      "h": 40,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 64,
+      "h": 64,
+      "frames": 10,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 40,
+      "h": 64,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   },
+   {
+    "id": 233,
+    "name": "폴리곤2",
+    "folder": "0233",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 32,
+      "h": 40,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 32,
+      "h": 48,
+      "frames": 4,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 72,
+      "h": 80,
+      "frames": 10,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 48,
+      "h": 56,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   },
+   {
+    "id": 474,
+    "name": "폴리곤Z",
+    "folder": "0474",
+    "anims": {
+     "Idle": {
+      "file": "Idle-Anim.png",
+      "w": 24,
+      "h": 64,
+      "frames": 16,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Walk": {
+      "file": "Walk-Anim.png",
+      "w": 24,
+      "h": 64,
+      "frames": 7,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Attack": {
+      "file": "Attack-Anim.png",
+      "w": 64,
+      "h": 72,
+      "frames": 12,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     },
+     "Hurt": {
+      "file": "Hurt-Anim.png",
+      "w": 48,
+      "h": 72,
+      "frames": 2,
+      "credit": [
+       [
+        "CHUNSOFT",
+        "Unspecified"
+       ]
+      ],
+      "dirs": 8
+     }
+    },
+    "by": [
+     [
+      "CHUNSOFT",
+      "Unspecified"
+     ]
+    ]
+   }
+  ],
+  "cost": 1
+ }
+]
