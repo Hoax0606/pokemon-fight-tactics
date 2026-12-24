@@ -30,18 +30,31 @@ await step('끌어서 판매', async () => {
   ok('상점에 놓으면 팔림', (await save()).players[0].units.length === before - 1 && +(await p.locator('.gold b').innerText()) > gold && !(await p.locator('.sell-zone').count()))
   await load(team)
 })
+await step('끄는 중 E', async () => {
+  // 꼬부기를 골라 둔 채 불꽃숭이를 상점 위로 끌고 E 를 누른다.
+  await p.getByRole('button', { name: /꼬부기.*보드/ }).focus(); await p.keyboard.press('Enter')
+  await p.mouse.move(622, 300); await p.mouse.down(); await p.mouse.move(640, 400, { steps: 3 }); await p.mouse.move(640, 650, { steps: 3 }); await p.waitForTimeout(80)
+  await p.keyboard.press('e'); await p.waitForTimeout(100); await p.mouse.up(); await p.waitForTimeout(150)
+  const left = (await save()).players[0].units.map((u) => u.uid)
+  ok(`끄는 중 E 는 끌고 있는 유닛만 판다 ${left}`, left.join() === '901,902')
+  await load(team)
+})
 await step('구매 뒤 초점', async () => { await p.locator('button.card').first().focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(100); ok('구매 뒤 초점 유지', await p.evaluate(() => document.activeElement.classList.contains('card'))) })
 await step('두 번 Enter', async () => {
   await p.getByRole('button', { name: '물결' }).click(); await p.getByRole('button', { name: '전투 시작' }).focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(80); await p.keyboard.press('Enter'); await p.waitForTimeout(80)
   ok('Enter 두 번에 속도 유지', !(await p.evaluate(() => localStorage['pft:settings'] ?? '')).includes('"battleSpeed":2'))
-  await p.locator('.meter ol button').first().waitFor(); await p.waitForTimeout(3000)
-  ok('전투 중 우리 편 세 마리의 기록', (await p.locator('.meter ol button').count()) >= 3)
-  await p.locator('.meter ol button').first().click(); const more = await p.locator('.meter .popover').innerText()
-  ok('누구에게 무엇으로 줬는지 펼쳐짐', more.includes('누구에게') && more.includes('기본 공격'))
+  await p.locator('.meter li').first().waitFor(); await p.waitForTimeout(800)
+  ok('전투 중 우리 편 세 마리의 기록', (await p.locator('.meter li').count()) >= 3)
   await p.getByRole('button', { name: /상대 편$/ }).first().focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(150)
   ok('키보드로 상대 유닛의 툴팁', (await p.locator('.info').innerText()).includes('상대') && (await inStage()))
+  await p.keyboard.press('Escape')
+  // 싸움이 벌어지는 가운데만 훑는다.
+  let hit = false
+  for (let y = 230; y < 420 && !hit; y += 18) for (let x = 460; x < 820 && !hit; x += 24) { await p.mouse.move(x, y); hit = await p.locator('.info').isVisible() }
+  await p.mouse.down(); await p.mouse.up(); await p.mouse.move(640, 60); await p.waitForTimeout(100)
+  ok('전투 중 누른 유닛의 툴팁이 고정됨', (await p.locator('.info').isVisible()) && (await p.locator('.topbar').innerText()).includes('전투 중'))
   await p.locator('.timer').waitFor({ timeout: 50000 }); await p.waitForTimeout(150); ok('구경 뒤 내 보드로 복귀', (await p.locator('.banner').innerText()).includes('배치'))
-  ok('전투가 끝나도 기록이 남음', await p.locator('.meter ol button').count())
+  ok('전투가 끝나도 기록이 남음', await p.locator('.meter li').count())
   ok('알림 영역 항상 있음', await p.evaluate(() => getComputedStyle(document.querySelector('.toast')).display !== 'none'))
 })
 await step('설정 중 멈춤', async () => { await p.getByRole('button', { name: '설정' }).click(); const t = await p.locator('.timer').innerText(); await p.waitForTimeout(2200); ok('설정 중 시간 멈춤', t === (await p.locator('.timer').innerText())); await p.keyboard.press('Escape') })

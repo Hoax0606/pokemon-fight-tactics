@@ -38,6 +38,14 @@ function hitDrawn(this: THREE.Mesh, ray: THREE.Raycaster, hits: THREE.Intersecti
   hits.push(...all.filter((h) => h.uv && isOpaque(map!, h.uv.x, h.uv.y)))
 }
 
+/** 싸우는 유닛은 칸이 없으므로 발밑의 원 안을 가리킨다. */
+function hitRing(this: THREE.Mesh, ray: THREE.Raycaster, hits: THREE.Intersection[]) {
+  const all: THREE.Intersection[] = []
+  THREE.Mesh.prototype.raycast.call(this, ray, all)
+  const at = this.parent!.position
+  hits.push(...all.filter((h) => Math.hypot(h.point.x - at.x, h.point.z - at.z) < 0.5))
+}
+
 /** 유닛이 선 칸 안만 누를 수 있다. */
 function hitSpot(this: THREE.Mesh, ray: THREE.Raycaster, hits: THREE.Intersection[]) {
   const all: THREE.Intersection[] = []
@@ -176,7 +184,7 @@ export function UnitSprite({ view, now, selected = false, onPointerDown, onHover
     <group ref={root}>
       <mesh geometry={shadow} material={shadowMaterial} position-y={0.03} />
       {/* 작은 포켓몬도 쉽게 잡히게 칸 전체를 누를 수 있다. */}
-      <mesh geometry={grip} position-y={0.02} visible={false} raycast={hitSpot} {...pointer} />
+      <mesh geometry={grip} position-y={0.02} visible={false} raycast={now ? hitRing : hitSpot} {...pointer} />
       {(now || selected) && (
         <mesh geometry={side === 'a' ? ALLY_RING : ENEMY_RING} material={ringMaterials[side]} position-y={0.04} />
       )}

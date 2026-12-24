@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { Sim, simulate } from './battle/sim'
 import { randomTeam, team } from './battle/testkit'
-import { BattleLog, detail, meter } from './battleLog'
+import { BattleLog } from './battleLog'
 import { Rng } from './rng'
 
 const logOf = (events: Sim['events']) => {
@@ -33,30 +33,34 @@ test('체력이나 보호막이 바뀐 사건에는 모두 주인과 원인과 �
   }
 })
 
-test('준 피해의 합과 받은 피해의 합이 양쪽에서 같다', () => {
+/** 원인별로 준 유닛과 양을 더한다. */
+const causes = (events: Sim['events']) => {
+  const sum: Record<string, number> = {}
+  for (const e of events) if (e.k === 'hp' && e.by) sum[`${e.by.from} ${e.by.cause}`] = (sum[`${e.by.from} ${e.by.cause}`] ?? 0) + e.by.amount
+  return sum
+}
+
+test('준 피해에 반동을 더하면 상대가 받은 피해와 같다', () => {
   for (let seed = 0; seed < 30; seed++) {
     const rng = new Rng(seed)
-    const log = logOf(simulate(randomTeam(rng, 8), randomTeam(rng, 8), seed).events)
+    const { events } = simulate(randomTeam(rng, 8), randomTeam(rng, 8), seed)
+    const log = logOf(events)
     for (const [side, foe] of [['a', 'b'], ['b', 'a']] as const) {
-      const recoil = meter(log, foe, 'taken').flatMap((r) => detail(log, foe, 'taken', r.id).causes).filter((c) => c.cause === 'recoil')
-      expect(total(meter(log, side, 'dealt')) + recoil.reduce((s, c) => s + c.amount, 0)).toBeCloseTo(total(meter(log, foe, 'taken')))
+      const recoil = events.reduce((n, e) => n + (e.k === 'hp' && e.by?.cause === 'recoil' && log.units.get(e.id)!.side === foe ? e.by.amount : 0), 0)
+      expect(total(log.meter(side, 'dealt')) + recoil).toBeCloseTo(total(log.meter(foe, 'taken')))
     }
   }
 })
 
-test('기본 공격과 기술, 때린 대상을 나눠 남긴다', () => {
-  const s = new Sim(team('infernape'), team('golurk', 'golurk'), 1)
-  const [src, x, y] = s.fighters
-  s.hit(src, x, 50, 'true')
-  s.hit(src, x, 30, 'true')
-  s.hit(src, y, 20, 'true', false, 0, { from: src.id, cause: 'skill' })
+test('많이 준 순서로 놓고, 아무것도 안 한 유닛도 보인다', () => {
+  const s = new Sim(team('infernape', 'infernape', 'infernape'), team('golurk'), 1)
+  const [a, b, , dst] = s.fighters
+  s.hit(a, dst, 50, 'true')
+  s.hit(b, dst, 80, 'true')
+  s.hit(a, dst, 10, 'true')
   const log = logOf(s.events)
-  const [row] = meter(log, 'a', 'dealt')
-  expect(row).toMatchObject({ id: 0, total: 100, parts: { true: 100 } })
-  const d = detail(log, 'a', 'dealt', 0)
-  expect(d.causes).toMatchObject([{ cause: 'attack', amount: 80, count: 2 }, { cause: 'skill', amount: 20, count: 1 }])
-  expect(d.others.map((o) => [o.id, o.amount])).toEqual([[1, 80], [2, 20]])
-  expect(detail(log, 'b', 'taken', 1).others).toMatchObject([{ id: 0, amount: 80 }])
+  expect(log.meter('a', 'dealt').map((r) => [r.id, r.total])).toEqual([[1, 80], [0, 60], [2, 0]])
+  expect(log.meter('b', 'taken')).toEqual([{ id: 3, total: 140, parts: { true: 140 } }])
 })
 
 test('화상과 독은 건 유닛의 피해로 남고, 불비는 시너지 줄로 모인다', () => {
@@ -67,27 +71,22 @@ test('화상과 독은 건 유닛의 피해로 남고, 불비는 시너지 줄�
   s.addPoison(dst, 2, 5, 1)
   for (let i = 0; i < 31; i++) s.step()
   s.hit(null, dst, 7, 'true', false, 0, { from: null, cause: 'fire' })
-  const log = logOf(s.events)
-  expect(detail(log, 'a', 'dealt', 0).causes).toMatchObject([{ cause: 'burn' }])
-  expect(detail(log, 'a', 'dealt', 1).causes).toMatchObject([{ cause: 'poison', amount: 10 }])
-  expect(meter(log, 'a', 'dealt').at(-1)).toMatchObject({ id: null, total: 7 })
+  expect(causes(s.events)).toMatchObject({ '0 burn': dst.maxHp * 0.1, '1 poison': 10, 'null fire': 7 })
+  expect(logOf(s.events).meter('a', 'dealt').at(-1)).toMatchObject({ id: null, total: 7 })
 })
 
 test('강철 반사는 맞은 유닛의 피해로 남는다', () => {
   const s = new Sim(team('aggron'), team('infernape'), 1)
   s.tiers.a.steel = 3
   s.hit(s.fighters[1], s.fighters[0], 100, 'true')
-  expect(detail(logOf(s.events), 'a', 'dealt', 0).causes).toMatchObject([{ cause: 'steel', amount: 15 }])
+  expect(causes(s.events)).toMatchObject({ '0 steel': 15 })
 })
 
-test('넘치는 피해는 세지 않고, 처치는 마지막에 때린 유닛이 갖는다', () => {
-  const s = new Sim(team('infernape', 'infernape'), team('golurk', 'golurk'), 1)
-  const [a, b, dst] = s.fighters
-  s.hit(a, dst, 10, 'true')
-  s.hit(b, dst, 1e6, 'true')
-  const rows = meter(logOf(s.events), 'a', 'dealt')
-  expect(total(rows)).toBeCloseTo(dst.maxHp)
-  expect(rows.map((r) => [r.id, r.kills])).toEqual([[1, 1], [0, 0]])
+test('남은 체력을 넘는 피해는 세지 않는다', () => {
+  const s = new Sim(team('infernape'), team('golurk', 'golurk'), 1)
+  const [a, dst] = s.fighters
+  s.hit(a, dst, 1e6, 'true')
+  expect(total(logOf(s.events).meter('a', 'dealt'))).toBeCloseTo(dst.maxHp)
 })
 
 test('악 시너지의 즉시 쓰러뜨리기도 남은 체력만큼 피해로 남는다', () => {
@@ -97,7 +96,7 @@ test('악 시너지의 즉시 쓰러뜨리기도 남은 체력만큼 피해로 �
   dst.hp = dst.maxHp * 0.15
   s.hit(src, dst, dst.maxHp * 0.05, 'true')
   expect(dst.alive).toBe(false)
-  expect(detail(logOf(s.events), 'a', 'dealt', 0).causes.map((c) => c.cause).sort()).toEqual(['attack', 'dark'])
+  expect(total(logOf(s.events).meter('a', 'dealt'))).toBeCloseTo(dst.maxHp * 0.15)
 })
 
 test('치유와 보호막은 준 유닛의 줄에 남는다', () => {
@@ -106,6 +105,5 @@ test('치유와 보호막은 준 유닛의 줄에 남는다', () => {
   ally.hp = 10
   s.heal(ally, 40, { from: src.id, cause: 'skill' })
   s.addShield(ally, 60, { from: src.id, cause: 'skill' })
-  const [row] = meter(logOf(s.events), 'a', 'healed')
-  expect(row).toMatchObject({ id: 0, total: 100, parts: { heal: 40, shield: 60 } })
+  expect(logOf(s.events).meter('a', 'healed')[0]).toEqual({ id: 0, total: 100, parts: { heal: 40, shield: 60 } })
 })

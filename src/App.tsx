@@ -13,7 +13,7 @@ import { Shop } from './ui/Shop'
 import { Synergies } from './ui/Synergies'
 import { Title } from './ui/Title'
 import { TopBar } from './ui/TopBar'
-import { type Entry, type Target, UnitInfo, UnitList, same } from './ui/UnitInfo'
+import { type Entry, type Target, UnitInfo, UnitList, same, useLog } from './ui/UnitInfo'
 import { type Action, type MatchView, useMatch } from './useMatch'
 
 // 3D는 커서 따로 받는다. 시작 화면을 먼저 보여 주고 그동안 미리 받는다.
@@ -90,6 +90,8 @@ export function App() {
 }
 
 const nothing = () => {}
+/** 싸우는 유닛 수. 쓰러지거나 되살아나면 바뀐다. */
+const aliveIn = (log: BattleLog) => [...log.units.values()].filter((u) => u.alive).length
 const SHOWCASE: Unit[] = [[0, 2], [0, 5], [1, 0], [1, 3], [2, 5], [2, 2], [3, 4], [3, 0]].map(([row, col], i) => ({
   uid: i, defId: UNITS[(i * 5) % UNITS.length].id, star: ((i % 3) + 1) as Star, items: [], pos: { zone: 'board', row, col },
 }))
@@ -152,6 +154,7 @@ function Game({ match, view, saveFailed, dispatch, settings, onSettings, openSet
   /** 마지막으로 본 전투의 기록. 다음 전투가 시작될 때까지 남는다. */
   const [log, setLog] = useState<BattleLog | null>(null)
   const tip = useRef<HTMLElement>(null)
+  useLog(log, aliveIn)
   const [picked, setPicked] = useState<number | null>(null)
   const [viewing, setViewing] = useState(0)
   // 구경하던 중에 라운드가 바뀌면 내 보드로 돌아온다.
@@ -199,7 +202,7 @@ function Game({ match, view, saveFailed, dispatch, settings, onSettings, openSet
   const held = dragging === null || !mine ? null : unitOf({ on: 'unit', id: dragging })
   const nameAt = (defId: string, star: Star) => `${unitDef(defId).names[star - 1]} ${star}성`
   const entries: Entry[] = [
-    ...(fight && log ? [...log.units.values()] : []).map((f) => ({
+    ...(fight && log ? [...log.units.values()] : []).filter((f) => f.alive).map((f) => ({
       target: { on: 'fighter' as const, id: f.id },
       label: `${nameAt(f.defId, f.star)}, ${f.side === 'a' ? '우리 편' : '상대 편'}`,
     })),
@@ -217,7 +220,7 @@ function Game({ match, view, saveFailed, dispatch, settings, onSettings, openSet
       // 한글 입력 상태에서도 되도록 글자가 아니라 자판 위치로 본다.
       if (e.code === 'KeyD') send({ t: 'reroll' })
       else if (e.code === 'KeyF') send({ t: 'buyXp' })
-      else if (e.code === 'KeyE') sell(unit)
+      else if (e.code === 'KeyE') sell(dragging === null ? unit : held)
       else if (e.code === 'Escape') {
         setPicked(null)
         setSelected(null)
@@ -277,6 +280,7 @@ function Game({ match, view, saveFailed, dispatch, settings, onSettings, openSet
           <Players
             players={match.players}
             viewing={shown.id}
+            foe={fight?.b ?? null}
             onView={
               fight
                 ? undefined

@@ -203,7 +203,7 @@ function Idle({ units, fight, selected, onMove, onSelect, onHover, onDrag, onDro
   )
 }
 
-interface BattleProps extends Pick<BoardProps, 'onHover' | 'onLog' | 'tip' | 'pointed'> {
+interface BattleProps extends Pick<BoardProps, 'onHover' | 'onSelect' | 'onLog' | 'tip' | 'pointed'> {
   side: number
   fight: Fight
   speed: number
@@ -212,7 +212,7 @@ interface BattleProps extends Pick<BoardProps, 'onHover' | 'onLog' | 'tip' | 'po
   onDone: () => void
 }
 
-function Battle({ fight, speed, paused, effects, onDone, onHover, onLog, tip, pointed, side }: BattleProps) {
+function Battle({ fight, speed, paused, effects, onDone, onHover, onSelect, onLog, tip, pointed, side }: BattleProps) {
   const { camera, size } = useThree()
   const player = useMemo(() => new BattlePlayer(fight.result.events), [fight])
   const finished = useRef(false)
@@ -229,7 +229,17 @@ function Battle({ fight, speed, paused, effects, onDone, onHover, onLog, tip, po
   })
   const now = () => player.tick / CONFIG.tickRate
   return [...player.views.values()].map((v) => (
-    <UnitSprite key={v.id} view={v} now={now} onHover={(on) => onHover?.({ on: 'fighter', id: v.id }, on)} />
+    <UnitSprite
+      key={v.id}
+      view={v}
+      now={now}
+      onPointerDown={(e) => {
+        if (e.button !== 0 || !v.alive) return
+        e.stopPropagation()
+        onSelect({ on: 'fighter', id: v.id })
+      }}
+      onHover={(on) => onHover?.({ on: 'fighter', id: v.id }, on)}
+    />
   ))
 }
 
@@ -271,7 +281,7 @@ export default function Board({ fight, speed, quality, onDone, side = 236, onLog
         <group ref={world}>
           <Field fighting={!!fight} />
           <Idle fight={fight} side={side} {...rest} />
-          {fight && <Battle fight={fight} speed={speed} paused={lost} effects={effects} onDone={onDone} onLog={onLog} onHover={rest.onHover} tip={rest.tip} pointed={rest.pointed} side={side} />}
+          {fight && <Battle fight={fight} speed={speed} paused={lost} effects={effects} onDone={onDone} onLog={onLog} onHover={rest.onHover} onSelect={rest.onSelect} tip={rest.tip} pointed={rest.pointed} side={side} />}
           <Effects key={quality} ref={effects} world={world} max={calm.matches ? QUALITY.low.particles : QUALITY[quality].particles} />
         </group>
       </Canvas>

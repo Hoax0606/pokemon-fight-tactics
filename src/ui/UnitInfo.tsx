@@ -12,14 +12,15 @@ import { Portrait, Stars, TypeChip, reachOf } from './bits'
 export type Target = { on: 'unit' | 'fighter'; id: number }
 export const same = (a: Target | null, b: Target | null) => a?.on === b?.on && a?.id === b?.id
 
-/** 기록이 바뀌는 동안 1초에 다섯 번까지만 다시 그린다. */
-export function useLog(log: BattleLog | null): void {
-  const [, setVersion] = useState(0)
+const versionOf = (log: BattleLog) => log.version
+/** 읽은 값이 바뀔 때만, 1초에 다섯 번까지 다시 그린다. */
+export function useLog(log: BattleLog | null, read = versionOf): void {
+  const [, setSeen] = useState(0)
   useEffect(() => {
     if (!log) return
-    const id = setInterval(() => setVersion(log.version), 200)
+    const id = setInterval(() => setSeen(read(log)), 200)
     return () => clearInterval(id)
-  }, [log])
+  }, [log, read])
 }
 
 function Gauge({ name, now, max, extra = 0 }: { name: string; now: number; max: number; extra?: number }) {
