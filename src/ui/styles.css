@@ -207,15 +207,17 @@ kbd { font: inherit; font-size: 12px; padding: 0 5px; border: 1px solid currentC
 /* 하던 판이 있으면 이어하기가, 없으면 플레이가 큰 단추다. */
 .title .lobby .main { min-height: 84px; font: 700 36px/1 Galmuri11, sans-serif; color: #fffaea; background: #b5402c; box-shadow: inset 0 -6px #862c1e, 0 -2px #4a2c28, 0 2px #4a2c28, -2px 0 #4a2c28, 2px 0 #4a2c28, 0 6px #2a1c1866; }
 .title .lobby .main:hover { background: #96301f; }
-.resume { display: flex; align-items: center; justify-content: space-between; }
-.resume small { font: 20px/1 Galmuri9, sans-serif; }
+/* 큰 단추는 왼쪽 칸에 그림, 오른쪽에 이름과 설명을 쌓는다. */
+.title .lobby .main { display: grid; grid-template-columns: 80px 1fr; align-content: center; align-items: center; gap: 6px 14px; padding: 0 14px 4px 0; text-align: left; }
+.main svg { grid-row: span 2; justify-self: end; width: 56px; height: 56px; }
+.main small { font: 20px/1 Galmuri9, sans-serif; }
 /* 게임 선택 */
 .pick { position: fixed; inset: 0; display: grid; grid-template-rows: auto 1fr; gap: 16px; padding: 16px 20px 48px; overflow-y: auto; background: rgb(29 43 31 / 0.72); }
 .pick header { display: flex; align-items: center; gap: 16px; }
-.pick ul { display: grid; grid-template-columns: repeat(3, minmax(0, 264px)); gap: 24px; place-content: center; }
-.title .pick li button { display: grid; grid-template-rows: 176px auto 1fr auto; justify-items: center; gap: 12px; width: 100%; height: 400px; padding: 0 0 12px; color: inherit; background: #fffaea; border-color: #c08a58; box-shadow: 0 -2px #4a2c28, 0 2px #4a2c28, -2px 0 #4a2c28, 2px 0 #4a2c28, 0 6px #2a1c1866; word-break: keep-all; }
+.pick ul { display: grid; grid-template-columns: repeat(3, minmax(0, 232px)); gap: 20px; place-content: center; }
+.title .pick li button { display: grid; grid-template-rows: 132px auto 1fr auto; justify-items: center; gap: 10px; width: 100%; height: 340px; padding: 0 0 12px; color: inherit; background: #fffaea; border-color: #c08a58; box-shadow: 0 -2px #4a2c28, 0 2px #4a2c28, -2px 0 #4a2c28, 2px 0 #4a2c28, 0 6px #2a1c1866; word-break: keep-all; }
 .title .pick li button:not(:disabled):is(:hover, :focus-visible) { translate: 0 -6px; border-color: #ffd95e; }
-.pick li svg { width: 100%; height: 100%; padding: 32px; background: #8fc7e8; border-bottom: 2px solid #4a2c28; }
+.pick li svg { width: 100%; height: 100%; padding: 24px; background: #8fc7e8; border-bottom: 2px solid #4a2c28; }
 .pick li:nth-child(2) svg { background: #b9d0ae; }
 .pick li:nth-child(3) svg { background: #cbaea3; }
 .pick b { font: 700 24px/1.25 Galmuri11, sans-serif; }
@@ -229,23 +231,29 @@ kbd { font: inherit; font-size: 12px; padding: 0 5px; border: 1px solid currentC
 .friends { top: 76px; padding: 12px; display: grid; justify-items: center; gap: 8px; text-align: center; }
 .friends h2 { justify-self: start; }
 .friends svg { width: 56px; height: 56px; margin: -6px; opacity: 0.55; }
-.friends button { justify-self: stretch; }
+.title .friends button { justify-self: stretch; padding: 0; }
 /* 창 안은 파란 틀, 나무 위에 뜬 단추는 크림색 테까지 두른다. */
 .title button:focus-visible, .settings .btn:focus-visible { border-color: #173f8a; outline: 2px solid #173f8a; outline-offset: 0; }
 .title :is(.lobby-top, .lobby, .pick) button:focus-visible { border-color: #173f8a; outline: 2px solid #173f8a; box-shadow: inset 0 -4px #0003, 0 0 0 4px #fffaea; }
 .settings label:has(:focus-visible) { outline: 4px solid #173f8a; outline-offset: 2px; }
 .settings input:focus-visible { outline: 0; box-shadow: none; }
-/* 배경이 커지면 창도 함께 키운다. 글꼴 획이 흐려지지 않는 배율만 쓰므로, 1.25 배는 고해상도 화면에서만 쓴다. */
-@media (min-resolution: 2dppx) and (min-width: 1440px) and (min-height: 810px) { .title > :not(.town), .settings { zoom: 1.25; } .lobby-top h1 { zoom: 0.8; } }
-@media (min-width: 1600px) and (min-height: 900px) { .title > :not(.town), .settings { zoom: 1.5; } .lobby-top h1 { zoom: calc(1 / 1.5); } }
+/* 큰 화면에서는 설정 창도 키운다. 글꼴 획이 흐려지지 않는 배율만 쓰므로, 1.25 배는 고해상도 화면에서만 쓴다. */
+@media (min-resolution: 2dppx) and (min-width: 1440px) and (min-height: 810px) { .settings { zoom: 1.25; } }
+@media (min-width: 1600px) and (min-height: 900px) { .settings { zoom: 1.5; } }
+/* 로비와 게임 선택은 창과 카드가 커 보이지 않게 더 큰 화면에서만 키운다. */
+@media (min-resolution: 2dppx) and (min-width: 2000px) and (min-height: 1000px) { .title > :not(.town) { zoom: 1.25; } .lobby-top h1 { zoom: 0.8; } }
+@media (min-width: 2400px) and (min-height: 1200px) { .title > :not(.town) { zoom: 1.5; } .lobby-top h1 { zoom: calc(1 / 1.5); } }
+@media (max-width: 1439px), (max-height: 809px) {
+  .lobby, .friends { width: 232px; }
+  .title .lobby .main { grid-template-columns: 50px 1fr; gap: 2px 10px; min-height: 60px; padding-right: 6px; font-size: 24px; }
+  .main svg { width: 42px; height: 42px; }
+}
 /* 작은 창에서는 마을이 줄어든 만큼 창과 단추도 줄인다. 글자는 읽을 수 있게 그대로 둔다. */
 @media (max-width: 1279px), (max-height: 719px) {
-  .lobby, .friends { width: 232px; }
   .friends { gap: 4px; padding: 8px 10px; }
   .friends :is(svg, button) { display: none; }
   .lobby { gap: 10px; }
   .title .lobby button { min-height: 44px; }
-  .title .lobby .main { min-height: 56px; font-size: 24px; }
 }
 /* 브라우저를 확대했거나 창이 좁으면 겹쳐 놓지 않고 아래로 이어 붙여 스크롤한다. */
 @media (max-width: 600px), (max-height: 400px) {

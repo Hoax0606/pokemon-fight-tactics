@@ -51,13 +51,13 @@ await step('로비 키보드', async () => {
   const q = await b.newPage({ viewport: { width: 1280, height: 720 } })
   await q.goto(process.env.URL); await q.waitForSelector('.lobby')
   const focus = () => q.evaluate(() => document.activeElement.innerText)
-  ok('로비에서 플레이에 초점', (await focus()) === '플레이')
+  ok('로비에서 플레이에 초점', (await focus()).startsWith('플레이'))
   await q.keyboard.press('Enter'); await q.waitForSelector('.pick')
   ok('모드는 세 개', (await q.locator('.pick li b').allInnerTexts()).join() === 'AI 대전,일반전,랭크전')
   ok('게임 선택에서 AI 대전에 초점', (await focus()).startsWith('AI 대전'))
   ok('준비 중 모드는 못 누름', (await q.locator('.pick li button:disabled').count()) === 2)
   await q.mouse.click(5, 300); await q.keyboard.press('Escape')
-  ok('Esc 로 로비에 돌아와 플레이에 초점', (await focus()) === '플레이')
+  ok('Esc 로 로비에 돌아와 플레이에 초점', (await focus()).startsWith('플레이'))
   await q.keyboard.press('Enter'); await q.getByRole('button', { name: '뒤로' }).click(); ok('뒤로 단추로 로비에 돌아옴', await q.locator('.lobby').isVisible())
   await q.locator('.play').click(); await q.waitForSelector('.pick'); await q.keyboard.press('Enter'); await q.waitForSelector('.shop'); ok('Enter 로 AI 대전 시작', true)
   await q.close()
@@ -112,6 +112,18 @@ await step('로비 크기', async () => {
     const d = await dot(w, h) // 빨간 지붕 집의 오른쪽 끝은 640×360 도트 화면에서 x 458 이다.
     ok(`${w}x${h} 친구 창과 플레이가 집을 안 가림`, await q.evaluate((house) => ['.friends', '.play'].every((x) => document.querySelector(x).getBoundingClientRect().left >= house), w / 2 + (458 - 320) * d))
   }
+  for (const [w, h] of [[1280, 720], [1440, 810], [1780, 960], [1920, 1080], [2560, 1440]]) {
+    await dot(w, h)
+    const part = await q.evaluate(() => ['.friends', '.main'].map((x) => +(document.querySelector(x).getBoundingClientRect().width / innerWidth).toFixed(3)))
+    ok(`${w}x${h} 친구 창과 큰 단추가 화면 폭의 20% 이하 ${part}`, part.every((v) => v <= 0.2))
+    ok(`${w}x${h} 친구 추가가 한 줄`, await q.evaluate(() => { const b = document.querySelector('.friends button'), r = document.createRange(); r.selectNodeContents(b); return new Set([...r.getClientRects()].map((c) => c.top)).size === 1 }))
+  }
+  const panel = async (w, h) => { await dot(w, h); return q.evaluate(() => document.querySelector('.friends').getBoundingClientRect().width) }
+  ok('2560 모니터에서 전체 화면을 켜고 꺼도 창 크기가 같음', (await panel(2560, 1290)) === (await panel(2560, 1440)))
+  for (const [w, h] of [[1280, 720], [960, 540], [390, 700]]) {
+    await dot(w, h)
+    ok(`${w}x${h} 큰 단추의 글자가 한 줄이고 안 넘침`, await q.evaluate(() => { const b = document.querySelector('.main'), t = b.querySelector('small').getBoundingClientRect(); return t.height < 30 && b.scrollWidth <= b.clientWidth && b.scrollHeight <= b.clientHeight && t.bottom <= b.getBoundingClientRect().bottom - 6 }))
+  }
   for (const [w, h] of [[2560, 1440], [1920, 950], [1600, 900], [1280, 720], [1100, 620], [960, 540], [1093, 500]]) {
     const d = await dot(w, h) // 파란 지붕 집의 굴뚝 꼭대기는 640×360 도트 화면에서 y 47 이다.
     ok(`${w}x${h} 로고가 집을 안 가림`, await q.evaluate((house) => { const i = document.querySelector('.title h1 img'); const r = i?.getBoundingClientRect(); return !!r && i.naturalWidth > 0 && r.top >= 0 && r.height >= 40 && r.bottom <= house }, h / 2 + (47 - 180) * d))
@@ -119,8 +131,24 @@ await step('로비 크기', async () => {
   const big = await dot(2560, 1440); ok(`큰 창에서도 도트가 3px 를 안 넘음 ${big}`, big <= 3.001)
   await q.context().close()
 })
+await step('게임 선택 카드 크기', async () => {
+  const q = await lobby({ viewport: { width: 1280, height: 720 } })
+  await q.locator('.play').click()
+  for (const [width, height] of [[1280, 720], [1440, 810], [1780, 960], [1920, 1080], [2560, 1440]]) {
+    await q.setViewportSize({ width, height }); await q.waitForTimeout(150)
+    const [w, h, fits] = await q.evaluate(() => { const r = [...document.querySelectorAll('.pick li button')].map((x) => x.getBoundingClientRect()); return [(r[2].right - r[0].left) / innerWidth, r[0].height / innerHeight, [...document.querySelectorAll('.pick li button')].every((x) => x.scrollHeight <= x.clientHeight)] })
+    ok(`${width}x${height} 카드 셋이 폭 60%, 높이 50% 이하이고 안 넘침 ${w.toFixed(2)},${h.toFixed(2)}`, w <= 0.6 && h <= 0.5 && fits)
+  }
+  await q.context().close()
+})
 await step('로비 확대', async () => {
   const saved = await p.evaluate(() => localStorage['pft:match'])
+  const long = saved.replace(/"round":\d+/, '"round":999')
+  for (const [width, height] of [[960, 540], [1280, 720], [1920, 1080]]) {
+    const q = await lobby({ viewport: { width, height } }, (q) => q.addInitScript((m) => localStorage.setItem('pft:match', m), long))
+    ok(`${width}x${height} 라운드 숫자가 길어도 이어하기가 안 넘침`, await q.evaluate(() => { const b = document.querySelector('.resume'), t = b?.querySelector('small'); return !!t && t.textContent.startsWith('999') && t.getBoundingClientRect().height < 30 && b.scrollWidth <= b.clientWidth && b.scrollHeight <= b.clientHeight }))
+    await q.context().close()
+  }
   for (const [width, height] of [[640, 360], [853, 480], [960, 540], [1024, 640], [1024, 576], [1093, 500], [1280, 1000]]) {
     // 이어하기까지 있어 창이 가장 높은 때를 본다.
     const q = await lobby({ viewport: { width, height } }, (q) => q.addInitScript((m) => localStorage.setItem('pft:match', m), saved))

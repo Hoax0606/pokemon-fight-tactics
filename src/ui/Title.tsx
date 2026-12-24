@@ -62,11 +62,13 @@ export function Title({ savedRound, message, onNew, onLoad, onSettings }: TitleP
             {message && <p role="status">{message}</p>}
             {resume && (
               <button className="resume main" onClick={onLoad} autoFocus={!returned}>
-                이어하기 <small>{savedRound}라운드</small>
+                <PixelIcon name="swords" />
+                이어하기 <small>{savedRound}라운드부터</small>
               </button>
             )}
             <button className={resume ? 'play' : 'play main'} onClick={() => setPicking(true)} autoFocus={!resume || returned}>
-              플레이
+              {!resume && <PixelIcon name="swords" />}
+              플레이 {!resume && <small>게임 모드 고르기</small>}
             </button>
           </div>
           <Friends />
@@ -99,7 +101,7 @@ function PickMode({ onStart, onBack }: { onStart: () => void; onBack: () => void
               <PixelIcon name={m.icon} />
               <b>{m.name}</b>
               <span>{m.text}</span>
-              <strong>{m.locked ? '온라인 준비 중' : '시작'}</strong>
+              <strong>{m.locked ? '개발 중' : '시작'}</strong>
             </button>
           </li>
         ))}
