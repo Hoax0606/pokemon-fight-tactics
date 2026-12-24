@@ -5,7 +5,7 @@ import { skillText } from '../skillText'
 import type { SkillStep, Unit } from '../types'
 import { Sim, seconds } from './sim'
 import { runSkill } from './skills'
-import { team } from './testkit'
+import { team, violations } from './testkit'
 
 const MELEE = UNITS[0].id
 
@@ -30,7 +30,13 @@ test('설명에 적힌 수치는 실제 단계의 수치와 같다', () => {
   const numbers = (list: number[]) => [...new Set(list)].sort((a, b) => a - b)
   for (const u of UNITS) {
     const shown = [...u.skill.text.matchAll(/\{[ps](\d+)\}/g)].map((m) => Number(m[1]))
-    const real = u.skill.steps.flatMap((x) => [x.physical, x.special, x.heal, x.shield]).filter((n) => n !== undefined)
+    const real = u.skill.steps
+      .flatMap((x) => {
+        const times = x.repeat && !x.perSecond ? x.repeat.times : 1
+        const once = [x.shield, x.thorns?.special, x.onHit?.special]
+        return [...[x.physical, x.special, x.heal].map((n) => n && Math.round(n * times)), ...once]
+      })
+      .filter((n) => n !== undefined)
     expect(numbers(shown), u.id).toEqual(numbers(real))
   }
 })
@@ -374,4 +380,117 @@ test('면역이면 나쁜 변화를 받지 않고, 걸린 것도 풀린다', () 
   s.addMod(dst, 'x', { stat: 'atk', mult: -0.5 })
   expect(s.statOf(dst, 'atk')).toBe(dst.stats.atk)
   expect(s.statOf(dst, 'def')).toBe(10)
+})
+
+test('게으름피우기는 3초에 걸쳐, 희망사항은 2초 뒤에 회복한다', () => {
+  const slow = duel(team('slowbro'))
+  slow.fighters[0].hp = 1
+  slow.useSkill(slow.fighters[0], 1)
+  wait(slow, 1.1)
+  expect(slow.fighters[0].hp - 1).toBeCloseTo(260 / 3)
+  wait(slow, 2)
+  expect(slow.fighters[0].hp - 1).toBeCloseTo(260)
+
+  const wish = duel(team('sylveon', MELEE, MELEE, MELEE, MELEE))
+  const [src, a, b, c, late] = wish.fighters
+  ;[a, b, c].forEach((f) => (f.hp = 100))
+  wish.useSkill(src, 1)
+  wait(wish, 1.9)
+  expect(a.hp).toBe(100)
+  c.hp = c.maxHp
+  late.hp = 100
+  wait(wish, 0.2)
+  expect([a, b, late].map((f) => f.hp > 100)).toEqual([true, true, true])
+})
+
+test('씨뿌리기는 쓴 유닛이 쓰러져도 피해는 가고 회복은 없다', () => {
+  const s = duel(team('venusaur', MELEE))
+  const [src, , dst] = s.fighters
+  src.hp = 100
+  s.useSkill(src, 1)
+  wait(s, 1.1)
+  const each = lost(s, dst.id)
+  expect(each).toBeGreaterThan(0)
+  expect(src.hp - 100).toBeCloseTo(each)
+  s.defeat(src)
+  wait(s, 4)
+  expect(lost(s, dst.id)).toBeCloseTo(each * 4)
+  expect(src.hp).toBe(0)
+})
+
+test('이어지는 기술의 대상이나 쓴 유닛이 먼저 쓰러져도 규칙을 지킨다', () => {
+  for (const id of ['slowbro', 'venusaur', 'hydrapple', 'sylveon'])
+    for (const dead of [0, 2]) {
+      const s = new Sim(team(id, MELEE), team(MELEE, MELEE), 1)
+      s.fighters[0].hp = 100
+      s.useSkill(s.fighters[0], 1)
+      s.defeat(s.fighters[dead])
+      while (!s.winner) s.step()
+      expect(violations(s.events), `${id} ${dead}`).toEqual([])
+    }
+})
+
+test('시럽봄은 1초마다 10%씩 더 느려진다', () => {
+  const s = duel(team('hydrapple'))
+  s.useSkill(s.fighters[0], 1)
+  const seen = [1, 2, 3, 4].map((_, i) => {
+    wait(s, i ? 1 : 1.05)
+    return s.fighters[1].statuses.slow?.power
+  })
+  seen.forEach((p, i) => expect(p).toBeCloseTo(0.1 * (i + 1)))
+})
+
+test('치근거리기는 다음 공격 한 번만 막고 화상은 막지 않는다', () => {
+  const s = duel(team('mimikyu'))
+  const [src, foe] = s.fighters
+  s.useSkill(src, 1)
+  s.hit(null, src, 10, 'true')
+  expect(lost(s, 0)).toBeCloseTo(10)
+  s.hit(foe, src, 50, 'physical')
+  expect(lost(s, 0)).toBeCloseTo(10)
+  s.hit(foe, src, 50, 'physical')
+  expect(lost(s, 0)).toBeCloseTo(60)
+})
+
+test('트랩셸은 옆에서 때린 적만 다치게 하고 끝없이 되돌리지 않는다', () => {
+  const s = duel(team('turtonator'), team('turtonator', MELEE))
+  const [src, near, far] = s.fighters
+  src.at = { r: 4, c: 3 }
+  near.at = { r: 3, c: 3 }
+  far.at = { r: 1, c: 3 }
+  s.useSkill(src, 1)
+  s.useSkill(near, 1)
+  s.attack(far, src)
+  expect(lost(s, far.id)).toBe(0)
+  const shield = near.shield
+  s.attack(near, src)
+  expect(shield - near.shield).toBeCloseTo(60)
+  wait(s, 3.1)
+  const after = near.shield
+  s.attack(near, src)
+  expect(near.shield).toBe(after)
+})
+
+test('번개펀치 동안 공격이 더 아프고 기력이 차지 않는다', () => {
+  const s = duel(team('electivire'))
+  const [src, dst] = s.fighters
+  dst.hp = dst.maxHp = 1e5
+  s.cast(src)
+  s.attack(src, dst)
+  expect(damages(s, dst.id).some((d) => Math.abs(d - 70) < 0.01)).toBe(true)
+  expect(src.mana).toBe(0)
+  wait(s, 5.1)
+  s.attack(src, dst)
+  expect(src.mana).toBeGreaterThan(0)
+})
+
+test('섀도스틸은 보호막과 공격력을 옮긴다', () => {
+  const s = duel(team('marshadow'))
+  const [src, dst] = s.fighters
+  s.addShield(dst, 100)
+  const [mine, theirs] = [s.statOf(src, 'atk'), s.statOf(dst, 'atk')]
+  s.useSkill(src, 1)
+  expect([src.shield, dst.shield]).toEqual([100, 0])
+  expect(s.statOf(dst, 'atk')).toBeCloseTo(theirs * 0.8)
+  expect(s.statOf(src, 'atk')).toBeCloseTo(mine + theirs * 0.2)
 })

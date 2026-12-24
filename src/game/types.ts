@@ -84,6 +84,24 @@ export interface SkillStep {
   onlyPoisoned?: boolean
   /** 자신의 방어에 곱해 물리 피해에 더한다 */
   plusDef?: number
+  /** secs초마다 한 번씩 times번. ramp면 뒤로 갈수록 상태이상이 세진다 */
+  repeat?: { times: number; secs: number; ramp?: boolean }
+  /** 설명에 합이 아니라 한 번의 양을 적었다 */
+  perSecond?: boolean
+  /** 쓴 유닛이 쓰러지면 남은 반복을 멈춘다 */
+  whileAlive?: boolean
+  /** 이만큼 뒤에 일어난다. 아군을 노리면 그때 대상을 고른다 */
+  delay?: number
+  /** 다음에 받는 공격이나 기술 피해를 막는 횟수 */
+  block?: number
+  /** secs초 동안 옆 칸에서 기본 공격으로 때린 적에게 주는 피해 */
+  thorns?: { special: number; secs: number }
+  /** secs초 동안 기본 공격이 맞을 때마다 더하는 피해 */
+  onHit?: { special: number; secs: number }
+  /** 대상의 보호막 전부와 공격력의 이 비율을 빼앗는다 */
+  steal?: number
+  /** 이 시간 동안 자신의 기력이 차지 않는다 */
+  lock?: number
   /** 잃는 자신의 최대 체력 비율 */
   recoil?: number
   /** 못 쓰러뜨리면 잃는 자신의 최대 체력 비율 */

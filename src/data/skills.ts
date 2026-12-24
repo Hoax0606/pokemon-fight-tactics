@@ -253,6 +253,50 @@ export const SKILLS: Record<string, Skill> = {
       mods: [{ stat: 'atk', mult: -0.25, secs: 4 }, { stat: 'spAtk', mult: -0.25, secs: 4 }],
     }],
   },
+  slowbro: {
+    name: '게으름피우기', mana: 80,
+    text: '3초에 걸쳐 자신의 체력 {s260} 회복',
+    steps: [{ aim: 'self', heal: 260 / 3, repeat: { times: 3, secs: 1 } }],
+  },
+  venusaur: {
+    name: '씨뿌리기', mana: 70,
+    text: '대상에게 4초간 초당 특수 피해 {s50}. 입힌 만큼 자신 회복',
+    steps: [{ aim: 'target', special: 50, drain: 1, repeat: { times: 4, secs: 1 }, perSecond: true }],
+  },
+  hydrapple: {
+    name: '시럽봄', mana: 80,
+    text: '대상과 주변 1칸의 적에게 특수 피해 {s200}. 4초간 공격 속도가 1초마다 10%씩 더 느려짐',
+    steps: [
+      { aim: 'splash', special: 200 },
+      // 다음 번까지 끊기지 않게 1초보다 조금 길게 건다.
+      { aim: 'splash', status: { name: 'slow', secs: 1.1, power: 0.1 }, repeat: { times: 4, secs: 1, ramp: true } },
+    ],
+  },
+  sylveon: {
+    name: '희망사항', mana: 80,
+    text: '2초 뒤 가장 다친 아군 3마리의 체력 {s220} 회복',
+    steps: [{ aim: 'lowAllies', n: 3, heal: 220, delay: 2 }],
+  },
+  mimikyu: {
+    name: '치근거리기', mana: 70,
+    text: '대상에게 물리 피해 {p300}. 자신이 다음에 받는 공격 한 번을 막음',
+    steps: [{ aim: 'target', physical: 300 }, { aim: 'self', block: 1 }],
+  },
+  turtonator: {
+    name: '트랩셸', mana: 80,
+    text: '자신에게 {s280} 보호막. 3초간 옆에서 자신을 때린 적에게 특수 피해 {s60}씩',
+    steps: [{ aim: 'self', shield: 280, thorns: { special: 60, secs: 3 }, lock: 3 }],
+  },
+  electivire: {
+    name: '번개펀치', mana: 80,
+    text: '5초간 공격 속도 +50%, 공격마다 특수 피해 {s70} 추가',
+    steps: [{ aim: 'self', onHit: { special: 70, secs: 5 }, mods: [{ stat: 'atkSpeed', mult: 0.5, secs: 5 }], lock: 5 }],
+  },
+  marshadow: {
+    name: '섀도스틸', mana: 80,
+    text: '대상의 보호막을 모두 빼앗고 물리 피해 {p380}. 대상의 공격 20%를 전투 끝까지 빼앗음',
+    steps: [{ aim: 'target', steal: 0.2, physical: 380 }],
+  },
 }
 
 export type PlaceholderKind = 'strike' | 'blast' | 'shield' | 'heal'

@@ -75,6 +75,7 @@ export class Sim {
   readonly tiers: Record<Side, Partial<Record<TypeId, number>>>
   private readonly active: Record<Side, [TypeEffect, number, TypeId][]>
   private readonly record: boolean
+  private queue: { at: number; run: () => void }[] = []
   /** 먼저 움직이는 쪽. 틱마다 바꿔 한쪽이 계속 유리하지 않게 한다. */
   private first: Side
 
@@ -188,6 +189,31 @@ export class Sim {
     if (this.has(dst, 'poison')) dst.stacks.poison = Math.min(EFFECT.poisonMaxStacks, (dst.stacks.poison ?? 0) + stacks)
   }
 
+  /** 정한 시간 뒤에 할 일을 예약한다. */
+  later(secs: number, run: () => void): void {
+    this.queue.push({ at: this.tick + seconds(secs), run })
+  }
+
+  private runQueue(): void {
+    const due = this.queue.filter((q) => q.at <= this.tick)
+    if (!due.length) return
+    this.queue = this.queue.filter((q) => q.at > this.tick)
+    for (const q of due) q.run()
+  }
+
+  /** 대상의 보호막 전부와 공격력 일부를 자신에게 옮긴다. */
+  steal(src: Fighter, dst: Fighter, key: string, ratio: number): void {
+    const { shield } = dst
+    if (shield > 0) {
+      dst.shield = 0
+      this.emitHp(dst, 0)
+      this.addShield(src, shield)
+    }
+    if (!dst.alive || this.has(dst, 'immune')) return
+    this.addMod(src, key, { stat: 'atk', add: this.statOf(dst, 'atk') * ratio })
+    this.addMod(dst, key, { stat: 'atk', mult: -ratio })
+  }
+
   /** 기술로 바뀐 것까지 반영한 지금 능력치 */
   statOf(f: Fighter, stat: ModStat): number {
     let [add, mult] = [0, 1]
@@ -216,6 +242,7 @@ export class Sim {
   }
 
   gainMana(f: Fighter, amount: number): void {
+    if (amount > 0 && (f.stacks.lockUntil ?? 0) > this.tick) return
     const mana = Math.min(f.stats.manaMax, f.mana + amount)
     if (!f.alive || mana === f.mana) return
     f.mana = mana
@@ -243,6 +270,10 @@ export class Sim {
   /** 줄어든 보호막과 체력의 합을 돌려준다. pierce는 무시하는 방어 비율이다. */
   hit(src: Fighter | null, dst: Fighter, raw: number, kind: DamageKind, crit = false, pierce = 0): number {
     if (!dst.alive || this.has(dst, 'invuln')) return 0
+    if (src && dst.stacks.block) {
+      dst.stacks.block--
+      return 0
+    }
     // 반사 피해는 이미 연장전 배율이 들어간 값에서 나온다.
     let amount = this.tick >= OVERTIME && kind !== 'reflect' ? raw * CONFIG.overtimeMult : raw
     if (src) this.eachEffect(src, (e, tier) => (amount *= e.damage?.(tier, dst) ?? 1))
@@ -310,6 +341,9 @@ export class Sim {
     this.gainMana(src, CONFIG.manaPerAttack)
     if (miss) return
     this.hit(src, dst, this.statOf(src, 'atk') * (crit ? CONFIG.critMult : 1), 'physical', crit)
+    if ((src.stacks.onHitUntil ?? 0) > this.tick) this.hit(src, dst, src.stacks.onHit, 'special')
+    if (dst.alive && (dst.stacks.thornsUntil ?? 0) > this.tick && distance(src.at, dst.at) <= 1)
+      this.hit(dst, src, dst.stacks.thorns, 'special')
     if (src.alive) this.eachEffect(src, (e, tier) => e.onAttack?.(this, tier, src, dst))
   }
 
@@ -396,6 +430,7 @@ export class Sim {
   step(): void {
     if (this.winner) return
     this.damageOverTime()
+    this.runQueue()
     this.expireStatuses()
     for (const side of [this.first, other(this.first)])
       for (const [effect, tier, type] of this.active[side])

@@ -20,7 +20,7 @@ const SEASON: [string, Cost, string, string, Reach, PlaceholderKind][] = [
   ['slowbro', 1, 'water/psychic', '야돈:0079 야도란:0080', 'near', 'heal'],
   ['arctozolt', 1, 'electric/ice', '파치르돈:0881', 'near', 'shield'],
   ['porygon-z', 1, 'normal', '폴리곤:0137 폴리곤2:0233 폴리곤Z:0474', 'far', 'blast'],
-  ['venusaur', 2, 'grass/poison', '이상해씨:0001 이상해풀:0002 이상해꽃:0003', 'far', 'heal'],
+  ['venusaur', 2, 'grass/poison', '이상해씨:0001 이상해풀:0002 이상해꽃:0003', 'near', 'heal'],
   ['raichu', 2, 'electric', '피츄:0172 피카츄:0025 라이츄:0026', 'far', 'blast'],
   ['cacturne', 2, 'grass/dark', '선인왕:0331 밤선인:0332', 'far', 'strike'],
   ['bellossom', 2, 'grass', '뚜벅쵸:0043 냄새꼬:0044 아르코:0182', 'far', 'heal'],
