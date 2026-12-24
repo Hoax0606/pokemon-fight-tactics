@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { CONFIG } from '../data/config'
 import type { Fight, Pos, Unit } from '../game/types'
 import { samePos } from '../game/units'
+import { testPause } from '../dev/TestPause'
 import type { BattleLog } from '../game/battleLog'
 import type { Settings } from '../save/save'
 import type { Target } from '../ui/UnitInfo'
@@ -219,7 +220,7 @@ function Battle({ fight, speed, paused, effects, onDone, onHover, onSelect, onLo
   useEffect(() => onLog?.(player.log), [player, onLog])
   useFrame((_, dt) => {
     if (paused) return
-    effects.current?.play(player.step(dt, speed), player.views)
+    if (!testPause.on) effects.current?.play(player.step(dt, speed), player.views)
     const view = pointed?.on === 'fighter' && player.views.get(pointed.id)
     if (tip?.current && view) follow(tip.current, view, camera, size, side)
     if (player.done && !finished.current) {

@@ -1,0 +1,18 @@
+// 시험용 일시정지 검사. 개발 서버를 띄운 채 URL=http://localhost:5173/ node e2e/pause.mjs
+import { menu, ok, open, shot } from './common.mjs'
+const { b, p, errs } = await open()
+const time = () => p.locator('.timer').innerText()
+const log = () => p.locator('.meter').innerText()
+const box = p.getByLabel('시험 메모')
+await menu(p, 'AI 대전'); await p.waitForSelector('canvas'); await p.locator('button.card').first().click()
+await p.keyboard.press('p'); const t = await time(); await p.waitForTimeout(2200); ok('준비 시간이 멈춤', t === (await time()))
+const gold = await p.locator('.gold b').innerText()
+await p.getByRole('button', { name: '1라운드 줄 추가' }).click(); await box.press('End'); await box.pressSequentially('pdef 메모')
+ok('메모에 쓴 글자가 단축키로 안 감', (await box.inputValue()) === '[1라운드] pdef 메모' && gold === (await p.locator('.gold b').innerText()))
+await shot(p, 'pause')
+await p.getByRole('button', { name: '계속하기' }).click(); await p.waitForTimeout(1300); ok('다시 누르면 흐름', t !== (await time()))
+await p.getByRole('button', { name: '전투 시작' }).click(); await p.waitForTimeout(1500); await p.keyboard.press('p'); await p.waitForTimeout(400)
+const was = await log(); await p.waitForTimeout(1500); ok('전투가 멈추고 메모가 남아 있음', was === (await log()) && (await box.inputValue()).includes('메모'))
+await p.getByRole('button', { name: /상대 편$/ }).first().focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(150); ok('멈춘 동안에도 툴팁이 보임', await p.locator('.info').isVisible())
+await p.keyboard.press('p'); await p.locator('.timer').waitFor({ timeout: 40000 }); ok('이어서 전투가 끝남', true)
+ok(`오류 없음 ${[...errs]}`, !errs.size); await b.close()

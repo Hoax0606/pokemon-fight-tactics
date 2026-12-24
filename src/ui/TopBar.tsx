@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { CONFIG, roundKind } from '../data/config'
+import { TestPause, testPause } from '../dev/TestPause'
 import type { MatchState, RoundKind } from '../game/types'
 import { Icon } from './bits'
 
@@ -12,7 +13,7 @@ function Countdown({ onZero }: { onZero: () => void }) {
   end.current = onZero
   useEffect(() => {
     const id = setInterval(() => {
-      if (!document.hidden && !document.querySelector('dialog[open]')) setLeft((n) => Math.max(0, n - 1))
+      if (!testPause.on && !document.hidden && !document.querySelector('dialog[open]')) setLeft((n) => Math.max(0, n - 1))
     }, 1000)
     return () => clearInterval(id)
   }, [])
@@ -69,6 +70,7 @@ export function TopBar({ match, speed, onSpeed, onBegin, onNext, onSettings }: P
           </>
         )}
       </div>
+      {import.meta.env.DEV && <TestPause round={round} />}
       <button className="btn square" onClick={onSettings} aria-label="설정">
         <Icon name="gear" />
       </button>
