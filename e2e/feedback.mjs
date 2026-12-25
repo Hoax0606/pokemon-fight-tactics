@@ -19,7 +19,7 @@ await step('상점', async () => {
   ok('타입 그림이 다 나옴', await p.evaluate(() => { const all = [...document.querySelectorAll('.type-icon')]; return all.length > 5 && all.every((i) => i.naturalWidth > 0) }))
   const tip = await p.locator('.card-tip').innerText(); ok('살 포켓몬의 설명', tip.includes('갈모매') && tip.includes('공속') && !/[{}]/.test(tip))
   await p.locator('.gold').hover(); ok('골드에 이자 설명', (await p.locator('.gold .tip').innerText()).includes('이자 +4') && (await p.locator('.gold .tip').isVisible()))
-  await p.mouse.move(344, 420); await p.waitForTimeout(300); await shot(p, 'fb-interest'); ok('받침대에 이자 설명', (await p.locator('.interest-tip').innerText().catch(() => '')).includes('나 · 이자 +4')); await p.mouse.move(640, 60); await p.waitForTimeout(80); ok('벗어나면 닫힘', !(await p.locator('.interest-tip').count()))
+  await p.mouse.move(349, 345); await p.waitForTimeout(300); await shot(p, 'fb-interest'); ok('받침대에 이자 설명', (await p.locator('.interest-tip').innerText().catch(() => '')).includes('나 · 이자 +4')); await p.mouse.move(640, 60); await p.waitForTimeout(80); ok('벗어나면 닫힘', !(await p.locator('.interest-tip').count()))
   await p.locator('.streak').hover(); ok('연패 설명', (await p.locator('.streak .tip').innerText()).includes('5연패 +2'))
   await card.hover(); await card.click(); await p.mouse.move(640, 90); await p.waitForTimeout(100); await p.keyboard.press('KeyD'); await p.waitForTimeout(200)
   ok('사고 나서 새로고침해도 설명이 안 남음', !(await p.locator('.card-tip').count()))

@@ -16,8 +16,9 @@ export interface InterestProps {
 }
 
 const MAX = CONFIG.interestMax
-const [X, FIRST, STEP] = [7.3, 5.1, 1.05]
-/** 내 것은 보드 왼쪽 아래, 상대 것은 오른쪽 위. 각자 자기 앞에서부터 켜진다. */
+const [X, STEP] = [7.3, 1.35]
+const FIRST = (STEP * (MAX - 1)) / 2
+/** 내 것은 보드 왼쪽 가운데, 상대 것은 오른쪽 가운데. 각자 자기 앞에서부터 켜진다. */
 const spot = (i: number) => (i < MAX ? { x: -X, z: FIRST - i * STEP } : { x: X, z: (i - MAX) * STEP - FIRST })
 const area = new THREE.PlaneGeometry(1.2, STEP * MAX).rotateX(-Math.PI / 2)
 const SIZE = 0.6
@@ -83,7 +84,7 @@ export function Interest({ mine, foe, onHover }: InterestProps) {
         <mesh
           key={owner}
           geometry={area}
-          position={[owner === 'mine' ? -X : X, 0.02, (owner === 'mine' ? 1 : -1) * (FIRST - (STEP * (MAX - 1)) / 2)]}
+          position={[owner === 'mine' ? -X : X, 0.02, 0]}
           visible={false}
           onPointerOver={over(owner)}
           onPointerOut={() => onHover(null, 0, 0)}
