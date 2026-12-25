@@ -110,6 +110,27 @@ async function packFaces({ list, cols, side }) {
   return btoa(Array.from(bytes, (c) => String.fromCharCode(c)).join(''))
 }
 
+/** 이자 받침대에 올리는 나옹 금 조각상. 정면으로 선 첫 장의 색만 금빛으로 바꾼다. 이마의 금화가 가장 밝다. */
+async function statue(src) {
+  const GOLD = {
+    '0,0,0': '4a2a0a', '119,63,0': '7a4610', '167,95,31': '9a5c12', '183,135,39': 'b87a1c', '215,191,103': 'd99a26', '255,247,159': 'f7c440', '255,255,255': 'ffe9a0',
+    '255,247,0': 'fffbe0', '223,183,0': 'ffe88a', '231,63,103': 'a8641a', '255,143,175': 'c8841d', '255,151,71': 'e0a030', '223,119,31': 'a8641a',
+  }
+  const out = new OffscreenCanvas(20, 20)
+  const ctx = out.getContext('2d')
+  ctx.drawImage(await createImageBitmap(await (await fetch(src)).blob()), -6, -1)
+  const image = ctx.getImageData(0, 0, 20, 20)
+  for (let i = 0; i < image.data.length; i += 4) {
+    if (!image.data[i + 3]) continue
+    const gold = GOLD[image.data.slice(i, i + 3).join()]
+    if (!gold) throw new Error('나옹 그림의 색이 바뀌었다')
+    image.data.set([0, 2, 4].map((n) => parseInt(gold.slice(n, n + 2), 16)), i)
+  }
+  ctx.putImageData(image, 0, 0)
+  const bytes = new Uint8Array(await (await out.convertToBlob({ type: 'image/png' })).arrayBuffer())
+  return btoa(Array.from(bytes, (c) => String.fromCharCode(c)).join(''))
+}
+
 /** 지금 초상화(Normal)를 그린 사람과 이용 조건 */
 const people = new Map((await readFile(at('sprites/credit_names.txt'), 'utf8')).split('\n').map((l) => l.split('\t')).map(([name, id]) => [id, name]))
 async function faceBy(folder) {
@@ -142,6 +163,7 @@ const mons = lines.flatMap((l) => l.mons)
 const folders = Object.fromEntries(mons.map((m) => [m.folder.replace('/', '-'), m.folder]))
 const faces = await Promise.all(Object.keys(folders).sort().map(async (id) => `data:image/png;base64,${await readFile(at(`sprites/${folders[id]}/portrait.png`), 'base64')}`))
 await writeFile(at('../../src/assets/sprites/faces.png'), Buffer.from(await page.evaluate(packFaces, { list: faces, cols: 12, side: 40 }), 'base64'))
+await writeFile(at('../../src/assets/sprites/statue.png'), Buffer.from(await page.evaluate(statue, `data:image/png;base64,${await readFile(at('sprites/0052/Idle-Anim.png'), 'base64')}`), 'base64'))
 for (const m of mons) m.by = [...m.by, ...(await faceBy(m.folder))]
 await browser.close()
 // 게임 안 제작자 화면에 쓰는 자료

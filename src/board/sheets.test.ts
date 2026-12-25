@@ -15,6 +15,10 @@ test('모든 유닛의 별마다 그림 파일이 있고 25MiB보다 작다', ()
     }
 })
 
+test('이자 받침대에 올릴 나옹 조각상 그림이 있다', () => {
+  expect(existsSync('src/assets/sprites/statue.png'), 'node tools/roster/sheets.mjs 를 실행하세요').toBe(true)
+})
+
 test('모든 동작의 모든 장이 그림판 안에 있다', () => {
   for (const u of [...UNITS, RATTATA])
     for (const star of STARS) {

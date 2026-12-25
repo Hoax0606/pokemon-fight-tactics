@@ -2,9 +2,9 @@ import { type ThreeEvent, useFrame } from '@react-three/fiber'
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { CONFIG } from '../data/config'
-import { ballTexture } from './Balls'
 import { CAMERA_TILT, calm } from './UnitSprite'
 import { PX, pedestalSprite, pixelTexture } from './pixels'
+import { SHEET_URLS } from './sheets'
 
 export type Owner = 'mine' | 'foe'
 export interface InterestProps {
@@ -16,36 +16,44 @@ export interface InterestProps {
 }
 
 const MAX = CONFIG.interestMax
-const [X, STEP] = [7.3, 1.35]
+const [X, STEP] = [7.3, 1.6]
 const FIRST = (STEP * (MAX - 1)) / 2
 /** 내 것은 보드 왼쪽 가운데, 상대 것은 오른쪽 가운데. 각자 자기 앞에서부터 켜진다. */
 const spot = (i: number) => (i < MAX ? { x: -X, z: FIRST - i * STEP } : { x: X, z: (i - MAX) * STEP - FIRST })
 const area = new THREE.PlaneGeometry(1.2, STEP * MAX).rotateX(-Math.PI / 2)
-const SIZE = 0.6
+const SIZE = 1
+/** 다 찼을 때 앞에서부터 차례로 빛나는 시간(초) */
+const [SHINE, WAIT] = [0.35, 0.12]
 const SPOTS = Array.from({ length: MAX * 2 }, (_, i) => spot(i))
 const matrix = new THREE.Matrix4()
 const scale = new THREE.Vector3()
+const color = new THREE.Color()
 const tilt = new THREE.Matrix4().makeRotationX(-CAMERA_TILT)
 
-/** 이자 1골드마다 받침대에 볼이 하나씩 올라온다. */
+/** 이자 1골드마다 받침대에 나옹 금 조각상이 하나씩 올라온다. 다 차면 한 번 반짝인다. */
 export function Interest({ mine, foe, onHover }: InterestProps) {
-  const balls = useRef<THREE.InstancedMesh>(null)
+  const statues = useRef<THREE.InstancedMesh>(null)
   const levels = useRef(new Float32Array(MAX * 2))
+  /** 진영마다 다 찬 뒤 지난 시간. 끝났으면 Infinity */
+  const full = useRef([Infinity, Infinity])
   const latest = useRef(onHover)
   latest.current = onHover
   const count = foe === null ? MAX : MAX * 2
-  const [stand, standMaterial, ball, ballMaterial] = useMemo(() => {
+  const [stand, standMaterial, statue, statueMaterial] = useMemo(() => {
     const { canvas } = pedestalSprite()
     const [w, h] = [canvas.width / PX, canvas.height / PX]
-    const texture = ballTexture(false)
-    const { width, height } = texture.image as HTMLCanvasElement
+    const texture = new THREE.TextureLoader().load(SHEET_URLS.statue)
+    texture.colorSpace = THREE.SRGBColorSpace
+    texture.magFilter = texture.minFilter = THREE.NearestFilter
+    texture.generateMipmaps = false
     return [
       new THREE.PlaneGeometry(w, h).translate(0, h / 2, 0),
       new THREE.MeshBasicMaterial({ map: pixelTexture(canvas), alphaTest: 0.5 }),
-      new THREE.PlaneGeometry(SIZE, (SIZE * height) / width).translate(0, (SIZE * height) / width / 2, 0),
+      new THREE.PlaneGeometry(SIZE, SIZE).translate(0, SIZE / 2, 0),
       new THREE.MeshBasicMaterial({ map: texture, alphaTest: 0.5 }),
     ] as const
   }, [])
+  useEffect(() => () => [stand, standMaterial.map!, standMaterial, statue, statueMaterial.map!, statueMaterial].forEach((x) => x.dispose()), [stand, standMaterial, statue, statueMaterial])
   // 가리키던 받침대가 사라지면 설명도 닫는다.
   useEffect(() => () => latest.current(null, 0, 0), [count])
   const place = useCallback((mesh: THREE.InstancedMesh | null) => {
@@ -54,7 +62,7 @@ export function Interest({ mine, foe, onHover }: InterestProps) {
     mesh.instanceMatrix.needsUpdate = true
   }, [])
   useFrame((_, dt) => {
-    const mesh = balls.current
+    const mesh = statues.current
     if (!mesh) return
     let moved = false
     for (let i = 0; i < MAX * 2; i++) {
@@ -63,6 +71,7 @@ export function Interest({ mine, foe, onHover }: InterestProps) {
       const level = calm.matches ? goal : THREE.MathUtils.clamp(old + Math.sign(goal - old) * dt * 3, 0, 1)
       if (level === old && mesh.userData.placed) continue
       levels.current[i] = level
+      if (level === 1 && i % MAX === MAX - 1 && mesh.userData.placed) full.current[i < MAX ? 0 : 1] = 0
       moved = true
       const { x, z } = SPOTS[i]
       // 톡 튀어 오르며 커진다. 받침대 윗면에 놓인다.
@@ -72,14 +81,26 @@ export function Interest({ mine, foe, onHover }: InterestProps) {
       matrix.setPosition(x, 0.04 + up * Math.cos(CAMERA_TILT) + 0.03, z - up * Math.sin(CAMERA_TILT) + 0.04)
       mesh.setMatrixAt(i, matrix)
     }
+    if (!mesh.userData.placed) for (let i = 0; i < MAX * 2; i++) mesh.setColorAt(i, color.setScalar(1))
     mesh.userData.placed = true
+    for (let side = 0; side < 2; side++) {
+      const t = full.current[side]
+      if (t === Infinity) continue
+      const end = t > SHINE + WAIT * MAX
+      full.current[side] = end ? Infinity : t + dt
+      for (let n = 0; n < MAX; n++) {
+        const at = (t - n * WAIT) / SHINE
+        mesh.setColorAt(side * MAX + n, color.setScalar(end || calm.matches || at < 0 || at > 1 ? 1 : 1 + Math.sin(at * Math.PI) * 1.5))
+      }
+      mesh.instanceColor!.needsUpdate = true
+    }
     if (moved) mesh.instanceMatrix.needsUpdate = true
   })
   const over = (owner: Owner) => (e: ThreeEvent<PointerEvent>) => onHover(owner, e.nativeEvent.clientX, e.nativeEvent.clientY)
   return (
     <>
       <instancedMesh ref={place} args={[stand, standMaterial, MAX * 2]} count={count} frustumCulled={false} raycast={() => null} />
-      <instancedMesh ref={balls} args={[ball, ballMaterial, MAX * 2]} count={count} frustumCulled={false} raycast={() => null} />
+      <instancedMesh ref={statues} args={[statue, statueMaterial, MAX * 2]} count={count} frustumCulled={false} raycast={() => null} />
       {(foe === null ? (['mine'] as const) : (['mine', 'foe'] as const)).map((owner) => (
         <mesh
           key={owner}
