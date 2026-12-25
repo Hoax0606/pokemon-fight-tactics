@@ -50,3 +50,9 @@ test('칸 모서리까지 그 칸이고, 옆 칸과 겹치지 않는다', () => 
   expect(sameSpot(slot, { x: slot.x + BENCH_STEP * 0.45, z: slot.z })).toBe(true)
   expect(sameSpot(slot, { x: slot.x + BENCH_STEP * 0.55, z: slot.z })).toBe(false)
 })
+
+test('상대 진영에 서 있는 야생도 칸 어디를 가리켜도 같은 자리다', () => {
+  const at = hexToWorld({ r: 1, c: 3 })
+  expect(sameSpot(at, { x: at.x + 0.4, z: at.z })).toBe(true)
+  expect(sameSpot(at, hexToWorld({ r: 1, c: 4 }))).toBe(false)
+})

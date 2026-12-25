@@ -109,8 +109,8 @@ export function Shop({ me, send, selling }: Props) {
           // 산 뒤에도 키보드 초점이 남도록 빈 칸도 같은 버튼으로 둔다.
           if (!id)
             return (
-              <li key={slot}>
-                <button className="card empty" aria-disabled="true" aria-label="빈 칸" />
+              <li key={slot} onMouseLeave={() => setOver(null)}>
+                <button className="card empty" aria-disabled="true" aria-label="빈 칸" onBlur={() => setOver(null)} />
               </li>
             )
           const def = unitDef(id)

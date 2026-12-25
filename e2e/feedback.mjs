@@ -18,6 +18,9 @@ await step('상점', async () => {
   const tip = await p.locator('.card-tip').innerText(); ok('살 포켓몬의 설명', tip.includes('갈모매') && tip.includes('공속') && !/[{}]/.test(tip))
   await p.locator('.interest').hover(); ok('이자 설명', (await p.locator('.interest .tip').innerText()).includes('이자 +4') && (await p.locator('.interest .tip').isVisible()))
   await p.locator('.streak').hover(); ok('연패 설명', (await p.locator('.streak .tip').innerText()).includes('5연패 +2'))
+  await card.hover(); await card.click(); await p.mouse.move(640, 90); await p.waitForTimeout(100); await p.keyboard.press('KeyD'); await p.waitForTimeout(200)
+  ok('사고 나서 새로고침해도 설명이 안 남음', !(await p.locator('.card-tip').count()))
+  await p.locator('.track-rounds button').nth(1).focus(); const open = await p.locator('.round-tip').count(); await p.keyboard.press('Escape'); ok('Esc 로 라운드 설명이 닫힘', open === 1 && !(await p.locator('.round-tip').count()))
   await p.locator('.track-rounds button').nth(2).hover(); ok('라운드 설명', (await p.locator('.round-tip').innerText()).includes('2-3'))
 })
 await step('아이템 끌기', async () => {
@@ -40,6 +43,8 @@ await step('관전과 연장전', async () => {
   ok('상대가 준 피해가 보임', +(await p.locator('.meter-sides button b').nth(1).innerText()).replace(/,/g, '') > 0 && (await p.locator('.meter li').count()) >= 3)
   await p.getByRole('button', { name: /전투 속도/ }).click()
   await p.locator('.clock[data-label="연장전"]').waitFor({ timeout: 20000 }); await shot(p, 'fb-over'); ok('시간이 끝나면 연장전', true)
+  await p.locator('.players button:not([data-me="true"]):not([data-foe="true"])').first().click()
   await p.locator('.timer').waitFor({ timeout: 15000 }); ok('연장전 뒤 다음 라운드', true)
+  ok('구경하다 끝나도 내 전투 기록의 이름', (await p.locator('.meter-sides button').first().innerText()).startsWith('나'))
 })
 ok(`오류 없음 ${[...errs]}`, !errs.size); await b.close()

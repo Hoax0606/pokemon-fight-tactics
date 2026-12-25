@@ -157,3 +157,19 @@ test('라운드 번호는 스테이지로 읽는다', () => {
     { stage: 1, step: 1, size: 3 }, { stage: 1, step: 3, size: 3 }, { stage: 2, step: 1, size: 6 }, { stage: 2, step: 6, size: 6 }, { stage: 3, step: 1, size: 6 },
   ])
 })
+
+test('3성을 만들면 상점에 떠 있던 같은 카드는 풀로 돌아간다', () => {
+  const two = [unit(1, bench(0), 2), unit(2, bench(1), 2), unit(3, bench(2)), unit(4, bench(3))]
+  for (const phase of ['prep', 'battle'] as const) {
+    const s: MatchState = { ...at(4, { gold: 50, units: two, shop: [A, A, UNITS[1].id, A, null], locked: true }), phase }
+    const r = apply(s, 0, { t: 'buy', slot: 0 })
+    if (!r.ok) throw new Error(r.reason)
+    expect(r.state.players[0].shop).toEqual([null, null, UNITS[1].id, null, null])
+    expect(r.state.pool[A]).toBe(s.pool[A] + 2)
+  }
+})
+
+test('전투 중에 산 뒤 아직 합치지 않은 유닛도 승급 표시에 넣는다', () => {
+  const pending = [unit(1, bench(0), 2), unit(2, bench(1)), unit(3, bench(2)), unit(4, bench(3)), unit(5, bench(4)), unit(6, bench(5))]
+  expect(upgradeTo(pending, A)).toBe(3)
+})

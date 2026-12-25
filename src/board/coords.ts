@@ -49,5 +49,7 @@ export function worldToPos(x: number, z: number): Pos | null {
 /** 두 점이 같은 칸(또는 같은 벤치 자리)에 있는가 */
 export function sameSpot(a: Point, b: Point): boolean {
   const [p, q] = [worldToPos(a.x, a.z), worldToPos(b.x, b.z)]
-  return !!p && !!q && samePos(p, q)
+  if (p || q) return !!p && !!q && samePos(p, q)
+  const [g, h] = [worldToHex(a.x, a.z), worldToHex(b.x, b.z)]
+  return !!g && !!h && g.r === h.r && g.c === h.c
 }

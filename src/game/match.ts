@@ -48,14 +48,18 @@ export function apply(state: MatchState, playerId: number, cmd: Command): Outcom
       if (me.gold < cost) return reject('골드가 부족합니다')
       const added = addUnit(me.units, defId, state.nextUid, !fighting)
       if (!added) return reject('벤치가 가득 찼습니다')
+      // 이 카드로 3성이 되면 상점에 남은 같은 카드는 풀로 돌려놓는다.
+      const full = maxed(added.units).has(defId)
+      const shop = me.shop.map((id, i) => (i === cmd.slot || (full && id === defId) ? null : id))
+      const returned = me.shop.filter((id) => id === defId).length - shop.filter((id) => id === defId).length - 1
       return done(
         {
           gold: me.gold - cost,
           units: added.units,
           items: [...me.items, ...added.spareItems],
-          shop: me.shop.with(cmd.slot, null),
+          shop,
         },
-        { nextUid: state.nextUid + 1 },
+        { nextUid: state.nextUid + 1, pool: { ...state.pool, [defId]: state.pool[defId] + returned } },
       )
     }
     case 'sell': {
@@ -103,8 +107,8 @@ export function apply(state: MatchState, playerId: number, cmd: Command): Outcom
     }
     case 'unequip': {
       const unit = me.units.find((u) => u.uid === cmd.uid)
+      if (fighting && unit?.pos.zone === 'board') return reject(LOCKED)
       if (!me.removers || !unit?.items.length) return reject('뺄 아이템이 없습니다')
-      if (fighting && unit.pos.zone === 'board') return reject(LOCKED)
       return done({
         removers: me.removers - 1,
         items: [...me.items, ...unit.items],

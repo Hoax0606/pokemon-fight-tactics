@@ -27,9 +27,10 @@ export function unitStats({ defId, star, items }: Unit): Stats {
   }
 }
 
-/** 하나 더 얻으면 몇 성이 되는지. 승급하지 않으면 null */
+/** 하나 더 얻으면 몇 성이 되는지. 승급하지 않으면 null. 전투 중이라 아직 합치지 않은 것도 합쳐서 본다. */
 export function upgradeTo(units: Unit[], defId: string): Star | null {
-  const count = (star: Star) => units.filter((u) => u.defId === defId && u.star === star).length
+  const merged = mergeAll(units).units
+  const count = (star: Star) => merged.filter((u) => u.defId === defId && u.star === star).length
   return count(1) !== 2 ? null : count(2) === 2 ? 3 : 2
 }
 
@@ -79,8 +80,8 @@ export function addUnit(
   return slot === null && merged.units.some((u) => u.uid === uid) ? null : merged
 }
 
-/** 3성을 만들어 상점에 더 나올 필요가 없는 계열 */
-export const maxed = (units: Unit[]): Set<string> => new Set(units.filter((u) => u.star === 3).map((u) => u.defId))
+/** 3성을 만들어 상점에 더 나올 필요가 없는 계열. 전투가 끝나면 합쳐질 것도 넣는다. */
+export const maxed = (units: Unit[]): Set<string> => new Set(mergeAll(units).units.filter((u) => u.star === 3).map((u) => u.defId))
 
 const within = (n: number, size: number) => Number.isInteger(n) && n >= 0 && n < size
 

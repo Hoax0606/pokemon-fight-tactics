@@ -65,7 +65,11 @@ function Track({ match }: { match: MatchState }) {
   const [pinned, setPinned] = useState<number | null>(null)
   const shown = over ?? pinned
   return (
-    <ol className="track-rounds" aria-label={`${stage} 스테이지`} onKeyDown={(e) => e.key === 'Escape' && setPinned(null)}>
+    <ol className="track-rounds" aria-label={`${stage} 스테이지`} onKeyDown={(e) => {
+      if (e.key !== 'Escape') return
+      setOver(null)
+      setPinned(null)
+    }}>
       {Array.from({ length: size }, (_, i) => {
         const at = round - step + 1 + i
         const kind = KIND[roundKind(at)]

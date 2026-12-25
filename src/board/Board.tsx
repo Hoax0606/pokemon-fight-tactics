@@ -246,7 +246,11 @@ function Battle({ fight, own, speed, paused, effects, onDone, onHover, onSelect,
     if (paused) return
     if (!testPause.on) {
       effects.current?.play(player.step(dt, speed), player.views)
-      if (player !== home) home.step(dt, speed)
+      if (player !== home) {
+        home.step(dt, speed)
+        // 보던 전투가 먼저 끝나도 시계는 내 전투를 따라 간다.
+        player.log.time = home.log.time
+      }
     }
     const view = pointed?.on === 'fighter' && player.views.get(pointed.id)
     if (tip?.current && view) follow(tip.current, view, camera, size, side)

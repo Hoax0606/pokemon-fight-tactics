@@ -3,7 +3,7 @@ import { roundKind } from './data/config'
 import { UNITS, unitDef, wildTeam } from './data/units'
 import type { BattleLog } from './game/battleLog'
 import { replay } from './game/match'
-import type { Command, MatchState, Side, Star, Unit } from './game/types'
+import type { Player, Fight, Command, MatchState, Side, Star, Unit } from './game/types'
 import { type Settings, loadMatch, loadSettings, saveSettings } from './save/save'
 import { Items, Offer, REMOVER } from './ui/Items'
 import { LevelUp } from './ui/LevelUp'
@@ -92,6 +92,7 @@ export function App() {
 
 const nothing = () => {}
 const NO_UNITS: Unit[] = []
+const sidesOf = ({ a, b }: Fight, players: Player[]): Record<Side, string> => ({ a: nameOf(players[a]), b: b === null ? '야생' : nameOf(players[b]) })
 /** 싸우는 유닛 수. 쓰러지거나 되살아나면 바뀐다. */
 const aliveIn = (log: BattleLog) => [...log.units.values()].filter((u) => u.alive).length
 const SHOWCASE: Unit[] = [[0, 2], [0, 5], [1, 0], [1, 3], [2, 5], [2, 2], [3, 4], [3, 0]].map(([row, col], i) => ({
@@ -179,6 +180,8 @@ function Game({ match, view, saveFailed, dispatch, settings, onSettings, openSet
     setBegan(own)
     // 구경하다가 전투가 시작되면 내 전투를 보여 준다.
     if (own) setViewing(0)
+    // 구경하다가 끝나면 기록이 내 전투로 돌아오므로 이름도 되돌린다.
+    else if (began) setNames(sidesOf(began, match.players))
   }
   const [fought, setFought] = useState(fight)
   if (fought !== fight) {
@@ -187,7 +190,7 @@ function Game({ match, view, saveFailed, dispatch, settings, onSettings, openSet
     setSelected(null)
     if (fight) {
       setLog(null)
-      setNames({ a: nameOf(match.players[fight.a]), b: fight.b === null ? '야생' : nameOf(match.players[fight.b]) })
+      setNames(sidesOf(fight, match.players))
     }
   }
   const mine = viewing === 0 || match.players[viewing].place !== null
@@ -211,7 +214,9 @@ function Game({ match, view, saveFailed, dispatch, settings, onSettings, openSet
     setHovered(null)
   }
   const give = (index: number, t: Target | null) => {
-    const u = unitOf(t)
+    // 싸우는 우리 편에 놓으면 보드 유닛으로 보내 거절 이유를 알린다.
+    const fighting = own && fight === own && t?.on === 'fighter' && log?.units.get(t.id)?.side === 'a'
+    const u = fighting ? me.units.find((x) => x.pos.zone === 'board') : unitOf(t)
     if (!mine || !u || u.uid < 0) return
     send(index === REMOVER ? { t: 'unequip', uid: u.uid } : { t: 'equip', item: index, uid: u.uid })
     setPicked(null)
@@ -233,6 +238,7 @@ function Game({ match, view, saveFailed, dispatch, settings, onSettings, openSet
         target: { on: 'unit' as const, id: u.uid },
         label: `${nameAt(u.defId, u.star)}, ${u.pos.zone === 'board' ? '보드' : '벤치'}`,
       })),
+    ...foes.map((u) => ({ target: { on: 'unit' as const, id: u.uid }, label: `${nameAt(u.defId, u.star)}, 야생` })),
   ]
 
   useEffect(() => {
