@@ -1,5 +1,5 @@
 import json from './credits.json'
-import { UNITS } from './units'
+import { RATTATA, UNITS } from './units'
 
 const LICENSES: Record<string, string> = {
   'CC_BY-NC_4': 'CC BY-NC 4.0',
@@ -16,7 +16,7 @@ export interface Credit {
 }
 
 /** 그림 제작자와 이용 조건. credits.json 은 tools/roster/sheets.mjs 가 만든다. */
-export const CREDITS: Credit[] = UNITS.map((u) => {
+export const CREDITS: Credit[] = [...UNITS, RATTATA].map((u) => {
   const by = (json as unknown as Record<string, [author: string, license: string][]>)[u.names[2]]
   return {
     defId: u.id,

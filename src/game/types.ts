@@ -167,6 +167,8 @@ export interface Player {
   items: ItemId[]
   shop: (string | null)[]
   locked: boolean
+  /** 아이템 라운드에 고를 수 있는 것. 고르면 없어진다. */
+  offer?: VitaminId[]
   lastOpponent: number | null
   place: number | null
 }
@@ -249,5 +251,6 @@ export type Command =
   | { t: 'toggleLock' }
   | { t: 'combine'; a: number; b: number }
   | { t: 'equip'; item: number; uid: number }
+  | { t: 'pick'; index: number }
 
 export type Outcome = { ok: true; state: MatchState } | { ok: false; reason: string }

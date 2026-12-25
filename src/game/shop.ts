@@ -21,12 +21,12 @@ function weighted<T>(xs: readonly T[], weight: (x: T) => number, rng: Rng): T | 
   return xs.findLast((x) => weight(x) > 0)
 }
 
-/** old를 풀에 돌려놓고 새로 진열한 칸을 풀에서 뺀다. */
-export function rollShop(level: number, pool: Pool, old: Shop, rng: Rng): { shop: Shop; pool: Pool } {
+/** old를 풀에 돌려놓고 새로 진열한 칸을 풀에서 뺀다. done은 3성을 만들어 더 필요 없는 계열이다. */
+export function rollShop(level: number, pool: Pool, old: Shop, rng: Rng, done: ReadonlySet<string> = new Set()): { shop: Shop; pool: Pool } {
   const left = { ...pool }
   for (const id of old) if (id) left[id]++
   const shop = Array.from({ length: CONFIG.shopSize }, () => {
-    const stocked = UNITS.filter((u) => left[u.id] > 0)
+    const stocked = UNITS.filter((u) => left[u.id] > 0 && !done.has(u.id))
     const costs = [...new Set(stocked.map((u) => u.cost))]
     const cost = weighted(costs, (c) => CONFIG.odds[level - 1][c - 1], rng)
     const def = weighted(stocked.filter((u) => u.cost === cost), (u) => left[u.id], rng)

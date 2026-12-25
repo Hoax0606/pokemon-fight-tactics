@@ -7,7 +7,7 @@ test('수입은 기본, 이자, 연속 보너스의 합이다', () => {
   expect(income(5, 59, 0)).toBe(10)
   expect(income(5, 100, 0)).toBe(10)
   expect(income(5, 9, 0)).toBe(5)
-  expect(income(5, 0, -5)).toBe(8)
+  expect(income(5, 0, -5)).toBe(7)
   expect(income(5, 0, 12)).toBe(8)
   expect(income(5, 0, 1)).toBe(5)
 })

@@ -1,13 +1,13 @@
 import { CONFIG, roundKind } from '../data/config'
 import { VITAMINS } from '../data/items'
-import { unitDef, wildTeam } from '../data/units'
+import { UNITS, unitDef, wildTeam } from '../data/units'
 import { simulate } from './battle/sim'
 import { gainXp, income, lossDamage, nextStreak } from './economy'
 import { combine, equip } from './items'
 import { Rng } from './rng'
 import { type Pool, newPool, rollShop } from './shop'
-import type { BoardPos, Command, Fight, MatchState, Outcome, Player, Side, Unit } from './types'
-import { addUnit, copies, moveUnit, samePos, sellPrice } from './units'
+import type { BoardPos, Command, Fight, MatchState, Outcome, Player, Side, Unit, VitaminId } from './types'
+import { addUnit, copies, maxed, mergeAll, moveUnit, samePos, sellPrice } from './units'
 
 const reject = (reason: string): Outcome => ({ ok: false, reason })
 
@@ -17,14 +17,16 @@ export function createMatch(seed: number, aiNames: string[]): MatchState {
   const names = aiNames.length === 7 ? [null, ...aiNames] : aiNames
   let pool = newPool()
   const players = names.map((ai, id): Player => {
-    const rolled = rollShop(1, pool, [], rng)
+    const first = rng.pick(UNITS.filter((u) => u.cost === 1 && pool[u.id] > 0)).id
+    const rolled = rollShop(1, { ...pool, [first]: pool[first] - 1 }, [], rng)
     pool = rolled.pool
     return {
       id, human: ai === null, ai, hp: CONFIG.startHp, gold: income(1, 0, 0), level: 1, xp: 0, streak: 0,
-      units: [], items: [], shop: rolled.shop, locked: false, lastOpponent: null, place: null,
+      units: [{ uid: id + 1, defId: first, star: 1, items: [], pos: { zone: 'bench', slot: 0 } }],
+      items: [], shop: rolled.shop, locked: false, lastOpponent: null, place: null,
     }
   })
-  return { version: 1, rng: rng.seed, nextUid: 1, round: 1, phase: 'prep', players, pool, fights: [] }
+  return { version: 1, rng: rng.seed, nextUid: names.length + 1, round: 1, phase: 'prep', players, pool, fights: [] }
 }
 
 /** 플레이어의 명령을 처리한다. 입력 상태는 바꾸지 않는다. */
@@ -44,7 +46,7 @@ export function apply(state: MatchState, playerId: number, cmd: Command): Outcom
       if (!defId) return reject('빈 상점 칸입니다')
       const { cost } = unitDef(defId)
       if (me.gold < cost) return reject('골드가 부족합니다')
-      const added = addUnit(me.units, defId, state.nextUid)
+      const added = addUnit(me.units, defId, state.nextUid, !fighting)
       if (!added) return reject('벤치가 가득 찼습니다')
       return done(
         {
@@ -79,7 +81,7 @@ export function apply(state: MatchState, playerId: number, cmd: Command): Outcom
     case 'reroll': {
       if (me.gold < CONFIG.rerollCost) return reject('골드가 부족합니다')
       const rng = new Rng(state.rng)
-      const { shop, pool } = rollShop(me.level, state.pool, me.shop, rng)
+      const { shop, pool } = rollShop(me.level, state.pool, me.shop, rng, maxed(me.units))
       return done({ gold: me.gold - CONFIG.rerollCost, shop, locked: false }, { pool, rng: rng.seed })
     }
     case 'buyXp':
@@ -93,6 +95,11 @@ export function apply(state: MatchState, playerId: number, cmd: Command): Outcom
       const made = cmd.a !== cmd.b && a && b ? combine(a, b) : null
       if (!made) return reject('합칠 수 없는 아이템입니다')
       return done({ items: [...me.items.filter((_, i) => i !== cmd.a && i !== cmd.b), made] })
+    }
+    case 'pick': {
+      const item = me.offer?.[cmd.index]
+      if (!item) return reject('고를 수 없는 아이템입니다')
+      return done({ items: [...me.items, item], offer: undefined })
     }
     case 'equip': {
       const item = me.items[cmd.item]
@@ -187,7 +194,7 @@ function settle(state: MatchState): MatchState {
         p.streak = nextStreak(p.streak, won)
         p.lastOpponent = foe
         if (won) p.gold += CONFIG.winGold
-      } else if (won && rng.float() < CONFIG.dropChance) {
+      } else if (won) {
         const count = rng.float() < CONFIG.dropSecondChance ? 2 : 1
         p.items = [...p.items, ...Array.from({ length: count }, () => rng.pick(VITAMINS))]
       }
@@ -214,6 +221,11 @@ function settle(state: MatchState): MatchState {
   return over ? { ...settled, phase: 'over' } : nextRound(settled)
 }
 
+function offerItems(rng: Rng): VitaminId[] {
+  const left = [...VITAMINS]
+  return Array.from({ length: CONFIG.offerSize }, () => left.splice(rng.int(left.length), 1)[0])
+}
+
 function nextRound(state: MatchState): MatchState {
   const rng = new Rng(state.rng)
   const round = state.round + 1
@@ -221,9 +233,16 @@ function nextRound(state: MatchState): MatchState {
   const players = state.players.map((p) => {
     if (p.place !== null) return p
     const { level, xp } = gainXp(p.level, p.xp, CONFIG.autoXp)
+    // 전투 중에 사 둔 유닛은 여기서 합쳐진다.
+    const { units, spareItems } = mergeAll(p.units)
     let shop = p.shop
-    if (!p.locked) ({ shop, pool } = rollShop(level, pool, p.shop, rng))
-    return { ...p, level, xp, shop, locked: false, gold: p.gold + income(round, p.gold, p.streak) }
+    if (!p.locked) ({ shop, pool } = rollShop(level, pool, p.shop, rng, maxed(units)))
+    // 아이템 라운드에 고르지 않았으면 첫 번째를 준다.
+    const items = [...p.items, ...spareItems, ...(p.offer?.slice(0, 1) ?? [])]
+    const next: Player = { ...p, level, xp, units, items, shop, locked: false, gold: p.gold + income(round, p.gold, p.streak) }
+    delete next.offer
+    if (roundKind(round) === 'item') next.offer = offerItems(rng)
+    return next
   })
   return { ...state, rng: rng.seed, round, phase: 'prep', players, pool, fights: [] }
 }

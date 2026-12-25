@@ -19,8 +19,8 @@ export const CONFIG = {
   interestPer: 10,
   interestMax: 5,
   winGold: 1,
-  /** 연속 횟수별 골드. 마지막 값이 상한이다. [임시] */
-  streakGold: [0, 0, 1, 1, 2, 3],
+  /** 연속 횟수별 골드. 마지막 값이 상한이다. 롤토체스와 같다 (2026-12-25 확인) */
+  streakGold: [0, 0, 1, 1, 1, 2, 3],
   /** 롤토체스 시즌 19와 같다 (2026-12-24 확인) */
   xpToNext: [2, 2, 6, 10, 20, 36, 60, 68, 68],
   /** 레벨별 코스트 1~5 등장 확률(%). 롤토체스와 같다 (2026-12-24 확인) */
@@ -57,8 +57,10 @@ export const CONFIG = {
   overtimeSeconds: 15, // [임시]
   overtimeMult: 2, // [임시]
   prepSeconds: 30, // [임시]
-  dropChance: 0.6, // [임시]
-  dropSecondChance: 0.2, // [임시]
+  /** 야생을 이기면 하나는 반드시 나오고, 이 확률로 하나 더 나온다. [임시] */
+  dropSecondChance: 0.2,
+  /** 아이템 라운드에 보여 주는 수. 하나를 고른다. */
+  offerSize: 3,
   aiMistake: 0.15, // [임시]
 }
 

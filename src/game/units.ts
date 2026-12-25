@@ -42,29 +42,43 @@ export function freeSlot(units: Unit[]): number | null {
   return null
 }
 
-/** 유닛을 벤치에 넣고 가능한 만큼 승급한다. 넣을 자리가 없으면 null. */
+/** 같은 계열, 같은 별이 셋이면 하나로 합친다. 더 합칠 것이 없을 때까지 한다. */
+export function mergeAll(units: Unit[]): { units: Unit[]; spareItems: ItemId[] } {
+  let all = units
+  const spareItems: ItemId[] = []
+  for (const defId of new Set(units.map((u) => u.defId)))
+    for (const star of [1, 2] as Star[])
+      for (;;) {
+        const same = all.filter((u) => u.defId === defId && u.star === star)
+        if (same.length < 3) break
+        const keep = same.find((u) => u.pos.zone === 'board') ?? same[0]
+        const used = [keep, ...same.filter((u) => u !== keep)].slice(0, 3)
+        const items = used.flatMap((u) => u.items)
+        spareItems.push(...items.slice(CONFIG.maxItems))
+        const merged: Unit = { ...keep, star: (star + 1) as Star, items: items.slice(0, CONFIG.maxItems) }
+        all = all.filter((u) => u === keep || !used.includes(u)).map((u) => (u === keep ? merged : u))
+      }
+  return { units: all, spareItems }
+}
+
+/** 유닛을 벤치에 넣고 승급한다. 전투 중(merge가 false)에는 넣기만 한다. 넣을 자리가 없으면 null. */
 export function addUnit(
   units: Unit[],
   defId: string,
   uid: number,
+  merge = true,
 ): { units: Unit[]; spareItems: ItemId[] } | null {
   const slot = freeSlot(units)
+  if (slot === null && !merge) return null
   // 벤치가 가득 차면 -1번 칸에 잠시 두고, 승급으로 사라질 때만 받는다.
-  let all: Unit[] = [...units, { uid, defId, star: 1, items: [], pos: { zone: 'bench', slot: slot ?? -1 } }]
-  const spareItems: ItemId[] = []
-  for (const star of [1, 2] as Star[]) {
-    const same = all.filter((u) => u.defId === defId && u.star === star)
-    if (same.length < 3) break
-    const keep = same.find((u) => u.pos.zone === 'board') ?? same[0]
-    const used = [keep, ...same.filter((u) => u !== keep)].slice(0, 3)
-    const items = used.flatMap((u) => u.items)
-    spareItems.push(...items.slice(CONFIG.maxItems))
-    const merged: Unit = { ...keep, star: (star + 1) as Star, items: items.slice(0, CONFIG.maxItems) }
-    all = all.filter((u) => u === keep || !used.includes(u)).map((u) => (u === keep ? merged : u))
-  }
-  if (slot === null && all.some((u) => u.uid === uid)) return null
-  return { units: all, spareItems }
+  const all: Unit[] = [...units, { uid, defId, star: 1, items: [], pos: { zone: 'bench', slot: slot ?? -1 } }]
+  if (!merge) return { units: all, spareItems: [] }
+  const merged = mergeAll(all)
+  return slot === null && merged.units.some((u) => u.uid === uid) ? null : merged
 }
+
+/** 3성을 만들어 상점에 더 나올 필요가 없는 계열 */
+export const maxed = (units: Unit[]): Set<string> => new Set(units.filter((u) => u.star === 3).map((u) => u.defId))
 
 const within = (n: number, size: number) => Number.isInteger(n) && n >= 0 && n < size
 

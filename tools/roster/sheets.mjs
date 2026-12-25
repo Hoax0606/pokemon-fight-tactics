@@ -4,7 +4,16 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { chromium } from 'playwright-core'
 
 const at = (path) => new URL(path, import.meta.url)
-const lines = JSON.parse(await readFile(at('season1.json'), 'utf8'))
+const anim = (name, w, h, frames) => [name, { file: `${name}-Anim.png`, w, h, frames }]
+// 상점에 없고 야생으로만 나온다.
+const RATTATA = {
+  names: ['꼬렛'],
+  mons: [{
+    name: '꼬렛', folder: '0019', by: [['CHUNSOFT', 'Unspecified']],
+    anims: Object.fromEntries([anim('Idle', 32, 32, 8), anim('Walk', 48, 40, 7), anim('Attack', 64, 72, 10), anim('Hurt', 56, 56, 2)]),
+  }],
+}
+const lines = [...JSON.parse(await readFile(at('season1.json'), 'utf8')), RATTATA]
 // 원거리 포켓몬은 공격할 때 앞으로 뛰어나가지 않게 그림을 제자리로 당긴다. 사거리를 바꾸면 다시 실행한다.
 const units = await readFile(at('../../src/data/units.ts'), 'utf8')
 const far = new Set([...units.matchAll(/'([^']+)', 'far'/g)].flatMap((m) => m[1].split(' ').map((form) => form.split(':')[1])))

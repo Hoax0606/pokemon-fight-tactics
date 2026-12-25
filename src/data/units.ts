@@ -102,7 +102,18 @@ export const UNITS: UnitDef[] = SEASON.map(([id, cost, types, line, reach]) => {
   }
 })
 
-const BY_ID = new Map(UNITS.map((u) => [u.id, u]))
+/** 처음 야생 라운드에만 나온다. 누구나 이기도록 약하다. */
+export const RATTATA: UnitDef = {
+  id: 'rattata',
+  names: ['꼬렛', '꼬렛', '꼬렛'],
+  dex: ['0019', '0019', '0019'],
+  types: ['normal'],
+  cost: 1,
+  stats: { hp: 150, atk: 12, def: 0, spAtk: 100, spDef: 0, atkSpeed: 0.6, manaStart: 0, manaMax: 60, range: 1 },
+  skill: { name: '몸통박치기', mana: 60, text: '대상에게 물리 피해 {p20}', steps: [{ aim: 'target', physical: 20 }] },
+}
+
+const BY_ID = new Map([...UNITS, RATTATA].map((u) => [u.id, u]))
 
 export function unitDef(id: string): UnitDef {
   const def = BY_ID.get(id)
@@ -110,12 +121,12 @@ export function unitDef(id: string): UnitDef {
   return def
 }
 
-/** 야생 라운드 상대. 처음 3라운드는 코스트 1만 나온다. [임시] */
+/** 야생 라운드 상대. 처음 3라운드는 꼬렛만 나온다. [임시] */
 export function wildTeam(round: number): Unit[] {
   const c = cycle(round)
   const count = c === 0 ? round : Math.min(CONFIG.maxLevel, 3 + c)
   const maxCost = Math.min(5, 1 + c)
-  const choices = UNITS.filter((u) => u.cost <= maxCost)
+  const choices = c === 0 ? [RATTATA] : UNITS.filter((u) => u.cost <= maxCost)
   return Array.from({ length: count }, (_, i) => ({
     uid: -(i + 1),
     defId: choices[(round + i * 3) % choices.length].id,

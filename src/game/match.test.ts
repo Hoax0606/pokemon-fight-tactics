@@ -56,7 +56,7 @@ test('새 판은 8명이 상점과 첫 수입을 받고 시작한다', () => {
 })
 
 test('구매하면 골드를 내고 벤치에 유닛이 생기며 상점 칸이 빈다', () => {
-  const s = make({ gold: 10 })
+  const s = make({ gold: 10, units: [] })
   const id = s.players[0].shop[2]!
   const { me } = ok(s, { t: 'buy', slot: 2 })
   expect(me.gold).toBe(10 - unitDef(id).cost)

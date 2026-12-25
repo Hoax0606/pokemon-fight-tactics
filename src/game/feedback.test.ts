@@ -1,0 +1,112 @@
+// 직접 해 보고 정한 규칙 (2026-12-25)
+import { expect, test } from 'vitest'
+import { CONFIG } from '../data/config'
+import { VITAMINS } from '../data/items'
+import { UNITS, unitDef, wildTeam } from '../data/units'
+import { simulate } from './battle/sim'
+import { income } from './economy'
+import { advance, apply, createMatch } from './match'
+import { Rng } from './rng'
+import { newPool, rollShop } from './shop'
+import type { MatchState, Player, Pos, Star, Unit } from './types'
+import { copies } from './units'
+
+const AIS = ['1', '2', '3', '4', '5', '6', '7']
+const A = UNITS[0].id
+const bench = (slot: number): Pos => ({ zone: 'bench', slot })
+const cell = (col: number): Pos => ({ zone: 'board', row: 0, col })
+const unit = (uid: number, pos: Pos, star: Star = 1, defId = A): Unit => ({ uid, defId, star, items: [], pos })
+const at = (round: number, patch: Partial<Player>): MatchState => {
+  const s = createMatch(1, AIS)
+  return { ...s, round, nextUid: 500, players: s.players.map((p) => (p.id === 0 ? { ...p, ...patch } : p)) }
+}
+
+test('모두 1코스트 한 마리를 벤치에 두고 시작한다', () => {
+  for (const p of createMatch(4, AIS).players) {
+    expect(p.units).toMatchObject([{ star: 1, pos: bench(0) }])
+    expect(unitDef(p.units[0].defId).cost).toBe(1)
+  }
+})
+
+test('처음 세 라운드의 야생은 꼬렛뿐이고, 상점에는 나오지 않는다', () => {
+  for (const round of [1, 2, 3]) expect(wildTeam(round).map((u) => unitDef(u.defId).names[0])).toEqual(Array(round).fill('꼬렛'))
+  expect(newPool()[wildTeam(1)[0].defId]).toBeUndefined()
+})
+
+test('어떤 포켓몬이든 혼자서 세 라운드의 꼬렛을 이긴다', () => {
+  for (const def of UNITS)
+    for (const round of [1, 2, 3])
+      for (const row of [0, 3])
+        for (let seed = 0; seed < 5; seed++) {
+          const mine = [unit(1, { zone: 'board', row, col: (seed * 2) % 7 }, 1, def.id)]
+          expect(simulate({ units: mine }, { units: wildTeam(round) }, seed, false).winner, `${def.id} ${round} ${row} ${seed}`).toBe('a')
+        }
+})
+
+test('전투 중에 산 세 번째 유닛은 준비 단계가 되어야 합쳐진다', () => {
+  const fight = advance(at(4, { gold: 50, level: 1, units: [unit(1, cell(3)), unit(2, bench(0))], shop: [A, null, null, null, null] }))
+  const r = apply(fight, 0, { t: 'buy', slot: 0 })
+  if (!r.ok) throw new Error(r.reason)
+  expect(r.state.players[0].units.map((u) => u.star)).toEqual([1, 1, 1])
+  expect(advance(r.state).players[0].units).toMatchObject([{ uid: 1, star: 2, pos: cell(3) }])
+})
+
+test('전투 중에는 벤치가 가득 차면 합쳐질 유닛도 사지 못한다', () => {
+  const full = Array.from({ length: CONFIG.benchSize }, (_, i) => unit(i + 2, bench(i), 1, i < 2 ? A : UNITS[i].id))
+  const fight = advance(at(4, { gold: 50, level: 1, units: [unit(1, cell(3), 1, UNITS[20].id), ...full], shop: [A, null, null, null, null] }))
+  expect(apply(fight, 0, { t: 'buy', slot: 0 }).ok).toBe(false)
+})
+
+test('미뤄 둔 승급이 여럿이면 모두 한다', () => {
+  const units = [unit(1, bench(0), 2), unit(2, bench(1), 2), ...[2, 3, 4].map((n) => unit(n + 1, bench(n)))]
+  expect(advance(at(6, { units })).players[0].units).toMatchObject([{ defId: A, star: 3 }])
+})
+
+test('3성을 가진 계열은 상점에 나오지 않는다', () => {
+  const only = Object.fromEntries(UNITS.map((u) => [u.id, u.id === A || u.id === UNITS[1].id ? 20 : 0]))
+  for (let seed = 0; seed < 30; seed++) expect(rollShop(5, only, [], new Rng(seed), new Set([A])).shop).not.toContain(A)
+  const s = at(6, { gold: 50, units: [unit(1, bench(0), 3)] })
+  const pool = { ...Object.fromEntries(UNITS.map((u) => [u.id, 0])), [A]: 20, [UNITS[1].id]: 5 }
+  const r = apply({ ...s, pool }, 0, { t: 'reroll' })
+  if (!r.ok) throw new Error(r.reason)
+  expect(r.state.players[0].shop).not.toContain(A)
+})
+
+test('연승과 연패 골드는 롤토체스와 같다: 2~4번 1, 5번 2, 6번부터 3', () => {
+  expect([0, 1, 2, 3, 4, 5, 6, 9].map((n) => income(9, 0, n) - CONFIG.income)).toEqual([0, 0, 1, 1, 1, 2, 3, 3])
+  expect(income(9, 0, -5)).toBe(income(9, 0, 5))
+})
+
+test('야생을 이기면 아이템을 반드시 받는다', () => {
+  const s = at(1, {})
+  for (let rng = 0; rng < 20; rng++)
+    for (const p of advance(advance({ ...s, rng })).players) expect(p.items.length).toBeGreaterThanOrEqual(1)
+})
+
+test('아이템 라운드에는 서로 다른 셋 가운데 하나를 고른다', () => {
+  let s = advance(advance(at(5, { hp: 100 })))
+  expect(s.round).toBe(6)
+  const offer = s.players[0].offer!
+  expect(new Set(offer).size).toBe(3)
+  expect(offer.every((v) => VITAMINS.includes(v))).toBe(true)
+  expect(apply(s, 0, { t: 'pick', index: 3 }).ok).toBe(false)
+  const r = apply(s, 0, { t: 'pick', index: 1 })
+  if (!r.ok) throw new Error(r.reason)
+  expect(r.state.players[0].items).toEqual([...s.players[0].items, offer[1]])
+  expect(apply(r.state, 0, { t: 'pick', index: 0 }).ok).toBe(false)
+  // 고르지 않고 넘어가면 첫 번째를 받는다.
+  const before = s.players[0].items.length
+  s = advance(s)
+  expect(s.players[0].items.slice(before)).toEqual([offer[0]])
+  expect(s.players[0].offer).toBeUndefined()
+})
+
+test('시작 유닛도 풀에서 나온 것이라 유닛 총수가 맞는다', () => {
+  const s = createMatch(9, AIS)
+  const sum = { ...s.pool }
+  for (const p of s.players) {
+    for (const id of p.shop) if (id) sum[id]++
+    for (const u of p.units) sum[u.defId] += copies(u)
+  }
+  expect(sum).toEqual(newPool())
+})

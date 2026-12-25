@@ -5,7 +5,7 @@ import { CONFIG, cycle, roundKind } from './config'
 import { CREDITS } from './credits'
 import { ITEM_NAMES, VITAMINS, VITAMIN_STATS, itemName } from './items'
 import { SYNERGIES } from './synergies'
-import { UNITS, unitDef, wildTeam } from './units'
+import { RATTATA, UNITS, unitDef, wildTeam } from './units'
 
 test('등장 확률은 레벨마다 합이 100이다', () => {
   expect(CONFIG.odds).toHaveLength(CONFIG.maxLevel)
@@ -71,7 +71,7 @@ test('별이 오르면 진화하고, 더 진화할 수 없으면 그대로다', 
 })
 
 test('모든 유닛에 그림 제작자와 이용 조건이 있다', () => {
-  expect(CREDITS.map((c) => c.defId).sort()).toEqual(UNITS.map((u) => u.id).sort())
+  expect(CREDITS.map((c) => c.defId).sort()).toEqual([...UNITS, RATTATA].map((u) => u.id).sort())
   for (const c of CREDITS) {
     expect(c.authors.length, c.defId).toBeGreaterThan(0)
     expect(c.license, c.defId).toBeTruthy()

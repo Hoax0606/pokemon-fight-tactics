@@ -14,10 +14,12 @@ const unit = (pos: Pos, defId = UNITS[0].id, star: Star = 1): Unit => ({ uid: ui
 const front = (n: number, star: Star = 1): Unit[] =>
   Array.from({ length: n }, (_, i) => unit({ zone: 'board', row: 0, col: i }, strong[i % strong.length].id, star))
 
-/** 플레이어를 고친 준비 단계. 풀은 보유 유닛에 맞춘다. */
+/** 플레이어를 고친 준비 단계. 시작 유닛은 풀에 돌려놓고 빈손에서 시작한다. */
 function at(round: number, patch: (p: Player) => Partial<Player> = () => ({}), names = AIS): MatchState {
   const s = createMatch(3, names)
-  return { ...s, round, players: s.players.map((p) => ({ ...p, ...patch(p) })) }
+  const pool = { ...s.pool }
+  for (const p of s.players) for (const u of p.units) pool[u.defId]++
+  return { ...s, round, pool, players: s.players.map((p) => ({ ...p, units: [], ...patch(p) })) }
 }
 const stock = (s: MatchState) => {
   const sum = { ...s.pool }
@@ -101,7 +103,7 @@ test('야생은 이겨야 아이템이 나오고 연승을 바꾸지 않는다',
       else expect(p).toMatchObject({ items: [], hp: 100 - 3 })
     }
   }
-  const expected = CONFIG.dropChance * (1 + CONFIG.dropSecondChance)
+  const expected = 1 + CONFIG.dropSecondChance
   expect(Math.abs(drops / 160 - expected)).toBeLessThan(0.2)
 })
 

@@ -133,6 +133,7 @@ export function decide(view: AiView, p: Personality, rng: Rng): Command | null {
   const { me } = view
   const main = mainTypes(me, p)
   const reserve = me.hp <= DANGER_HP ? 0 : p.saveGold
+  if (me.offer) return { t: 'pick', index: 0 }
   return (
     buy(me, main, Math.min(reserve, 10), rng) ??
     spend(me, p, reserve) ??
