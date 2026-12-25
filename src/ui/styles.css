@@ -235,6 +235,9 @@ kbd { font: inherit; font-size: 12px; padding: 0 5px; border: 1px solid currentC
 :is(.info, .card-tip) dd { margin: 0; font-weight: 700; }
 .skill { font-size: 12.5px; line-height: 1.4; }
 .skill h3 { font-size: 14px; color: var(--gold); }
+.skill h3 em { margin-left: 4px; padding: 0 6px; border-radius: 3px; background: var(--gold); color: #1c1405; font-size: 12px; font-style: normal; }
+.skill .ultimate { margin-top: 6px; padding-top: 6px; border-top: 1px solid #ffffff2e; }
+.skill .ultimate b { color: var(--gold); }
 .equipped { margin-top: 6px; padding-top: 6px; border-top: 1px solid rgb(255 255 255 / 0.18); font-size: 12px; color: #c3d8d1; }
 .equipped b { color: #fff; }
 .sell { margin-top: 6px; font-size: 12px; color: #c3d8d1; }

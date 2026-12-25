@@ -8,7 +8,8 @@ import { TYPE_COLORS } from './art'
 import { type At, Particles, type ParticlesApi } from './Particles'
 import type { UnitView } from './player'
 import { SkillFx, type SkillFxApi } from './SkillFx'
-import { SCENES, windUp } from './skillScenes'
+import { windUp } from './skillScenes'
+import { sceneOf, targetsOf } from './ultimateScenes'
 import { calm } from './UnitSprite'
 
 export interface EffectsApi {
@@ -35,17 +36,20 @@ export function Effects({ max, world, ref }: Props) {
   const skills = useRef<SkillFxApi>(null)
   const flash = useRef<THREE.MeshBasicMaterial>(null)
   const shake = useRef(0)
+  /** 번쩍임이 1초에 옅어지는 양 */
+  const fade = useRef(1)
   const queue = useRef<{ views: Map<number, UnitView> | null; list: { tick: number; run: () => void }[] }>({ views: null, list: [] })
 
   useImperativeHandle(ref, () => ({
     wind(v, seconds) {
-      if (v.alive) windUp(skills.current!, v.defId, v, seconds)
+      if (v.alive) windUp(skills.current!, sceneOf(v), v, seconds)
     },
     play(events, views, tick) {
       // 보는 전투가 바뀌면 앞 전투의 장면은 버린다.
       if (queue.current.views !== views) {
         queue.current = { views, list: [] }
         skills.current!.clear()
+        flash.current!.opacity = shake.current = 0
       }
       const { list } = queue.current
       for (let i = list.length - 1; i >= 0; i--) if (list[i].tick <= tick) list.splice(i, 1)[0].run()
@@ -57,6 +61,7 @@ export function Effects({ max, world, ref }: Props) {
           if (!calm.matches) {
             flash.current!.color.set(TYPE_COLORS[type])
             flash.current!.opacity = 0.45
+            fade.current = 1
             shake.current = 0.16
           }
           continue
@@ -66,14 +71,14 @@ export function Effects({ max, world, ref }: Props) {
         if (!v) continue
         const def = unitDef(v.defId)
         const main = def.types[0]
+        const scene = sceneOf(v)
         if (e.k === 'attack') {
           const target = views.get(e.target)
           if (!target) continue
           if (def.stats.range > 1) p.shoot(chest(v), chest(target), main, 7, 0.22)
           else if (!e.miss) p.burst(chest(target), main, 5, 0.7)
-        } else if (e.k === 'cast' && SCENES[v.defId]) {
-          const scene = SCENES[v.defId]
-          const targets = e.targets.flatMap((id) => views.get(id) ?? [])
+        } else if (e.k === 'cast' && scene) {
+          const targets = targetsOf(e, v, views)
           const draw = e.again && scene.again ? scene.again : scene.hit
           draw({
             fx: skills.current!,
@@ -82,7 +87,14 @@ export function Effects({ max, world, ref }: Props) {
             allies: targets.filter((t) => t.side === v.side),
             after: (seconds, run) => void list.push({ tick: e.t + seconds * CONFIG.tickRate, run }),
           })
-          if (scene.shake && !calm.matches) shake.current = Math.max(shake.current, scene.shake)
+          if (calm.matches) continue
+          if (scene.shake) shake.current = Math.max(shake.current, scene.shake)
+          // 힘을 모으는 동안 맵이 어두워지고, 터질 때 기술 색으로 번쩍인다.
+          if (scene.flash) {
+            flash.current!.color.set(e.again ? TYPE_COLORS[scene.flash] : '#0d0a1e')
+            flash.current!.opacity = e.again ? 0.5 : 0.7
+            fade.current = e.again ? 1 : 0.25
+          }
         } else if (e.k === 'cast') {
           p.burst(chest(v), main, 12, 1.1)
           for (const id of e.targets) {
@@ -98,7 +110,7 @@ export function Effects({ max, world, ref }: Props) {
   }))
 
   useFrame(({ clock }, dt) => {
-    if (flash.current!.opacity > 0) flash.current!.opacity = Math.max(0, flash.current!.opacity - dt)
+    if (flash.current!.opacity > 0) flash.current!.opacity = Math.max(0, flash.current!.opacity - dt * fade.current)
     flash.current!.visible = flash.current!.opacity > 0
     shake.current = Math.max(0, shake.current - dt * 0.4)
     world.current?.position.set(Math.sin(clock.elapsedTime * 55) * shake.current, 0, 0)
@@ -106,7 +118,7 @@ export function Effects({ max, world, ref }: Props) {
   return (
     <>
       <mesh rotation-x={-Math.PI / 2} position-y={0.02}>
-        <planeGeometry args={[14.6, 12]} />
+        <planeGeometry args={[60, 60]} />
         <meshBasicMaterial ref={flash} transparent opacity={0} depthWrite={false} />
       </mesh>
       <SkillFx ref={skills} />

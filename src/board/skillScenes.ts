@@ -1,3 +1,4 @@
+import type { TypeId } from '../game/types'
 import { HEX_WIDTH } from './coords'
 import type { At } from './Particles'
 import type { UnitView } from './player'
@@ -6,7 +7,7 @@ import type { Palette, Shape, SkillFxApi } from './SkillFx'
 /** 기술이 터지기 전에 힘을 모으는 시간(초) */
 export const WIND = 0.4
 
-type Fx = Pick<SkillFxApi, 'add'>
+export type Fx = Pick<SkillFxApi, 'add'>
 export interface Cast {
   fx: Fx
   me: UnitView
@@ -27,21 +28,23 @@ export interface Scene {
   again?: (c: Cast) => void
   /** 화면을 흔드는 세기 */
   shake?: number
+  /** hit 에서 맵이 어두워지고, again 에서 이 색으로 번쩍인다. */
+  flash?: TypeId
   /** 맞지 않는 동안 공중에 떠 있는다. */
   jump?: boolean
 }
 
-const PI = Math.PI
+export const PI = Math.PI
 /** 땅에서 y 만큼 위 */
-const p = (v: { x: number; z: number }, y = 0.5, dx = 0, dz = 0): At => ({ x: v.x + dx, y, z: v.z + dz })
-const floor = (v: { x: number; z: number }) => p(v, 0.02)
-const near = (v: { x: number; z: number }, r: number, y = 0.5): At => p(v, y, (Math.random() * 2 - 1) * r, (Math.random() * 2 - 1) * r)
+export const p = (v: { x: number; z: number }, y = 0.5, dx = 0, dz = 0): At => ({ x: v.x + dx, y, z: v.z + dz })
+export const floor = (v: { x: number; z: number }) => p(v, 0.02)
+export const near = (v: { x: number; z: number }, r: number, y = 0.5): At => p(v, y, (Math.random() * 2 - 1) * r, (Math.random() * 2 - 1) * r)
 const gap = (a: UnitView, b: UnitView) => Math.hypot(a.x - b.x, a.z - b.z)
-const times = (n: number, run: (i: number) => void) => {
+export const times = (n: number, run: (i: number) => void) => {
   for (let i = 0; i < n; i++) run(i)
 }
 /** 가운데에서 i번째 방향으로 r 만큼 */
-const round = (v: { x: number; z: number }, i: number, n: number, r: number, y = 0.5): At => p(v, y, Math.cos((i / n) * 2 * PI) * r, Math.sin((i / n) * 2 * PI) * r)
+export const round = (v: { x: number; z: number }, i: number, n: number, r: number, y = 0.5): At => p(v, y, Math.cos((i / n) * 2 * PI) * r, Math.sin((i / n) * 2 * PI) * r)
 /** 주 대상 쪽으로, 가장 먼 적보다 beyond 만큼 더 뻗은 끝. 광선이 맞은 적 앞에서 끊기지 않게 한다. */
 const through = (me: UnitView, foes: UnitView[], beyond: number): At | null => {
   const [main] = foes
@@ -53,19 +56,19 @@ const hexes = (n: number) => HEX_WIDTH * 2 * n + 1
 
 // ── 여러 기술이 함께 쓰는 조각 ─────────────────────────
 
-const impact = (fx: Fx, v: UnitView, color: Palette, w: number, delay = 0) => {
+export const impact = (fx: Fx, v: UnitView, color: Palette, w: number, delay = 0) => {
   fx.add('burst', color, p(v), { delay, life: 0.32, w })
   fx.add('ring', color, floor(v), { delay, life: 0.4, w: w * 1.15 })
 }
-const guard = (fx: Fx, v: UnitView, color: Palette, w = 1.8) => fx.add('dome', color, p(v, 0.6), { life: 0.7, w, h: w })
-const rise = (fx: Fx, v: UnitView, shape: Shape, color: Palette, n = 3) => {
+export const guard = (fx: Fx, v: UnitView, color: Palette, w = 1.8) => fx.add('dome', color, p(v, 0.6), { life: 0.7, w, h: w })
+export const rise = (fx: Fx, v: UnitView, shape: Shape, color: Palette, n = 3) => {
   if (!v.alive) return
   times(n, (i) => {
     const x = (i - (n - 1) / 2) * 0.5
     fx.add(shape, color, p(v, 0.4, x, 0.2), { delay: i * 0.08, life: 0.7, w: 1, to: p(v, 1.5, x, 0.2) })
   })
 }
-const weaken = (fx: Fx, v: UnitView, color: Palette) => {
+export const weaken = (fx: Fx, v: UnitView, color: Palette) => {
   if (!v.alive) return
   times(2, (i) => {
     const x = i ? 0.45 : -0.45
@@ -73,13 +76,13 @@ const weaken = (fx: Fx, v: UnitView, color: Palette) => {
   })
 }
 /** 활 모양이 대상 한가운데를 지나게 벤다. */
-const cut = (fx: Fx, v: UnitView, color: Palette, o: { w: number; turn: number; delay?: number; life?: number }) =>
+export const cut = (fx: Fx, v: UnitView, color: Palette, o: { w: number; turn: number; delay?: number; life?: number }) =>
   fx.add('slash', color, p(v, 0.5 - Math.cos(o.turn) * o.w * 0.38, Math.sin(o.turn) * o.w * 0.38), { life: 0.28, ...o })
 /** 위를 보는 그림을 from 에서 to 쪽으로 돌리는 각도 */
 const toward = (from: UnitView, to: UnitView) => Math.atan2(from.x - to.x, from.z - to.z)
-const drain = (fx: Fx, from: UnitView, to: UnitView, color: Palette, n = 5, delay = 0.1) =>
+export const drain = (fx: Fx, from: UnitView, to: UnitView, color: Palette, n = 5, delay = 0.1) =>
   times(n, (i) => fx.add('orb', color, near(from, 0.4), { delay: delay + i * 0.06, life: 0.45, w: 0.4, to: p(to, 0.6), arc: 0.6 + (i % 3) * 0.3 }))
-const rocks = (fx: Fx, v: UnitView, color: Palette, n: number, delay = 0) =>
+export const rocks = (fx: Fx, v: UnitView, color: Palette, n: number, delay = 0) =>
   times(n, () => {
     const at = near(v, 0.6, 0.1)
     fx.add('rock', color, at, { delay, life: 0.45 + Math.random() * 0.25, w: 0.28 + Math.random() * 0.3, to: near(at, 0.9, 0.1), arc: 0.9 + Math.random() * 0.8 })
@@ -893,8 +896,7 @@ export const SCENES: Record<string, Scene> = {
 }
 
 /** 기술을 쓰기 seconds 초 전에 힘을 모은다. */
-export function windUp(fx: Fx, id: string, me: UnitView, seconds: number): void {
-  const scene = SCENES[id]
+export function windUp(fx: Fx, scene: Scene | undefined, me: UnitView, seconds: number): void {
   if (!scene) return
   if (scene.wind) return scene.wind(fx, me, seconds)
   fx.add('charge', scene.color, p(me, 0.7), { life: seconds, w: 1.4 })

@@ -2,7 +2,7 @@ import { EFFECT, SYNERGIES } from '../../data/synergies'
 import { unitDef } from '../../data/units'
 import { ROWS, distance } from '../hex'
 import type { Hex, SkillStep, Source } from '../types'
-import { starScale } from '../units'
+import { skillOf, starScale } from '../units'
 import { aimAt, aimsAtFoes } from './aim'
 import { DEBUFFS, type Fighter, type Sim, seconds } from './sim'
 
@@ -11,7 +11,7 @@ import { DEBUFFS, type Fighter, type Sim, seconds } from './sim'
  * scale은 위력 배율, extraRadius는 적을 맞히는 기술의 추가 범위다.
  */
 export function castSkill(s: Sim, src: Fighter, scale: number, extraRadius: number): void {
-  runSkill(s, src, unitDef(src.defId).skill.steps, scale, extraRadius)
+  runSkill(s, src, skillOf(src).steps, scale, extraRadius)
 }
 
 export function runSkill(s: Sim, src: Fighter, steps: SkillStep[], scale: number, extraRadius: number): void {
@@ -71,13 +71,13 @@ function runStep(s: Sim, src: Fighter, dst: Fighter, step: SkillStep, scale: num
     return
   }
   const sick = s.has(dst, 'poison')
-  const special = (n: number) => n * (s.statOf(src, 'spAtk') / 100) * starScale(src.star) * scale
+  const special = (n: number) => n * (s.statOf(src, 'spAtk') / 100) * starScale(src.star, unitDef(src.defId).cost) * scale
   // 지금 공격력에 별 배율이 이미 들어 있다.
   const physical = (n: number) => n * (s.statOf(src, 'atk') / unitDef(src.defId).stats.atk) * scale
   const { pierce = 0, thorns, onHit } = step
   const source: Source = { from: src.id, cause: 'skill' }
-  // 범위가 넓어져 여럿을 때려도 한 번만 뛴다.
-  if (step.move && !order) relocate(s, src, dst, step)
+  // 범위가 넓어져 여럿을 때려도 한 번만 뛴다. 적 전체를 옮기는 기술만 하나씩 옮긴다.
+  if (step.move && (!order || step.aim === 'allFoes')) relocate(s, src, dst, step)
   const own = (step.ofMaxHp ?? 0) * src.maxHp + (step.plusDef ?? 0) * s.statOf(src, 'def')
   const hurt = physical(step.physical ?? 0) + own * scale
   if (step.steal) s.steal(src, dst, key, step.steal)

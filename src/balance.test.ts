@@ -1,9 +1,10 @@
-import { test } from 'vitest'
+import { expect, test } from 'vitest'
 import { PERSONALITIES } from './ai/personalities'
 import { CONFIG, roundKind } from './data/config'
 import { UNITS, unitDef } from './data/units'
 import { simulate } from './game/battle/sim'
 import { createMatch } from './game/match'
+import { Rng } from './game/rng'
 import type { BattleSetup, Player, Unit } from './game/types'
 import { playAiTurns, proceed } from './session'
 
@@ -50,27 +51,66 @@ test.runIf(GAMES)('밸런스 표', { timeout: 600_000 }, () => {
   }
 })
 
-// AI 는 4 · 5코스트를 잘 안 쓴다. 같은 동료 넷에 한 마리만 바꿔 같은 코스트끼리 모두 붙여 본다.
-test.runIf(GAMES)('맞대결 표', { timeout: 600_000 }, () => {
-  // 타입이 하나뿐인 둘을 겹쳐 놓아 시너지가 거의 켜지지 않게 한다.
-  const mates = ['blastoise', 'blastoise', 'porygon-z', 'porygon-z']
-  const side = (id: string): BattleSetup => ({
-    units: [id, ...mates].map((defId, i): Unit => {
-      const melee = unitDef(defId).stats.range === 1
-      return { uid: i + 1, defId, star: 2, items: [], pos: { zone: 'board', row: melee ? 0 : 3, col: i + 1 } }
-    }),
-  })
-  for (const cost of [1, 2, 3, 4, 5]) {
-    const ids = UNITS.filter((u) => u.cost === cost && !mates.includes(u.id)).map((u) => u.id)
-    const score = new Map(ids.map((id) => [id, [] as number[]]))
-    for (const a of ids)
-      for (const b of ids)
-        for (let seed = 0; a !== b && seed < 10; seed++) {
-          const { winner } = simulate(side(a), side(b), seed)
-          score.get(a)!.push(winner === 'a' ? 1 : 0)
-          score.get(b)!.push(winner === 'b' ? 1 : 0)
+// 롤토체스처럼 4코스트 3성은 불리한 판도 자주 뒤집고, 5코스트 3성은 거의 언제나 이긴다.
+test.runIf(GAMES).each([[4, 45, 80], [5, 90, 100]])('%i코스트 3성이 낀 다섯은 2성 여덟을 %i~%i% 이긴다', { timeout: 600_000 }, (cost, low, high) => {
+  const rows = UNITS.filter((u) => u.cost === cost).map((u) => {
+    const fights = Array.from({ length: GAMES }, (_, k) => {
+      const rng = new Rng(k * 31 + 7)
+      const side = (size: number, hero?: string): BattleSetup => {
+        const pool = UNITS.map((x) => x.id).filter((id) => id !== hero)
+        const cells = Array.from({ length: 14 }, (_, i) => i)
+        const rest = cells.map((i) => i + 14)
+        const draw = <T>(xs: T[]) => xs.splice(rng.int(xs.length), 1)[0]
+        return {
+          units: Array.from({ length: size }, (_, i): Unit => {
+            const defId = hero && !i ? hero : draw(pool)
+            const cell = draw(unitDef(defId).stats.range === 1 ? cells : rest)
+            return { uid: i + 1, defId, star: hero && !i ? 3 : 2, items: [], pos: { zone: 'board', row: Math.floor(cell / 7), col: cell % 7 } }
+          }),
         }
+      }
+      const foe = side(8)
+      return simulate(side(5, u.id), foe, k)
+    })
+    const won = fights.filter((f) => f.winner === 'a')
+    return { name: u.names[2], rate: (won.length / GAMES) * 100, secs: won.length ? mean(won.map((f) => f.ticks)) / CONFIG.tickRate : 0 }
+  })
+  console.log(`${cost}코스트 3성: ${rows.map((r) => `${r.name} ${r.rate.toFixed(0)}% ${r.secs.toFixed(0)}초`).join(', ')}`)
+  const total = mean(rows.map((r) => r.rate))
+  expect(total).toBeGreaterThanOrEqual(low)
+  expect(total).toBeLessThanOrEqual(high)
+})
+
+// AI 는 4 · 5코스트를 잘 안 쓴다. 똑같은 두 팀에서 한 마리만 바꿔 같은 코스트끼리 모두 붙여 본다.
+// 동료를 고정하면 그 동료와 맞는지만 재게 되므로, 판마다 동료와 자리를 무작위로 바꾼다.
+// 판 수가 적으면 우연히 벗어난다. 80판 이상으로 잰다.
+test.runIf(GAMES).each([4, 6])('맞대결 승률은 동료 %i마리일 때 모두 35~65%다', { timeout: 600_000 }, (size) => {
+  const bad: string[] = []
+  for (const cost of [1, 2, 3, 4, 5]) {
+    const ids = UNITS.filter((u) => u.cost === cost).map((u) => u.id)
+    const score = new Map(ids.map((id) => [id, [] as number[]]))
+    ids.forEach((one, i) => ids.slice(i + 1).forEach((two, j) => {
+      for (let k = 0; k < GAMES; k++) {
+        const rng = new Rng(size * 1e8 + cost * 1e7 + i * 1e5 + j * 1e3 + k)
+        const cols = [0, 1, 2, 3, 4, 5, 6]
+        const pool = UNITS.filter((u) => u.id !== one && u.id !== two && u.cost <= Math.max(3, cost)).map((u) => u.id)
+        const draw = <T>(xs: T[]) => xs.splice(rng.int(xs.length), 1)[0]
+        const mine = draw(cols)
+        const mates = Array.from({ length: size }, () => [draw(pool), draw(cols)] as const)
+        const side = (id: string): BattleSetup => ({
+          units: [[id, mine] as const, ...mates].map(([defId, col], n): Unit => ({
+            uid: n + 1, defId, star: k % 2 ? 2 : 1, items: [], pos: { zone: 'board', row: unitDef(defId).stats.range === 1 ? 0 : 3, col },
+          })),
+        })
+        const [a, b] = k % 4 > 1 ? [two, one] : [one, two]
+        const { winner } = simulate(side(a), side(b), k)
+        score.get(a)!.push(winner === 'a' ? 1 : 0)
+        score.get(b)!.push(winner === 'b' ? 1 : 0)
+      }
+    }))
     const rows = [...score].map(([id, xs]) => [unitDef(id).names[2], mean(xs) * 100] as const).sort((a, b) => b[1] - a[1])
     console.log(`${cost}코스트 맞대결 승률: ${rows.map(([name, rate]) => `${name} ${rate.toFixed(0)}%`).join(', ')}`)
+    bad.push(...rows.filter(([, rate]) => rate < 35 || rate > 65).map(([name, rate]) => `${name} ${rate.toFixed(0)}%`))
   }
+  expect(bad).toEqual([])
 })

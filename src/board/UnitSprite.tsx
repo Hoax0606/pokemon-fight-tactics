@@ -4,13 +4,14 @@ import * as THREE from 'three'
 import { CONFIG } from '../data/config'
 import { unitDef } from '../data/units'
 import type { ItemId, VitaminId } from '../game/types'
+import { skillOf } from '../game/units'
 import { ITEM_COLORS } from './art'
 import { sameSpot } from './coords'
 import { type UnitView, sizeOf } from './player'
 import { type Cell, frameAt, sheetOf, unitSize } from './sheets'
-import { SCENES } from './skillScenes'
 import { cellGeometry, isOpaque, setCell, textureOf } from './sprites'
 import { STATUS_ORDER, statusMaterial } from './statusIcons'
+import { sceneOf } from './ultimateScenes'
 
 /** 카메라가 내려다보는 각도만큼 그림을 눕혀 정면을 보게 한다. */
 export const CAMERA_TILT = 0.94
@@ -192,7 +193,7 @@ export function UnitSprite({ view, now, selected = false, onPointerDown, onHover
     g.visible = fade > 0 && drawn > 0
     g.position.set(view.x, 0, view.z)
     const s = view.scale * fade
-    const lift = SCENES[defId]?.jump && view.statuses.has('invuln') ? JUMP : 0
+    const lift = sceneOf(view)?.jump && view.statuses.has('invuln') ? JUMP : 0
     air.current += (lift - air.current) * (calm.matches ? 1 : Math.min(1, dt * 9))
     m.scale.set(s * drawn * drawn, s * Math.sqrt(drawn), s)
     m.position.set(0, air.current + 0.06 + FLOAT * Math.sin(CAMERA_TILT), 0.3 + FLOAT * Math.cos(CAMERA_TILT))
@@ -212,7 +213,7 @@ export function UnitSprite({ view, now, selected = false, onPointerDown, onHover
     const u = bars.uniforms
     u.uHp.value = view.hp / view.maxHp
     u.uShield.value = view.shield / view.maxHp
-    u.uMana.value = view.mana / def.stats.manaMax
+    u.uMana.value = view.mana / skillOf(view).mana
   })
 
   // 앞뒤 유닛이 겹치면 앞의 유닛만 가리킨다. 가려진 쪽이 벗어난 다음에 올라오도록 순서를 지킨다.

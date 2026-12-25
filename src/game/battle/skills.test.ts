@@ -1,9 +1,10 @@
 import { expect, test } from 'vitest'
-import { SKILLS } from '../../data/skills'
+import { SKILLS, ULTIMATES } from '../../data/skills'
 import { EFFECT, SYNERGIES } from '../../data/synergies'
 import { UNITS, unitDef } from '../../data/units'
 import { distance } from '../hex'
 import { skillText } from '../skillText'
+import { skillOf } from '../units'
 import type { Aim, SkillStep, Unit } from '../types'
 import { Sim, seconds } from './sim'
 import { castSkill, runSkill } from './skills'
@@ -31,7 +32,7 @@ const use = (s: Sim, steps: SkillStep[], id = 0) => runSkill(s, s.fighters[id], 
 
 test('설명에 적힌 수치는 실제 단계의 수치와 같다', () => {
   const numbers = (list: number[]) => [...new Set(list)].sort((a, b) => a - b)
-  for (const u of UNITS) {
+  for (const u of [...UNITS, ...UNITS.flatMap((x) => (x.ultimate ? [{ id: `${x.id} 3성`, skill: x.ultimate }] : []))]) {
     const shown = [...u.skill.text.matchAll(/\{[ps](\d+)\}/g)].map((m) => Number(m[1]))
     const real = u.skill.steps
       .flatMap((x) => {
@@ -240,7 +241,7 @@ test('헤비봄버는 자신의 최대 체력만큼 아프다', () => {
   const s = duel(team('golurk'))
   const src = s.fighters[0]
   s.useSkill(src, 1)
-  expect(lost(s, 1)).toBeCloseTo(src.maxHp * 0.25)
+  expect(lost(s, 1)).toBeCloseTo(src.maxHp * SKILLS.golurk.steps[0].ofMaxHp!)
   expect(src.shield).toBeGreaterThan(0)
 })
 
@@ -352,8 +353,9 @@ test('도우미는 가장 센 아군 둘만 돕는다', () => {
   b.stats.spAtk = 200
   use(s, skill('magearna'))
   expect([weak, a, b].map((f) => f.mods.length > 0)).toEqual([false, true, true])
-  expect(s.statOf(a, 'atk')).toBeCloseTo(117)
-  expect(s.statOf(b, 'spAtk')).toBeCloseTo(260)
+  const [atk, spAtk] = SKILLS.magearna.steps[0].mods!
+  expect(s.statOf(a, 'atk')).toBeCloseTo(90 * (1 + atk.mult!))
+  expect(s.statOf(b, 'spAtk')).toBeCloseTo(200 * (1 + spAtk.mult!))
 })
 
 test('바디프레스는 방어가 높을수록 아프다', () => {
@@ -403,9 +405,9 @@ test('게으름피우기는 3초에 걸쳐, 희망사항은 2초 뒤에 회복�
   slow.fighters[0].hp = 1
   slow.useSkill(slow.fighters[0], 1)
   wait(slow, 1.1)
-  expect(slow.fighters[0].hp - 1).toBeCloseTo(260 / 3)
+  expect(slow.fighters[0].hp - 1).toBeCloseTo(SKILLS.slowbro.steps[0].heal!)
   wait(slow, 2)
-  expect(slow.fighters[0].hp - 1).toBeCloseTo(260)
+  expect(slow.fighters[0].hp - 1).toBeCloseTo(SKILLS.slowbro.steps[0].heal! * 3)
 
   const wish = duel(team('sylveon', MELEE, MELEE, MELEE, MELEE))
   const [src, a, b, c, late] = wish.fighters
@@ -493,7 +495,7 @@ test('번개펀치 동안 공격이 더 아프고 기력이 차지 않는다', (
   dst.hp = dst.maxHp = 1e5
   s.cast(src)
   s.attack(src, dst)
-  expect(damages(s, dst.id).some((d) => Math.abs(d - 70) < 0.01)).toBe(true)
+  expect(damages(s, dst.id).some((d) => Math.abs(d - SKILLS.electivire.steps[0].onHit!.special) < 0.01)).toBe(true)
   expect(src.mana).toBe(0)
   wait(s, 5.1)
   s.attack(src, dst)
@@ -748,7 +750,7 @@ test('섀도스틸은 공격력을 빼앗기 전의 힘으로 때린다', () => 
   const s = duel(team('marshadow'))
   s.fighters[1].hp = s.fighters[1].maxHp = 1e5
   s.useSkill(s.fighters[0], 1)
-  expect(lost(s, 1)).toBeCloseTo(380)
+  expect(lost(s, 1)).toBeCloseTo(SKILLS.marshadow.steps[0].physical!)
 })
 
 test('뿌리박기는 나중에 다가온 적도 묶고 때린다', () => {
@@ -816,4 +818,41 @@ test('희망사항은 쓴 유닛이 쓰러져도 회복할 때 사건을 낸다'
   s.fighters[1].hp = 1
   wait(s, 2.1)
   expect(s.events.filter((e) => e.k === 'cast' && e.again)).toHaveLength(1)
+})
+
+test('5코스트는 3성이 되면 강화된 기술로 적 전체를 때린다', () => {
+  const fives = UNITS.filter((u) => u.cost === 5)
+  expect(Object.keys(ULTIMATES).sort()).toEqual(fives.map((u) => u.id).sort())
+  for (const { id } of fives) {
+    const hurt = () => {
+      const s = duel(team([id, 3]), team(MELEE, MELEE, MELEE, MELEE, MELEE, MELEE, MELEE, MELEE))
+      const foes = s.fighters.slice(1)
+      for (const f of foes) f.hp = f.maxHp = 1e6
+      s.useSkill(s.fighters[0], 1)
+      wait(s, 4.5)
+      return foes.filter((f) => f.hp < f.maxHp).length
+    }
+    expect(hurt(), id).toBe(8)
+    expect(skillOf({ defId: id, star: 2 }), id).toBe(SKILLS[id])
+  }
+})
+
+test('강화된 배대뒤치기는 적을 모두 뒤로 던지고 자리가 겹치지 않는다', () => {
+  const s = duel(team(['pangoro', 3]), team(MELEE, MELEE, MELEE, MELEE))
+  const before = s.fighters.slice(1).map((f) => f.at.r)
+  for (const f of s.fighters.slice(1)) f.hp = f.maxHp = 1e6
+  s.useSkill(s.fighters[0], 1)
+  wait(s, 1.5)
+  s.fighters.slice(1).forEach((f, i) => expect(f.at.r).toBeLessThan(before[i]))
+  expect(violations([...s.events, { t: s.tick, k: 'end', winner: 'draw' }])).toEqual([])
+})
+
+test('힘을 모으는 강화된 기술을 써도 물 시너지의 기력은 찬다', () => {
+  const after = (star: 2 | 3) => {
+    const s = new Sim(team(['palkia', star], 'blastoise'), team(MELEE), 1)
+    s.cast(s.fighters[0])
+    return s.fighters[0].mana
+  }
+  expect(after(2)).toBeGreaterThan(0)
+  expect(after(3)).toBe(after(2))
 })

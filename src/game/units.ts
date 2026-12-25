@@ -1,29 +1,37 @@
 import { CONFIG } from '../data/config'
 import { unitDef } from '../data/units'
 import { itemStats } from './items'
-import type { ItemId, Pos, Star, Stats, Unit } from './types'
+import type { Cost, ItemId, Pos, Skill, Star, Stats, Unit } from './types'
 
 export const copies = (u: Unit): number => CONFIG.starCopies[u.star - 1]
 export const sellPrice = (u: Unit): number => unitDef(u.defId).cost * copies(u)
 
 /** 별에 따른 HP, 공격, 기술 위력 배율 */
-export const starScale = (star: Star): number =>
-  star === 1 ? 1 : star === 2 ? CONFIG.starMult : CONFIG.starMult * CONFIG.starMult
+export const starScale = (star: Star, cost: Cost): number =>
+  star === 1 ? 1 : star === 2 ? CONFIG.starMult : CONFIG.star3Mult[cost - 1]
+
+/** 이 별에서 쓰는 기술 */
+export function skillOf({ defId, star }: Pick<Unit, 'defId' | 'star'>): Skill {
+  const { skill, ultimate } = unitDef(defId)
+  return star === 3 && ultimate ? ultimate : skill
+}
 
 /** 별과 아이템까지 반영해 전투를 시작할 때의 능력치 */
 export function unitStats({ defId, star, items }: Unit): Stats {
-  const { stats } = unitDef(defId)
+  const { stats, cost } = unitDef(defId)
   const item = itemStats(items)
-  const scale = starScale(star)
+  const scale = starScale(star, cost)
+  const manaMax = skillOf({ defId, star }).mana
   return {
     ...stats,
+    manaMax,
     hp: stats.hp * scale + item.hp,
     atk: stats.atk * scale + item.atk,
     def: stats.def + item.def,
     spAtk: stats.spAtk + item.spAtk,
     spDef: stats.spDef + item.spDef,
     atkSpeed: stats.atkSpeed * (1 + item.atkSpeed),
-    manaStart: Math.min(stats.manaMax, stats.manaStart + item.mana),
+    manaStart: Math.min(manaMax, stats.manaStart + item.mana),
   }
 }
 

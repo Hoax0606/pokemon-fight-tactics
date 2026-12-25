@@ -44,6 +44,8 @@ export const CONFIG = {
   lossBase: [0, 2, 3, 4, 5, 6, 8],
 
   starMult: 1.8, // [임시]
+  /** 코스트별 3성 배율. 모으기 어려운 4 · 5코스트는 훨씬 세다. [임시] */
+  star3Mult: [3.24, 3.24, 3.24, 6, 8],
   critChance: 0.25, // [임시]
   critMult: 1.4, // [임시]
   manaPerAttack: 10, // [임시]

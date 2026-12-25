@@ -90,8 +90,11 @@ export function UnitInfo({ unit, fighter, log, canSell, foe = false }: Props) {
         ))}
       </dl>
       <div className="skill">
-        <h3>{def.skill.name}</h3>
+        <h3>
+          {def.skill.name} {def.ultimate && unit.star === 3 && <em>강화</em>}
+        </h3>
         <p>{skillText(whole)}</p>
+        {def.ultimate && unit.star < 3 && <p className="ultimate"><b>3성이 되면</b> (기력 {def.ultimate.mana}) {skillText({ ...whole, star: 3 })}</p>}
       </div>
       {unit.items.length > 0 && (
         <ul className="equipped" aria-label="장착한 아이템">

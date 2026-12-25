@@ -130,6 +130,8 @@ export interface Skill {
 }
 
 export interface UnitDef {
+  /** 3성일 때 skill 대신 쓰는 강화된 기술. 5코스트에만 있다 */
+  ultimate?: Skill
   id: string
   /** 별 1, 2, 3일 때의 이름 */
   names: [string, string, string]

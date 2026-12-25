@@ -1,6 +1,6 @@
 import type { Cost, TypeId, Unit, UnitDef } from '../game/types'
 import { CONFIG, cycle } from './config'
-import { SKILLS } from './skills'
+import { SKILLS, ULTIMATES } from './skills'
 
 type Reach = 'near' | 'far'
 
@@ -99,6 +99,7 @@ export const UNITS: UnitDef[] = SEASON.map(([id, cost, types, line, reach]) => {
       range: melee ? 1 : 4,
     },
     skill,
+    ultimate: ULTIMATES[id],
   }
 })
 
