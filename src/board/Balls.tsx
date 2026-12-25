@@ -8,7 +8,7 @@ import { CAMERA_TILT } from './UnitSprite'
 const MAX = 20
 const [W, H] = [14, 18]
 /** 도트 볼. 열린 볼은 위쪽 반을 들어 올리고 사이를 빛으로 채운다. */
-function ballTexture(open: boolean): THREE.Texture {
+export function ballTexture(open: boolean): THREE.Texture {
   const canvas = Object.assign(document.createElement('canvas'), { width: W, height: H })
   const ctx = canvas.getContext('2d')!
   if (open) {

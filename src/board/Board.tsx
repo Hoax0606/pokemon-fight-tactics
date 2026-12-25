@@ -15,6 +15,7 @@ import { type EntranceKind, type Stage, comeOutAll, outTime } from './entrance'
 import { BattlePlayer, STANDING, type UnitView } from './player'
 import { Effects, type EffectsApi } from './Effects'
 import { Field } from './Field'
+import { Interest, type InterestProps } from './Interest'
 import { AutoScale, QUALITY, pixelRatio } from './quality'
 import { warmUp } from './sprites'
 import { CAMERA_TILT, UnitSprite, calm } from './UnitSprite'
@@ -61,6 +62,8 @@ export interface BoardProps {
   abroad?: boolean
   /** 상대 맵에서 막 돌아왔다. 보드의 유닛이 볼에서 나온다. */
   returned?: boolean
+  /** 보드 옆 받침대로 보여 줄 이자 */
+  interest?: InterestProps
   onDone: () => void
   /** 양옆에서 패널이 가리는 폭(px) */
   side?: number
@@ -139,7 +142,7 @@ interface Drag {
   y: number
 }
 
-type IdleProps = Omit<BoardProps, 'speed' | 'quality' | 'onDone' | 'onLog' | 'onResult' | 'onStage' | 'entrance' | 'abroad' | 'side' | 'own' | 'pad'> & { side: number; pad: Pad }
+type IdleProps = Omit<BoardProps, 'speed' | 'quality' | 'onDone' | 'onLog' | 'onResult' | 'onStage' | 'entrance' | 'abroad' | 'interest' | 'side' | 'own' | 'pad'> & { side: number; pad: Pad }
 
 function Idle({ units, foes = NONE, room, fight, selected, onMove, onSelect, onHover, onDrag, onDropOut, tip, pointed, side, pad, returned }: IdleProps) {
   const { camera, gl, size } = useThree()
@@ -340,7 +343,7 @@ function Resolution({ quality, onChange }: { quality: Settings['quality']; onCha
   return null
 }
 
-export default function Board({ fight, own = fight, speed, quality, onDone, onResult, entrance, onStage, abroad = false, side = 236, pad = NO_PAD, onLog, ...rest }: BoardProps) {
+export default function Board({ fight, own = fight, speed, quality, onDone, onResult, entrance, onStage, abroad = false, interest, side = 236, pad = NO_PAD, onLog, ...rest }: BoardProps) {
   const [dpr, setDpr] = useState(1)
   const world = useRef<THREE.Group>(null)
   const effects = useRef<EffectsApi>(null)
@@ -362,6 +365,7 @@ export default function Board({ fight, own = fight, speed, quality, onDone, onRe
         <Resolution quality={quality} onChange={setDpr} />
         <group ref={world}>
           <Field fighting={!!fight} abroad={abroad} />
+          {interest && <Interest {...interest} />}
           <Idle fight={fight} side={side} pad={pad} {...rest} />
           {fight && own && <Battle fight={fight} own={own} speed={speed} paused={lost} effects={effects} onDone={onDone} onResult={onResult} entrance={entrance} onStage={onStage} pad={pad} onLog={onLog} onHover={rest.onHover} onSelect={rest.onSelect} tip={rest.tip} pointed={rest.pointed} side={side} />}
           <Effects key={quality} ref={effects} world={world} max={calm.matches ? QUALITY.low.particles : QUALITY[quality].particles} />

@@ -24,10 +24,10 @@ await step('툴팁', async () => {
 })
 await step('키보드 선택', async () => { await p.keyboard.press('Escape'); await p.getByRole('button', { name: /꼬부기.*보드/ }).focus({ timeout: 800 }); await p.keyboard.press('Enter'); await p.waitForTimeout(100); ok('키보드로 유닛 선택', (await p.locator('.info h2').innerText()).startsWith('꼬부기')) })
 await step('끌어서 판매', async () => {
-  const [before, gold] = [(await save()).players[0].units.length, +(await p.locator('.gold b').innerText())]
+  const [before, gold] = [(await save()).players[0].units.length, +(await p.locator('.gold > b').innerText())]
   await p.keyboard.press('Escape'); await p.mouse.move(622, 300); await p.mouse.down(); await p.mouse.move(640, 400, { steps: 3 }); await p.mouse.move(640, 650, { steps: 3 }); await p.waitForTimeout(80)
   ok('끄는 동안 판매 안내', await p.locator('.sell-zone').isVisible()); await p.mouse.up(); await p.waitForTimeout(150)
-  ok('상점에 놓으면 팔림', (await save()).players[0].units.length === before - 1 && +(await p.locator('.gold b').innerText()) > gold && !(await p.locator('.sell-zone').count()))
+  ok('상점에 놓으면 팔림', (await save()).players[0].units.length === before - 1 && +(await p.locator('.gold > b').innerText()) > gold && !(await p.locator('.sell-zone').count()))
   await load(team)
 })
 await step('끄는 중 E', async () => {

@@ -1,8 +1,10 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { type Stage, entranceOf } from './board/entrance'
+import type { Owner } from './board/Interest'
 import { roundKind } from './data/config'
 import { UNITS, unitDef, wildTeam } from './data/units'
 import type { BattleLog } from './game/battleLog'
+import { interest } from './game/economy'
 import { replay } from './game/match'
 import type { Player, Fight, Command, MatchState, Side, Star, Unit } from './game/types'
 import { type Settings, loadMatch, loadSettings, saveSettings } from './save/save'
@@ -10,6 +12,7 @@ import { Items, Offer, REMOVER } from './ui/Items'
 import { LevelUp } from './ui/LevelUp'
 import { Meter } from './ui/Meter'
 import { Players, nameOf } from './ui/Players'
+import { InterestTip } from './ui/InterestTip'
 import { ResultScreen, SettingsDialog } from './ui/Screens'
 import { Shop } from './ui/Shop'
 import { Synergies } from './ui/Synergies'
@@ -216,6 +219,10 @@ function Game({ match, view, saveFailed, dispatch, settings, onSettings, openSet
   const send = (cmd: Command) => dispatch({ t: 'cmd', cmd })
   /** 내 전투를 상대의 맵에서 하는 중 */
   const visiting = entrance === 'away' && stage !== 'leave' && stage !== 'go'
+  // 보이는 전투의 아래쪽과 위쪽 플레이어. 상대 맵으로 옮겨 가기 전에는 상대가 없다.
+  const [below, above] = seen ? [match.players[seen.a], seen === own && entrance === 'away' && !visiting ? null : seen.b === null ? null : match.players[seen.b]] : [shown, null]
+  const [saving, setSaving] = useState<{ owner: Owner; x: number; y: number } | null>(null)
+  const saver = saving && (saving.owner === 'mine' ? below : above)
   const foes = useMemo(() => (mine && match.phase === 'prep' && roundKind(match.round) === 'wild' ? wildTeam(match.round) : NO_UNITS), [mine, match.phase, match.round])
   const unitOf = (t: Target | null) => (t?.on === 'unit' && [...units, ...foes].find((u) => u.uid === t.id && !(fight && u.pos.zone === 'board'))) || null
   const fighterOf = (t: Target | null) => {
@@ -323,6 +330,11 @@ function Game({ match, view, saveFailed, dispatch, settings, onSettings, openSet
             onStage={setStage}
             abroad={own && seen === own ? visiting : !mine}
             returned={returned && mine}
+            interest={{
+              mine: interest(below.gold),
+              foe: above && interest(above.gold),
+              onHover: (owner, x, y) => setSaving(owner && { owner, x, y }),
+            }}
             onResult={() => dispatch({ t: 'result' })}
             onDone={() => dispatch({ t: 'finish' })}
           />
@@ -367,6 +379,7 @@ function Game({ match, view, saveFailed, dispatch, settings, onSettings, openSet
         <section ref={tip} className="info" id="unit-info" aria-label="유닛 정보" hidden={!about || dragging !== null}>
           {about && <UnitInfo unit={about} fighter={fighter ?? undefined} log={log} canSell={mine && !!unit && unit.uid >= 0} foe={!!unit && unit.uid < 0} />}
         </section>
+        {saving && saver && dragging === null && <InterestTip name={nameOf(saver)} gold={saver.gold} x={saving.x} y={saving.y} left={saving.owner === 'foe'} />}
         <div className="banner">
           {fight ? (
             <p>

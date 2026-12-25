@@ -6,6 +6,7 @@ import { interest, streakGold } from '../game/economy'
 import type { Command, Player, Unit } from '../game/types'
 import { copies, sellPrice, upgradeTo } from '../game/units'
 import { Coin, Icon, Portrait, Stars, TypeChip, reachOf } from './bits'
+import { InterestText } from './InterestTip'
 import { UnitInfo } from './UnitInfo'
 
 interface Props {
@@ -29,7 +30,6 @@ export function Shop({ me, send, selling }: Props) {
   const [over, setOver] = useState<number | null>(null)
   const max = me.level >= CONFIG.maxLevel
   const need = CONFIG.xpToNext[me.level - 1]
-  const saved = interest(me.gold)
   const streak = Math.abs(me.streak)
   const run = `${streak}${me.streak > 0 ? '연승' : '연패'}`
   return (
@@ -58,25 +58,11 @@ export function Shop({ me, send, selling }: Props) {
             </li>
           ))}
         </ol>
-        <p className="gold">
+        <Hint className="gold" label={`${me.gold}골드, 이자 ${interest(me.gold)}골드`} tip={<InterestText gold={me.gold} />}>
           <Coin />
-          <b key={me.gold} aria-label={`${me.gold}골드`}>{me.gold}</b>
-        </p>
+          <b key={me.gold}>{me.gold}</b>
+        </Hint>
         <div className="shop-icons">
-          <Hint
-            className="interest"
-            label={`이자 ${saved}골드`}
-            tip={
-              <>
-                <b>이자 +{saved}</b>
-                10골드를 모을 때마다 다음 라운드에 1골드를 더 받습니다. 최대 {CONFIG.interestMax}골드
-              </>
-            }
-          >
-            {Array.from({ length: CONFIG.interestMax }, (_, i) => (
-              <i key={i} data-on={i < saved}><Coin /></i>
-            ))}
-          </Hint>
           {streak >= 2 && (
             <Hint
               className={me.streak > 0 ? 'streak win' : 'streak lose'}

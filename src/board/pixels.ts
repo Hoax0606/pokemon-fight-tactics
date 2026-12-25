@@ -110,6 +110,21 @@ export function signSprite(): Sprite {
   return s
 }
 
+/** 이자 볼을 올려놓는 돌 받침대 */
+export function pedestalSprite(): Sprite {
+  const s = sprite(16, 11)
+  const [line, side, top, shine, hole, deep] = ['#7a5444', '#a89c98', '#d8d0c8', '#f4eee2', '#8c7f7a', '#6b5f5c'].map(s.ink)
+  // 둥근 윗면과 옆면. 한 줄씩 좌우로 줄어드는 만큼 깎는다.
+  const cut = [4, 2, 1, 0, 0, 0, 0, 0, 1, 2, 4]
+  cut.forEach((c, y) => line(c, y, 16 - c * 2, 1))
+  cut.slice(1, 10).forEach((c, y) => side(c + 1, y + 1, 14 - c * 2, 1))
+  ;[4, 2, 1, 1, 2, 4].forEach((c, y) => top(c + 1, y + 1, 14 - c * 2, 1))
+  shine(5, 1, 6, 1)
+  hole(5, 3, 6, 2)
+  deep(5, 3, 6, 1)
+  return s
+}
+
 // ── 건물 ─────────────────────────────────────────────
 
 interface House {
