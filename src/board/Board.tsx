@@ -18,6 +18,13 @@ import { AutoScale, QUALITY, pixelRatio } from './quality'
 import { warmUp } from './sprites'
 import { CAMERA_TILT, UnitSprite, calm } from './UnitSprite'
 
+/** 위아래에 떠 있는 상단 표시와 상점이 가리는 높이. 보드는 그 사이에 맞추고 맵은 화면 끝까지 그린다. */
+export interface Pad {
+  top: number
+  bottom: number
+}
+const NO_PAD: Pad = { top: 0, bottom: 0 }
+
 export interface BoardProps {
   units: Unit[]
   /** 곧 싸울 야생 포켓몬 */
@@ -37,12 +44,15 @@ export interface BoardProps {
   onHover?: (target: Target, on: boolean) => void
   /** 끌기 시작하면 유닛, 놓으면 null */
   onDrag?: (uid: number | null) => void
-  /** 보드 밖에 놓았다. */
-  onDropOut?: (uid: number, x: number, y: number) => void
+  /** 끌던 유닛을 놓을 때마다 부른다. 보드 위에 뜬 상점에 놓아 처리했으면 true */
+  onDropOut?: (uid: number, x: number, y: number) => boolean
   onLog?: (log: BattleLog) => void
   /** 설명 창과 그 창이 따라다닐 유닛 */
   tip?: React.RefObject<HTMLElement | null>
   pointed?: Target | null
+  /** 내 전투의 승부가 났을 때. 조금 뒤에 onDone 이 온다. */
+  onResult?: () => void
+  pad?: Pad
   onDone: () => void
   /** 양옆에서 패널이 가리는 폭(px) */
   side?: number
@@ -55,7 +65,7 @@ const CORNERS = [-1, 1].flatMap((s) => [
   new THREE.Vector3(s * 6.9, 0, BENCH_Z + 0.8),
 ])
 
-function FitCamera({ side }: { side: number }) {
+function FitCamera({ side, pad }: { side: number; pad: Pad }) {
   const { camera, size, invalidate } = useThree()
   useLayoutEffect(() => {
     const cam = camera as THREE.PerspectiveCamera
@@ -67,7 +77,11 @@ function FitCamera({ side }: { side: number }) {
       cam.updateMatrixWorld()
     }
     cam.fov = 26
-    cam.aspect = size.width / size.height
+    const inner = size.height - pad.top - pad.bottom
+    // 창 크기가 바뀔 때 R3F 가 비율을 덮어쓰지 않게 한다.
+    Object.assign(cam, { manual: true })
+    cam.clearViewOffset()
+    cam.aspect = size.width / inner
     cam.updateProjectionMatrix()
     const [ceiling, floor] = [0.98, -0.98]
     let [near, far, z] = [8, 90, 0.8]
@@ -82,8 +96,9 @@ function FitCamera({ side }: { side: number }) {
       else near = d
     }
     place(far, z)
+    cam.setViewOffset(size.width, inner, 0, -pad.top, size.width, size.height)
     invalidate()
-  }, [camera, size, side, invalidate])
+  }, [camera, size, side, pad, invalidate])
   return null
 }
 
@@ -99,13 +114,13 @@ const NONE: Unit[] = []
 
 /** 설명 창을 유닛 옆에 둔다. 오른쪽에 자리가 없으면 왼쪽에 둔다. */
 const spot = new THREE.Vector3()
-function follow(tip: HTMLElement, view: UnitView, camera: THREE.Camera, size: { width: number; height: number }, side: number): void {
+function follow(tip: HTMLElement, view: UnitView, camera: THREE.Camera, size: { width: number; height: number }, side: number, pad: Pad): void {
   spot.set(view.x, 0.06, view.z - 0.5).project(camera)
   const x = ((spot.x + 1) / 2) * size.width
   const y = ((1 - spot.y) / 2) * size.height
   const [w, h] = [tip.offsetWidth, tip.offsetHeight]
   const left = x + TIP_GAP + w > size.width - side ? x - TIP_GAP - w : x + TIP_GAP
-  const top = Math.max(8, Math.min(size.height - h - 8, y - h / 2))
+  const top = Math.max(pad.top + 8, Math.min(size.height - pad.bottom - h - 8, y - h / 2))
   tip.style.translate = `${Math.round(left)}px ${Math.round(top)}px`
 }
 const TIP_GAP = 44
@@ -116,9 +131,9 @@ interface Drag {
   y: number
 }
 
-type IdleProps = Omit<BoardProps, 'speed' | 'quality' | 'onDone' | 'onLog' | 'side' | 'own'> & { side: number }
+type IdleProps = Omit<BoardProps, 'speed' | 'quality' | 'onDone' | 'onLog' | 'onResult' | 'side' | 'own' | 'pad'> & { side: number; pad: Pad }
 
-function Idle({ units, foes = NONE, room, fight, selected, onMove, onSelect, onHover, onDrag, onDropOut, tip, pointed, side }: IdleProps) {
+function Idle({ units, foes = NONE, room, fight, selected, onMove, onSelect, onHover, onDrag, onDropOut, tip, pointed, side, pad }: IdleProps) {
   const { camera, gl, size } = useThree()
   const shown = useMemo(() => units.filter((u) => !fight || u.pos.zone === 'bench'), [units, fight])
   const views = useMemo(() => new Map([...shown.map((u) => [u.uid, viewOfUnit(u)] as const), ...foes.map((u) => [u.uid, viewOfFoe(u)] as const)]), [shown, foes])
@@ -128,7 +143,7 @@ function Idle({ units, foes = NONE, room, fight, selected, onMove, onSelect, onH
   latest.current = { views, shown, fight, onMove, onSelect, onDrag, onDropOut }
   useFrame(() => {
     const view = pointed?.on === 'unit' && views.get(pointed.id)
-    if (tip?.current && view) follow(tip.current, view, camera, size, side)
+    if (tip?.current && view) follow(tip.current, view, camera, size, side, pad)
   })
 
   useEffect(() => {
@@ -171,7 +186,7 @@ function Idle({ units, foes = NONE, room, fight, selected, onMove, onSelect, onH
       const unit = shown.find((u) => u.uid === drag.uid)
       reset()
       if (!moved) onSelect({ on: 'unit', id: drag.uid })
-      else if (!p) onDropOut?.(drag.uid, e.clientX, e.clientY)
+      else if (onDropOut?.(drag.uid, e.clientX, e.clientY)) setDrag(null)
       else if (to && unit && onMove && !samePos(unit.pos, to)) onMove(drag.uid, to)
       setDrag(null)
     }
@@ -234,13 +249,16 @@ interface BattleProps extends Pick<BoardProps, 'onHover' | 'onSelect' | 'onLog' 
   paused: boolean
   effects: React.RefObject<EffectsApi | null>
   onDone: () => void
+  onResult?: () => void
+  pad: Pad
 }
 
-function Battle({ fight, own, speed, paused, effects, onDone, onHover, onSelect, onLog, tip, pointed, side }: BattleProps) {
+function Battle({ fight, own, speed, paused, effects, onDone, onResult, pad, onHover, onSelect, onLog, tip, pointed, side }: BattleProps) {
   const { camera, size } = useThree()
   const home = useMemo(() => new BattlePlayer(own.result.events), [own])
   const player = useMemo(() => (fight === own ? home : new BattlePlayer(fight.result.events).seek(home.tick)), [fight, own, home])
   const finished = useRef(false)
+  const told = useRef(false)
   useEffect(() => onLog?.(player.log), [player, onLog])
   useFrame((_, dt) => {
     if (paused) return
@@ -253,7 +271,11 @@ function Battle({ fight, own, speed, paused, effects, onDone, onHover, onSelect,
       }
     }
     const view = pointed?.on === 'fighter' && player.views.get(pointed.id)
-    if (tip?.current && view) follow(tip.current, view, camera, size, side)
+    if (tip?.current && view) follow(tip.current, view, camera, size, side, pad)
+    if (home.over && !told.current) {
+      told.current = true
+      onResult?.()
+    }
     if (home.done && !finished.current) {
       finished.current = true
       onLog?.(home.log)
@@ -291,7 +313,7 @@ function Resolution({ quality, onChange }: { quality: Settings['quality']; onCha
   return null
 }
 
-export default function Board({ fight, own = fight, speed, quality, onDone, side = 236, onLog, ...rest }: BoardProps) {
+export default function Board({ fight, own = fight, speed, quality, onDone, onResult, side = 236, pad = NO_PAD, onLog, ...rest }: BoardProps) {
   const [dpr, setDpr] = useState(1)
   const world = useRef<THREE.Group>(null)
   const effects = useRef<EffectsApi>(null)
@@ -309,12 +331,12 @@ export default function Board({ fight, own = fight, speed, quality, onDone, side
           gl.domElement.addEventListener('webglcontextrestored', () => setLost(false))
         }}
       >
-        <FitCamera side={side} />
+        <FitCamera side={side} pad={pad} />
         <Resolution quality={quality} onChange={setDpr} />
         <group ref={world}>
           <Field fighting={!!fight} />
-          <Idle fight={fight} side={side} {...rest} />
-          {fight && own && <Battle fight={fight} own={own} speed={speed} paused={lost} effects={effects} onDone={onDone} onLog={onLog} onHover={rest.onHover} onSelect={rest.onSelect} tip={rest.tip} pointed={rest.pointed} side={side} />}
+          <Idle fight={fight} side={side} pad={pad} {...rest} />
+          {fight && own && <Battle fight={fight} own={own} speed={speed} paused={lost} effects={effects} onDone={onDone} onResult={onResult} pad={pad} onLog={onLog} onHover={rest.onHover} onSelect={rest.onSelect} tip={rest.tip} pointed={rest.pointed} side={side} />}
           <Effects key={quality} ref={effects} world={world} max={calm.matches ? QUALITY.low.particles : QUALITY[quality].particles} />
         </group>
       </Canvas>

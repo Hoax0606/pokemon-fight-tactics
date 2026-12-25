@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { roundKind } from './data/config'
 import { UNITS, unitDef, wildTeam } from './data/units'
 import type { BattleLog } from './game/battleLog'
@@ -92,6 +92,14 @@ export function App() {
 
 const nothing = () => {}
 const NO_UNITS: Unit[] = []
+/** 떠 있는 상단 표시와 상점의 높이. styles.css 의 .game 과 맞춘다. */
+const BARS = { top: 52, bottom: 142 }
+const LOW = { top: 46, bottom: 118 }
+const lowWindow = window.matchMedia('(max-height: 660px)')
+const onLow = (f: () => void) => {
+  lowWindow.addEventListener('change', f)
+  return () => lowWindow.removeEventListener('change', f)
+}
 const sidesOf = ({ a, b }: Fight, players: Player[]): Record<Side, string> => ({ a: nameOf(players[a]), b: b === null ? '야생' : nameOf(players[b]) })
 /** 싸우는 유닛 수. 쓰러지거나 되살아나면 바뀐다. */
 const aliveIn = (log: BattleLog) => [...log.units.values()].filter((u) => u.alive).length
@@ -157,6 +165,7 @@ function Game({ match, view, saveFailed, dispatch, settings, onSettings, openSet
   /** 마지막으로 본 전투의 기록. 다음 전투가 시작될 때까지 남는다. */
   const [log, setLog] = useState<BattleLog | null>(null)
   const tip = useRef<HTMLElement>(null)
+  const low = useSyncExternalStore(onLow, () => lowWindow.matches)
   useLog(log, aliveIn)
   const [picked, setPicked] = useState<number | null>(null)
   const [viewing, setViewing] = useState(0)
@@ -292,11 +301,15 @@ function Game({ match, view, saveFailed, dispatch, settings, onSettings, openSet
             onHover={(t, on) => setHovered((old) => (on ? (same(old, t) ? old : t) : same(old, t) ? null : old))}
             onDrag={setDragging}
             onDropOut={(uid, x, y) => {
-              if (document.elementFromPoint(x, y)?.closest('.shop')) sell(unitOf({ on: 'unit', id: uid }))
+              if (!document.elementFromPoint(x, y)?.closest('.shop')) return false
+              sell(unitOf({ on: 'unit', id: uid }))
+              return true
             }}
             onLog={setLog}
             tip={tip}
             pointed={pointed}
+            pad={low ? LOW : BARS}
+            onResult={() => dispatch({ t: 'result' })}
             onDone={() => dispatch({ t: 'finish' })}
           />
         </Suspense>

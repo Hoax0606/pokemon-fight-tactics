@@ -5,7 +5,7 @@ import { VITAMINS } from '../data/items'
 import { UNITS, unitDef, wildTeam } from '../data/units'
 import { simulate } from './battle/sim'
 import { income } from './economy'
-import { advance, apply, createMatch, replay } from './match'
+import { advance, apply, createMatch, payWins, replay } from './match'
 import { Rng } from './rng'
 import { newPool, rollShop } from './shop'
 import type { MatchState, Player, Pos, Star, Unit } from './types'
@@ -172,4 +172,26 @@ test('3성을 만들면 상점에 떠 있던 같은 카드는 풀로 돌아간�
 test('전투 중에 산 뒤 아직 합치지 않은 유닛도 승급 표시에 넣는다', () => {
   const pending = [unit(1, bench(0), 2), unit(2, bench(1)), unit(3, bench(2)), unit(4, bench(3)), unit(5, bench(4)), unit(6, bench(5))]
   expect(upgradeTo(pending, A)).toBe(3)
+})
+
+test('이기면 1골드를 먼저 받고, 이자는 그 골드까지 넣어 계산한다', () => {
+  const s = at(4, { gold: 49, level: 1, units: [{ ...unit(1, cell(3), 3, UNITS.findLast((u) => u.cost === 5)!.id) }] })
+  const fight = advance(s)
+  expect(fight.fights.find((f) => f.a === 0)!.result.winner).toBe('a')
+  const paid = payWins(fight)
+  expect(paid).toMatchObject({ phase: 'battle', round: 4 })
+  expect(paid.players[0].gold).toBe(50)
+  expect(payWins(paid)).toBe(paid)
+  const next = advance(paid)
+  expect(next.players[0].gold).toBe(50 + income(5, 50, 1))
+  expect(advance(fight)).toEqual(next)
+  // 기다리는 동안 팔아서 이자를 맞출 수 있다.
+  const sold = apply({ ...paid, players: paid.players.map((p) => (p.id ? p : { ...p, gold: 48, units: [...p.units, unit(2, bench(0)), unit(3, bench(1))] })) }, 0, { t: 'sell', uid: 2 })
+  if (!sold.ok) throw new Error(sold.reason)
+  expect(sold.state.players[0].gold).toBe(49)
+})
+
+test('야생을 이겨도 승리 골드는 없다', () => {
+  const fight = advance(at(1, { gold: 10 }))
+  expect(payWins(fight).players[0].gold).toBe(10)
 })

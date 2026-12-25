@@ -64,7 +64,7 @@ await step('두 번 Enter', async () => {
 await step('설정 중 멈춤', async () => { await p.getByRole('button', { name: '설정' }).click(); const t = await p.locator('.timer').innerText(); await p.waitForTimeout(2200); ok('설정 중 시간 멈춤', t === (await p.locator('.timer').innerText())); await p.keyboard.press('Escape') })
 await step('낮은 화면', async () => {
   await p.setViewportSize({ width: 1280, height: 593 }); await p.waitForTimeout(300); await shot(p, 'regress-low')
-  ok('593px에서 상점 보임', await p.evaluate(() => document.querySelector('.shop').getBoundingClientRect().bottom <= innerHeight + 1)); await p.setViewportSize({ width: 1280, height: 720 })
+  ok('593px에서 상점과 카드가 안 잘림', await p.evaluate(() => [...document.querySelectorAll('.shop, .card')].every((e) => e.getBoundingClientRect().bottom <= innerHeight + 1))); await p.setViewportSize({ width: 1280, height: 720 })
 })
 await step('저장 막힘', async () => {
   await p.evaluate(() => { Storage.prototype.setItem = () => { throw new Error('막힘') } }); await p.locator('button.card:not(.empty)').first().click(); await p.waitForTimeout(150)
@@ -78,7 +78,7 @@ await step('창 줄이기', async () => {
   ok(`창을 줄이면 화면이 따라옴 ${right}`, right <= 1280)
   await p.setViewportSize(was)
 })
-await step('그래픽 끊김', async () => { await p.evaluate(() => document.querySelector('canvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()); await p.waitForTimeout(300); ok('그래픽 끊김 안내', await p.getByText('그래픽 연결이 끊겼습니다').count()) })
+await step('그래픽 끊김', async () => { await p.evaluate(() => document.querySelector('canvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()); await p.waitForTimeout(300); ok('그래픽 끊김 안내', await p.getByText('그래픽 연결이 끊겼습니다').count()); ok('끊겨도 상점과 설정과 다시 불러오기를 누를 수 있음', await p.evaluate(() => ['.reroll', '.topbar [aria-label="설정"]', '.lost .btn'].every((q) => { const e = document.querySelector(q), r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) }))) })
 await step('새 게임 확인', async () => { await p.reload(); const r = (await save()).round; let asked = false; p.on('dialog', (d) => { asked = true; d.dismiss() }); await menu(p, 'AI 대전'); await p.waitForTimeout(300); ok('새 게임 전 확인, 저장 유지', asked && (await save()).round === r) })
 await step('파일 못 받음', async () => { await p.route('**/Board-*.js', (r) => r.abort()); await p.reload(); await menu(p, '이어하기'); await p.waitForTimeout(700); ok('보드 파일 실패 안내', await p.getByRole('button', { name: '다시 불러오기' }).count()) })
 await step('로비 키보드', async () => {

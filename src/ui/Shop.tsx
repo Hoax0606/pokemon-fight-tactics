@@ -59,7 +59,7 @@ export function Shop({ me, send, selling }: Props) {
         </ol>
         <p className="gold">
           <Icon name="coin" />
-          <b aria-label={`${me.gold}골드`}>{me.gold}</b>
+          <b key={me.gold} aria-label={`${me.gold}골드`}>{me.gold}</b>
         </p>
         <div className="shop-icons">
           <Hint

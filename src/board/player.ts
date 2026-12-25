@@ -55,8 +55,8 @@ const LOOSE = 0.2
 /** 한 번에 진행할 수 있는 최대 시간. 탭을 숨겼다 돌아와도 전투가 건너뛰지 않는다. */
 const MAX_STEP = 0.1
 const ANIM_TICKS = { attack: ONCE.attack * CONFIG.tickRate, hurt: ONCE.hurt * CONFIG.tickRate }
-/** 끝난 뒤 결과를 보여 주는 시간 */
-const LINGER_TICKS = 40
+/** 승부가 난 뒤 다음 라운드로 가기 전에 결과를 보는 시간 */
+const LINGER_TICKS = 2 * CONFIG.tickRate
 
 /** 진화하지 않고 별만 오른 만큼 커진다. */
 export function sizeOf(def: UnitDef, star: Star): number {
@@ -86,12 +86,18 @@ export class BattlePlayer {
       if (e.k === 'move') this.bodies.get(e.id)?.steps.push({ ...hexToWorld(e.to), t: e.t, ticks: e.ticks })
   }
 
+  /** 승부가 났는가 */
+  get over(): boolean {
+    return this.tick >= this.endTick - LINGER_TICKS
+  }
+
   /** 시간을 진행하고 그동안 일어난 사건을 돌려준다. */
   step(dtSeconds: number, speed: number): BattleEvent[] {
     if (this.done) return []
-    const ticks = Math.min(dtSeconds, MAX_STEP) * speed * CONFIG.tickRate
+    const ticks = Math.min(dtSeconds, MAX_STEP) * (this.over ? 1 : speed) * CONFIG.tickRate
+    // 결과를 보는 동안에는 시계를 멈춘다.
+    if (!this.over) this.log.time = (this.tick + ticks) / CONFIG.tickRate
     this.tick += ticks
-    this.log.time = this.tick / CONFIG.tickRate
     const from = this.next
     while (this.next < this.events.length && this.events[this.next].t <= this.tick) this.apply(this.events[this.next++])
     for (const v of this.views.values()) this.settle(v, ticks)

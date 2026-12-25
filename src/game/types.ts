@@ -245,6 +245,8 @@ export interface MatchState {
   players: Player[]
   pool: Record<string, number>
   fights: Fight[]
+  /** 이번 전투의 승리 골드를 이미 주었다. */
+  paid?: boolean
 }
 
 export type Command =

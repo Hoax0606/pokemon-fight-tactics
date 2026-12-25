@@ -159,3 +159,21 @@ test('전투 중 멀리 옮겨도 끊기지 않고 따라간다', () => {
   expect(far).toBeGreaterThan(0.1)
   expect(far).toBeLessThan(0.9)
 })
+
+test('승부가 난 뒤에는 배속과 관계없이 2초를 기다린다', () => {
+  for (const speed of [1, 2]) {
+    const p = new BattlePlayer([stand(0, 'a', 4, 0), { t: 30, k: 'end', winner: 'a' }])
+    let waited = 0
+    while (!p.done) {
+      p.step(1 / 60, speed)
+      if (p.over) waited += 1 / 60
+    }
+    expect(waited).toBeCloseTo(2, 1)
+  }
+})
+
+test('승부가 나면 시계가 멈춰 연장전으로 넘어가지 않는다', () => {
+  const p = new BattlePlayer([stand(0, 'a', 4, 0), { t: 29 * 30, k: 'end', winner: 'a' }])
+  while (!p.done) p.step(1 / 60, 1)
+  expect(p.log.time).toBeLessThan(29.1)
+})

@@ -197,8 +197,18 @@ function startBattle(state: MatchState): MatchState {
   return { ...state, rng: rng.seed, phase: 'battle', players, fights }
 }
 
+/** 승부가 나면 이긴 사람에게 승리 골드를 먼저 준다. 다음 라운드의 이자는 이 골드까지 넣어 계산한다. */
+export function payWins(state: MatchState): MatchState {
+  if (state.phase !== 'battle' || state.paid) return state
+  const won = (id: number) =>
+    state.fights.some((f) => (f.a === id && f.result.winner === 'a') || (f.b === id && !f.ghost && f.result.winner === 'b'))
+  const gold = roundKind(state.round) === 'pvp' ? CONFIG.winGold : 0
+  return { ...state, paid: true, players: state.players.map((p) => (gold && won(p.id) ? { ...p, gold: p.gold + gold } : p)) }
+}
+
 /** 전투 결과를 적용한다. */
-function settle(state: MatchState): MatchState {
+function settle(before: MatchState): MatchState {
+  const { paid: _, ...state } = payWins(before)
   const rng = new Rng(state.rng)
   const pvp = roundKind(state.round) === 'pvp'
   const players = state.players.map((p) => ({ ...p }))
@@ -214,7 +224,6 @@ function settle(state: MatchState): MatchState {
       if (pvp) {
         p.streak = nextStreak(p.streak, won)
         p.lastOpponent = foe
-        if (won) p.gold += CONFIG.winGold
       } else if (won) {
         const count = rng.float() < CONFIG.dropSecondChance ? 2 : 1
         p.items = [...p.items, ...Array.from({ length: count }, () => rng.pick(VITAMINS))]
