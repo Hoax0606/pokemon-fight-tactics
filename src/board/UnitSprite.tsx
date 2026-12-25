@@ -58,6 +58,15 @@ function hitSpot(this: THREE.Mesh, ray: THREE.Raycaster, hits: THREE.Intersectio
 
 export const calm = window.matchMedia('(prefers-reduced-motion: reduce)')
 
+/** 볼에 드나드는 동안 몸 전체가 붉은 빛이 된다. */
+function glowing(material: THREE.MeshBasicMaterial, glow: { value: number }) {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uGlow = glow
+    shader.fragmentShader = `uniform float uGlow;\n${shader.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.03, 0.02), uGlow);')}`
+  }
+  return material
+}
+
 const BLACK = new THREE.Color('#000000')
 /** 왼쪽 볼의 종류로 몇 성인지(몬스터볼, 슈퍼볼, 하이퍼볼), 위쪽 네모로 든 아이템을 보여 준다. */
 const barMaterial = (color: string, star: number, items: ItemId[]) => {
@@ -140,12 +149,14 @@ export function UnitSprite({ view, now, selected = false, onPointerDown, onHover
   const dot = unitSize(sheet, sizeOf(def, star))
   const cell = useRef({} as Cell)
 
-  const { geometry, material, bars } = useMemo(() => {
+  const { geometry, material, bars, glow } = useMemo(() => {
     const geometry = cellGeometry()
+    const glow = { value: 0 }
     setCell(geometry, frameAt(sheet, 'idle', 0, 0), sheet, dot)
     return {
       geometry,
-      material: new THREE.MeshBasicMaterial({ map: textureOf(def.dex[star - 1]), alphaTest: 0.5, alphaToCoverage: true }),
+      glow,
+      material: glowing(new THREE.MeshBasicMaterial({ map: textureOf(def.dex[star - 1]), alphaTest: 0.5, alphaToCoverage: true }), glow),
       bars: barMaterial(side === 'a' ? '#2fa84f' : ENEMY, star, items),
     }
   }, [def, sheet, dot, star, side, items])
@@ -167,13 +178,17 @@ export function UnitSprite({ view, now, selected = false, onPointerDown, onHover
     const [x, y, flip] = [c.x, c.y, c.flip]
     if (calm.matches) frameAt(sheet, 'idle', view.dir, 0, c)
     // 되풀이되는 동작은 전체 시계를 따른다. 칸마다 걸음이 처음으로 돌아가지 않고, 나란히 선 유닛이 똑같이 숨 쉬지 않는다.
-    else frameAt(sheet, view.anim, view.dir, view.anim === 'idle' || view.anim === 'walk' ? time + view.id * 0.37 : t, c)
+    else frameAt(sheet, view.anim, view.dir, view.anim === 'idle' || view.anim === 'walk' ? time + 60 + view.id * 0.37 : t, c)
     if (c.x !== x || c.y !== y || c.flip !== flip) setCell(geometry, c, sheet, dot)
     const fade = view.anim === 'faint' ? Math.max(0, 1 - t / 0.45) : 1
-    g.visible = fade > 0
+    // 볼에 가까울수록 가늘고 길게 빨려 들어간다.
+    const drawn = Math.min(1, view.out / 0.75)
+    const whole = view.out === 1
+    glow.value = Math.min(1, (1 - view.out) * 4)
+    g.visible = fade > 0 && drawn > 0
     g.position.set(view.x, 0, view.z)
     const s = view.scale * fade
-    m.scale.setScalar(s)
+    m.scale.set(s * drawn * drawn, s * Math.sqrt(drawn), s)
     m.position.set(0, 0.06 + FLOAT * Math.sin(CAMERA_TILT), 0.3 + FLOAT * Math.cos(CAMERA_TILT))
     m.rotation.set(-CAMERA_TILT, 0, calm.matches ? 0 : (1 - fade) * 1.2)
     const dazed = view.statuses.has('stun')
@@ -181,10 +196,10 @@ export function UnitSprite({ view, now, selected = false, onPointerDown, onHover
       view.anim === 'hurt' ? '#ffb0a0' : dazed ? '#8fd0ff' : view.statuses.has('poison') ? '#d6a0ea' : view.statuses.has('burn') ? '#ffc08a' : '#ffffff',
     )
     // 뛰어들어 때리는 동안에는 몸이 떠나므로 발밑 표시를 감춘다. 빈 땅에 표시만 남지 않게.
-    if (ring.current) ring.current.visible = view.anim !== 'attack' && view.alive
+    if (ring.current) ring.current.visible = view.anim !== 'attack' && view.alive && whole
     const above = sheet.tall * dot * s + 0.22
     b.position.set(0, 0.06 + above * Math.cos(CAMERA_TILT), 0.3 - above * Math.sin(CAMERA_TILT))
-    b.visible = view.alive
+    b.visible = view.alive && whole
     const status = STATUS_ORDER.find((s) => view.statuses.has(s))
     i.visible = !!status
     if (status) i.material = statusMaterial(status)
@@ -198,7 +213,7 @@ export function UnitSprite({ view, now, selected = false, onPointerDown, onHover
   const pointer = {
     onPointerDown,
     onPointerMove: (e: ThreeEvent<PointerEvent>) => {
-      if (!onHover || !view.alive) return
+      if (!onHover || !view.alive || view.out < 1) return
       e.stopPropagation()
       onHover(true)
     },

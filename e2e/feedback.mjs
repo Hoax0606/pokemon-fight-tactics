@@ -15,7 +15,8 @@ await load(`s=>{${HEAD}s.round=4;me.level=4;me.xp=0;me.gold=44;me.streak=-5;me.r
 await step('상점', async () => {
   const card = p.locator('button.card').first(); await card.hover(); await p.waitForTimeout(100)
   ok('카드가 상점 안에 들어가고 화면이 안 밀림', await p.evaluate(() => { const end = document.querySelector('.shop').getBoundingClientRect().bottom; return end === innerHeight && document.querySelector('.game').scrollTop === 0 && [...document.querySelectorAll('.card, .shop-side .btn')].every((e) => e.getBoundingClientRect().bottom <= end - 3) })); await shot(p, 'fb-shop')
-  ok('2성 하나와 1성 둘은 보유 5', (await card.innerText()).includes('보유 5')); ok('사면 2성 표시', (await card.innerText()).includes('2성'))
+  const says = await card.getAttribute('aria-label'); ok(`2성 하나와 1성 둘은 보유 5: ${says}`, says.includes('보유 5') && says.includes('사면 2성')); ok('사면 2성이라 별 두 개', (await card.locator('.stars svg').count()) === 2)
+  ok('타입 그림이 다 나옴', await p.evaluate(() => { const all = [...document.querySelectorAll('.type-icon')]; return all.length > 5 && all.every((i) => i.naturalWidth > 0) }))
   const tip = await p.locator('.card-tip').innerText(); ok('살 포켓몬의 설명', tip.includes('갈모매') && tip.includes('공속') && !/[{}]/.test(tip))
   await p.locator('.interest').hover(); ok('이자 설명', (await p.locator('.interest .tip').innerText()).includes('이자 +4') && (await p.locator('.interest .tip').isVisible()))
   await p.locator('.streak').hover(); ok('연패 설명', (await p.locator('.streak .tip').innerText()).includes('5연패 +2'))
@@ -32,6 +33,15 @@ await step('아이템 끌기', async () => {
   const me = (await save()).players[0]; ok('분리기로 빼면 가방으로', me.items.join() === 'atk,hp' && me.removers === 0 && !me.units.find((u) => u.uid === 900).items.length)
 })
 await step('레벨 업', async () => { for (let i = 0; i < 3; i++) await p.keyboard.press('KeyF'); await p.waitForTimeout(350); await shot(p, 'fb-level'); ok('레벨 업 알림', (await p.locator('.level-up').innerText()).includes('5')); await p.waitForTimeout(2000); ok('알림이 사라짐', !(await p.locator('.level-up').count())) })
+await step('상대 맵으로 가기', async () => {
+  let away = false
+  for (let rng = 1; rng < 9 && !away; rng++) {
+    await load(`s=>{${HEAD}s.round=10;s.rng=${rng};me.level=3;me.units=[0,1,2].map(i=>u(900+i,60,1,B(0,i*2)))}`)
+    await p.getByRole('button', { name: '전투 시작' }).click(); away = await p.waitForSelector('.trip[data-shut=true]', { timeout: 1800 }).then(() => true, () => false)
+  }
+  ok('볼이 화면을 덮고 옮겨 감', away); await p.locator('.fight-sign').waitFor({ timeout: 4000 }); ok('도착하면 배틀 시작과 누구 맵인지', /의 맵/.test(await p.locator('.banner').innerText()) && (await p.locator('.trip').getAttribute('data-shut')) === 'false'); await shot(p, 'fb-away')
+  ok('싸우기 전에는 30초', (await p.locator('.battle-timer').innerText()).startsWith('30')); await p.waitForTimeout(2500); ok('그다음 시계가 흐름', !(await p.locator('.battle-timer').innerText()).startsWith('30'))
+})
 await load(`s=>{${HEAD}s.round=4;me.level=3;me.gold=49;me.streak=0;me.items=[];me.units=[0,1,2].map(i=>u(900+i,60,3,B(0,i*2)))}`)
 await step('승리 골드와 이자', async () => {
   const gold = async () => +(await p.locator('.gold b').innerText())
@@ -44,12 +54,15 @@ await load(`s=>{${HEAD}s.round=6;me.items=[];me.offer=['hp','mana','def'];me.uni
 await step('아이템 고르기', async () => { await shot(p, 'fb-offer'); await p.locator('.offer button').nth(1).click(); await p.waitForTimeout(100); ok('하나를 고름', (await save()).players[0].items.join() === 'mana' && !(await p.locator('.offer').count())); await p.getByRole('button', { name: '다음' }).click(); await p.locator('.timer').waitFor({ timeout: 3000 }) })
 await load(`s=>{${HEAD}s.round=7;me.level=3;me.gold=30;me.shop=[ids[0],ids[0],null,null,null];const w=(i,o)=>({...u(o+i,2,3,B(3,i*2)),items:['def+def','hp+hp','spDef+spDef']});me.units=[0,1,2].map(i=>w(i,900));for(const q of s.players.slice(1)){q.level=3;q.units=[0,1,2].map(i=>w(i,1000+q.id*20))}}`)
 await step('관전과 연장전', async () => {
-  await p.getByRole('button', { name: /^물결/ }).click(); await p.getByRole('button', { name: '전투 시작' }).click(); await p.waitForTimeout(700)
+  await p.getByRole('button', { name: /^물결/ }).click(); await p.waitForTimeout(600); await shot(p, 'fb-visit'); await p.getByRole('button', { name: '전투 시작' }).click(); await p.waitForTimeout(700)
   ok('전투가 시작되면 내 전투', (await p.locator('.banner').innerText()).startsWith('나'))
   await p.locator('.players button:not([data-me="true"]):not([data-foe="true"])').first().click(); await p.waitForTimeout(500); await shot(p, 'fb-watch')
   ok('다른 사람의 전투를 봄: ' + (await p.locator('.banner').innerText()).replace(/\s+/g, ' '), !(await p.locator('.banner').innerText()).startsWith('나'))
   await p.getByRole('button', { name: '내 보드로' }).click(); await p.locator('.meter-sides button').nth(1).click(); await p.waitForTimeout(2500)
+  await p.waitForFunction(() => +document.querySelectorAll('.meter-sides button b')[1]?.textContent.replace(/,/g, '') > 0, null, { timeout: 8000 }).catch(() => {})
   ok('상대가 준 피해가 보임', +(await p.locator('.meter-sides button b').nth(1).innerText()).replace(/,/g, '') > 0 && (await p.locator('.meter li').count()) >= 3)
+  await p.waitForFunction(() => parseInt(document.querySelector('.battle-timer')?.textContent) < 27, null, { timeout: 9000 })
+  await p.locator('.players button:not([data-me="true"]):not([data-foe="true"])').first().click(); await p.getByRole('button', { name: '내 보드로' }).click(); await p.waitForTimeout(100); ok('구경하고 와도 시작 알림이 다시 안 뜸', !(await p.locator('.fight-sign').count()))
   await p.getByRole('button', { name: /전투 속도/ }).click()
   await p.locator('.clock[data-label="연장전"]').waitFor({ timeout: 20000 }); await shot(p, 'fb-over'); ok('시간이 끝나면 연장전', true)
   await p.locator('.players button:not([data-me="true"]):not([data-foe="true"])').first().click()

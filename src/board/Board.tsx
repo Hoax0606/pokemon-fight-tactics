@@ -1,7 +1,6 @@
 import { Canvas, type ThreeEvent, useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
-import { CONFIG } from '../data/config'
 import type { Fight, Pos, Unit } from '../game/types'
 import { samePos, unitStats } from '../game/units'
 import { ROWS, toBattleHex } from '../game/hex'
@@ -11,7 +10,9 @@ import type { BattleLog } from '../game/battleLog'
 import type { Settings } from '../save/save'
 import type { Target } from '../ui/UnitInfo'
 import { BENCH_Z, hexToWorld, posToWorld, worldToPos } from './coords'
-import { BattlePlayer, type UnitView } from './player'
+import { Balls } from './Balls'
+import { type EntranceKind, type Stage, comeOutAll, outTime } from './entrance'
+import { BattlePlayer, STANDING, type UnitView } from './player'
 import { Effects, type EffectsApi } from './Effects'
 import { Field } from './Field'
 import { AutoScale, QUALITY, pixelRatio } from './quality'
@@ -53,6 +54,13 @@ export interface BoardProps {
   /** 내 전투의 승부가 났을 때. 조금 뒤에 onDone 이 온다. */
   onResult?: () => void
   pad?: Pad
+  /** 내 전투를 시작하는 모습 */
+  entrance?: EntranceKind
+  onStage?: (stage: Stage | null) => void
+  /** 다른 사람의 맵. 좌우를 뒤집어 다른 곳임을 알린다. */
+  abroad?: boolean
+  /** 상대 맵에서 막 돌아왔다. 보드의 유닛이 볼에서 나온다. */
+  returned?: boolean
   onDone: () => void
   /** 양옆에서 패널이 가리는 폭(px) */
   side?: number
@@ -104,7 +112,7 @@ function FitCamera({ side, pad }: { side: number; pad: Pad }) {
 
 const viewOfUnit = (u: Unit): UnitView => ({
   id: u.uid, side: 'a', defId: u.defId, star: u.star, clone: false, items: u.items, scale: 1, ...posToWorld(u.pos),
-  hp: 1, maxHp: 1, shield: 0, mana: unitStats(u).manaStart, statuses: new Set(), anim: 'idle', animFrom: 0, dir: 0, alive: true,
+  hp: 1, maxHp: 1, shield: 0, mana: unitStats(u).manaStart, statuses: new Set(), anim: 'idle', animFrom: 0, dir: 0, alive: true, ...STANDING,
 })
 /** 상대 진영에 미리 서 있는 야생 포켓몬 */
 const viewOfFoe = (u: Unit): UnitView => ({
@@ -131,9 +139,9 @@ interface Drag {
   y: number
 }
 
-type IdleProps = Omit<BoardProps, 'speed' | 'quality' | 'onDone' | 'onLog' | 'onResult' | 'side' | 'own' | 'pad'> & { side: number; pad: Pad }
+type IdleProps = Omit<BoardProps, 'speed' | 'quality' | 'onDone' | 'onLog' | 'onResult' | 'onStage' | 'entrance' | 'abroad' | 'side' | 'own' | 'pad'> & { side: number; pad: Pad }
 
-function Idle({ units, foes = NONE, room, fight, selected, onMove, onSelect, onHover, onDrag, onDropOut, tip, pointed, side, pad }: IdleProps) {
+function Idle({ units, foes = NONE, room, fight, selected, onMove, onSelect, onHover, onDrag, onDropOut, tip, pointed, side, pad, returned }: IdleProps) {
   const { camera, gl, size } = useThree()
   const shown = useMemo(() => units.filter((u) => !fight || u.pos.zone === 'bench'), [units, fight])
   const views = useMemo(() => new Map([...shown.map((u) => [u.uid, viewOfUnit(u)] as const), ...foes.map((u) => [u.uid, viewOfFoe(u)] as const)]), [shown, foes])
@@ -141,7 +149,14 @@ function Idle({ units, foes = NONE, room, fight, selected, onMove, onSelect, onH
   const placement = useRef<PlacementApi>(null)
   const latest = useRef({ views, shown, fight, onMove, onSelect, onDrag, onDropOut })
   latest.current = { views, shown, fight, onMove, onSelect, onDrag, onDropOut }
-  useFrame(() => {
+  const back = useRef(0)
+  const movers = useMemo(() => shown.filter((u) => u.pos.zone === 'board').map((u) => views.get(u.uid)!), [shown, views])
+  useFrame((_, dt) => {
+    // 화면을 덮은 볼이 열린 뒤에 꺼낸다.
+    if (!returned || calm.matches) {
+      if (back.current) for (const v of movers) Object.assign(v, STANDING)
+      back.current = 0
+    } else if (back.current <= 0.3 + outTime(movers.length)) comeOutAll(movers, (back.current += Math.min(dt, 0.1)) - 0.3)
     const view = pointed?.on === 'unit' && views.get(pointed.id)
     if (tip?.current && view) follow(tip.current, view, camera, size, side, pad)
   })
@@ -214,6 +229,7 @@ function Idle({ units, foes = NONE, room, fight, selected, onMove, onSelect, onH
   return (
     <>
       <Placement api={placement} />
+      {returned && <Balls views={views} />}
       {room !== undefined && <FloorCount count={shown.filter((u) => u.pos.zone === 'board').length} max={room} />}
       {foes.map((u) => (
         <UnitSprite
@@ -250,20 +266,24 @@ interface BattleProps extends Pick<BoardProps, 'onHover' | 'onSelect' | 'onLog' 
   effects: React.RefObject<EffectsApi | null>
   onDone: () => void
   onResult?: () => void
+  entrance?: EntranceKind
+  onStage?: (stage: Stage | null) => void
   pad: Pad
 }
 
-function Battle({ fight, own, speed, paused, effects, onDone, onResult, pad, onHover, onSelect, onLog, tip, pointed, side }: BattleProps) {
+function Battle({ fight, own, speed, paused, effects, onDone, onResult, entrance, onStage, pad, onHover, onSelect, onLog, tip, pointed, side }: BattleProps) {
   const { camera, size } = useThree()
-  const home = useMemo(() => new BattlePlayer(own.result.events), [own])
+  const home = useMemo(() => new BattlePlayer(own.result.events, entrance), [own, entrance])
   const player = useMemo(() => (fight === own ? home : new BattlePlayer(fight.result.events).seek(home.tick)), [fight, own, home])
   const finished = useRef(false)
   const told = useRef(false)
+  const stage = useRef<Stage | null>(null)
   useEffect(() => onLog?.(player.log), [player, onLog])
   useFrame((_, dt) => {
     if (paused) return
     if (!testPause.on) {
-      effects.current?.play(player.step(dt, speed), player.views)
+      // 내 전투가 시작되기 전에는 구경하는 전투도 기다린다.
+      if (player === home || !home.waiting) effects.current?.play(player.step(dt, speed), player.views)
       if (player !== home) {
         home.step(dt, speed)
         // 보던 전투가 먼저 끝나도 시계는 내 전투를 따라 간다.
@@ -272,6 +292,7 @@ function Battle({ fight, own, speed, paused, effects, onDone, onResult, pad, onH
     }
     const view = pointed?.on === 'fighter' && player.views.get(pointed.id)
     if (tip?.current && view) follow(tip.current, view, camera, size, side, pad)
+    if (home.stage !== stage.current) onStage?.((stage.current = home.stage))
     if (home.over && !told.current) {
       told.current = true
       onResult?.()
@@ -282,20 +303,26 @@ function Battle({ fight, own, speed, paused, effects, onDone, onResult, pad, onH
       onDone()
     }
   })
-  const now = () => player.tick / CONFIG.tickRate
-  return [...player.views.values()].map((v) => (
+  const now = () => player.time
+  const fighters = [...player.views.values()].map((v) => (
     <UnitSprite
       key={v.id}
       view={v}
       now={now}
       onPointerDown={(e) => {
-        if (e.button !== 0 || !v.alive) return
+        if (e.button !== 0 || !v.alive || v.out < 1) return
         e.stopPropagation()
         onSelect({ on: 'fighter', id: v.id })
       }}
       onHover={(on) => onHover?.({ on: 'fighter', id: v.id }, on)}
     />
   ))
+  return (
+    <>
+      <Balls views={player.views} />
+      {fighters}
+    </>
+  )
 }
 
 /** 화면 크기와 화질 설정에 맞춰 해상도를 정하고, 자동이면 프레임을 보며 조절한다. */
@@ -313,7 +340,7 @@ function Resolution({ quality, onChange }: { quality: Settings['quality']; onCha
   return null
 }
 
-export default function Board({ fight, own = fight, speed, quality, onDone, onResult, side = 236, pad = NO_PAD, onLog, ...rest }: BoardProps) {
+export default function Board({ fight, own = fight, speed, quality, onDone, onResult, entrance, onStage, abroad = false, side = 236, pad = NO_PAD, onLog, ...rest }: BoardProps) {
   const [dpr, setDpr] = useState(1)
   const world = useRef<THREE.Group>(null)
   const effects = useRef<EffectsApi>(null)
@@ -334,9 +361,9 @@ export default function Board({ fight, own = fight, speed, quality, onDone, onRe
         <FitCamera side={side} pad={pad} />
         <Resolution quality={quality} onChange={setDpr} />
         <group ref={world}>
-          <Field fighting={!!fight} />
+          <Field fighting={!!fight} abroad={abroad} />
           <Idle fight={fight} side={side} pad={pad} {...rest} />
-          {fight && own && <Battle fight={fight} own={own} speed={speed} paused={lost} effects={effects} onDone={onDone} onResult={onResult} pad={pad} onLog={onLog} onHover={rest.onHover} onSelect={rest.onSelect} tip={rest.tip} pointed={rest.pointed} side={side} />}
+          {fight && own && <Battle fight={fight} own={own} speed={speed} paused={lost} effects={effects} onDone={onDone} onResult={onResult} entrance={entrance} onStage={onStage} pad={pad} onLog={onLog} onHover={rest.onHover} onSelect={rest.onSelect} tip={rest.tip} pointed={rest.pointed} side={side} />}
           <Effects key={quality} ref={effects} world={world} max={calm.matches ? QUALITY.low.particles : QUALITY[quality].particles} />
         </group>
       </Canvas>

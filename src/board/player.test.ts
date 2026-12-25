@@ -177,3 +177,17 @@ test('승부가 나면 시계가 멈춰 연장전으로 넘어가지 않는다',
   while (!p.done) p.step(1 / 60, 1)
   expect(p.log.time).toBeLessThan(29.1)
 })
+
+test('볼에서 나오는 동안에는 전투가 흐르지 않고, 끝나면 처음부터 싸운다', () => {
+  const p = new BattlePlayer([stand(0, 'a', 4, 0), stand(1, 'b', 3, 0), { t: 60, k: 'end', winner: 'a' }], 'away')
+  expect([p.stage, p.waiting, p.views.get(1)!.out]).toEqual(['leave', true, 0])
+  for (let i = 0; i < 60; i++) p.step(1 / 60, 2)
+  expect([p.tick, p.log.time, p.over]).toEqual([0, 0, false])
+  for (let i = 0; i < 600 && p.waiting; i++) p.step(1 / 60, 1)
+  p.step(0.1, 1)
+  expect(p.tick).toBeCloseTo(3)
+  while (p.tick < 62) p.step(1 / 60, 1)
+  expect(p.stage).toBe(null)
+  while (!p.done) p.step(1 / 60, 1)
+  expect(p.stage).toBe('back')
+})

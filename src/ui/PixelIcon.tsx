@@ -1,6 +1,6 @@
 /** 도트 아이콘. 한 글자가 한 도트이고, 배경 마을과 같은 색을 쓴다. */
-const INK: Record<string, string> = { k: '#4a2c28', w: '#fffaea', y: '#f4c04c', o: '#c98a2c', r: '#e06848', b: '#5c90c0', c: '#98cce8', g: '#80c65c', s: '#c6c4c8', p: '#f6d0a4', n: '#9c6644' }
-const ICONS = {
+export const INK: Record<string, string> = { k: '#4a2c28', w: '#fffaea', y: '#f4c04c', o: '#c98a2c', r: '#e06848', b: '#5c90c0', c: '#98cce8', g: '#80c65c', s: '#c6c4c8', p: '#f6d0a4', n: '#9c6644' }
+export const ICONS = {
   swords: ['kkk........kkk', 'kwsk......kswk', '.kwsk....kswk.', '..kwsk..kswk..', '...kwskkswk...', '....kwsswk....', '.....kswk.....', '.k..kswwsk..k.', '.kkkswkkwskkk.', '..kyokkkkoyk..', '..kkyk..kykk..', '.knkkk..kkknk.', 'knk........knk', 'kk..........kk'],
   robot: ['......rr......', '......kk......', '..kkkkkkkkkk..', '.kssssssssssk.', 'kkswwwwwwwwskk', 'kkswbbwwbbwskk', 'kkswbbwwbbwskk', 'kkswwwwwwwwskk', '.kswwkkkkwwsk.', '.kssssssssssk.', '..kkkkkkkkkk..', '...kccccccck..', '...kkkkkkkkk..'],
   bolt: ['.......kkkkk..', '......kyyyk...', '.....kyyyk....', '....kyyyk.....', '...kyyyykkkk..', '..kyyyyyyyok..', '..kkkkyyyok...', '.....kyyok....', '....kyyok.....', '....kyok......', '...kyok.......', '...kkk........'],

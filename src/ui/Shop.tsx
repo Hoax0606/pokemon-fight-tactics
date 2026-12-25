@@ -1,10 +1,11 @@
 import { type ReactNode, useState } from 'react'
 import { CONFIG } from '../data/config'
+import { SYNERGIES } from '../data/synergies'
 import { unitDef } from '../data/units'
 import { interest, streakGold } from '../game/economy'
 import type { Command, Player, Unit } from '../game/types'
 import { copies, sellPrice, upgradeTo } from '../game/units'
-import { Ball, Icon, Portrait, TypeChip, reachOf } from './bits'
+import { Coin, Icon, Portrait, Stars, TypeChip, reachOf } from './bits'
 import { UnitInfo } from './UnitInfo'
 
 interface Props {
@@ -38,7 +39,7 @@ export function Shop({ me, send, selling }: Props) {
           <Portrait defId={selling.defId} star={selling.star} />
           <p>
             {unitDef(selling.defId).names[selling.star - 1]} 판매
-            <b><Icon name="coin" /> {sellPrice(selling)}</b>
+            <b><Coin /> {sellPrice(selling)}</b>
           </p>
         </div>
       )}
@@ -52,13 +53,13 @@ export function Shop({ me, send, selling }: Props) {
       <div className="shop-bar">
         <ol className="odds" aria-label={`레벨 ${me.level} 등장 확률`}>
           {CONFIG.odds[me.level - 1].map((p, i) => (
-            <li key={i} className={`cost-${i + 1}`} aria-label={`${i + 1}코스트 ${p}%`} data-none={p === 0}>
-              <i>{i + 1}</i>{p}%
+            <li key={i} className={`cost-${i + 1}`} aria-label={`${i + 1}코스트 ${p}%`} title={`${i + 1}코스트`} data-none={p === 0}>
+              <i />{p}%
             </li>
           ))}
         </ol>
         <p className="gold">
-          <Icon name="coin" />
+          <Coin />
           <b key={me.gold} aria-label={`${me.gold}골드`}>{me.gold}</b>
         </p>
         <div className="shop-icons">
@@ -73,7 +74,7 @@ export function Shop({ me, send, selling }: Props) {
             }
           >
             {Array.from({ length: CONFIG.interestMax }, (_, i) => (
-              <i key={i} data-on={i < saved} />
+              <i key={i} data-on={i < saved}><Coin /></i>
             ))}
           </Hint>
           {streak >= 2 && (
@@ -87,8 +88,8 @@ export function Shop({ me, send, selling }: Props) {
                 </>
               }
             >
-              <Icon name={me.streak > 0 ? 'flame' : 'frost'} />
-              {streak}
+              {me.streak > 0 && <Icon name="flame" />}
+              {run}
             </Hint>
           )}
           <button className="lock" aria-pressed={me.locked} aria-label={me.locked ? '상점 잠김' : '상점 잠그기'} title={me.locked ? '다음 라운드에도 이 상점을 그대로 둡니다' : '상점 잠그기'} onClick={() => send({ t: 'toggleLock' })}>
@@ -98,10 +99,16 @@ export function Shop({ me, send, selling }: Props) {
       </div>
       <div className="shop-side">
         <button className="btn buy-xp" disabled={max || me.gold < CONFIG.xpCost} onClick={() => send({ t: 'buyXp' })}>
-          <span>경험치 구매</span> <Price value={CONFIG.xpCost} /> <kbd>F</kbd>
+          <span>경험치 구매</span>
+          <Price value={CONFIG.xpCost} />
+          <Icon name="up" />
+          <kbd>F</kbd>
         </button>
         <button className="btn reroll" disabled={me.gold < CONFIG.rerollCost} onClick={() => send({ t: 'reroll' })}>
-          <span>새로고침</span> <Price value={CONFIG.rerollCost} /> <kbd>D</kbd>
+          <span>새로고침</span>
+          <Price value={CONFIG.rerollCost} />
+          <Icon name="reroll" />
+          <kbd>D</kbd>
         </button>
       </div>
       <ul className="cards">
@@ -120,6 +127,7 @@ export function Shop({ me, send, selling }: Props) {
             <li key={slot} onMouseEnter={() => setOver(slot)} onMouseLeave={() => setOver(null)}>
               <button
                 className={`card cost-${def.cost}`}
+                aria-label={[def.names[0], def.types.map((t) => SYNERGIES[t].name).join(' '), reachOf(def.stats.range), `${def.cost}골드`, owned && `보유 ${owned}`, next && `사면 ${next}성`, me.gold < def.cost && '골드 부족'].filter(Boolean).join(', ')}
                 data-poor={me.gold < def.cost}
                 data-owned={owned > 0}
                 data-next={next ?? undefined}
@@ -129,22 +137,16 @@ export function Shop({ me, send, selling }: Props) {
               >
                 <Portrait defId={id} star={1} />
                 <span className="card-body">
-                  <b>{def.names[0]}</b>
+                  {next ? <Stars count={next} /> : owned > 0 && <small>보유 {owned}</small>}
                   {def.types.map((t) => (
                     <TypeChip key={t} type={t} />
                   ))}
                 </span>
                 <span className="card-foot">
-                  <span>{reachOf(def.stats.range)}</span>
-                  <span className="owned">{me.gold < def.cost ? '골드 부족' : owned ? `보유 ${owned}` : ''}</span>
+                  <b>{def.names[0]}</b>
+                  <small>{reachOf(def.stats.range)}</small>
                   <Price value={def.cost} />
                 </span>
-                {owned > 0 && (
-                  <span className="card-mark">
-                    <Ball star={next ?? 1} />
-                    {next && `${next}성`}
-                  </span>
-                )}
               </button>
               {over === slot && !selling && (
                 <div className="card-tip" role="tooltip">
@@ -162,7 +164,7 @@ export function Shop({ me, send, selling }: Props) {
 function Price({ value }: { value: number }) {
   return (
     <span className="price" aria-label={`${value}골드`}>
-      <Icon name="coin" />
+      <Coin />
       {value}
     </span>
   )

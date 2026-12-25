@@ -1,4 +1,5 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { type Stage, entranceOf } from './board/entrance'
 import { roundKind } from './data/config'
 import { UNITS, unitDef, wildTeam } from './data/units'
 import type { BattleLog } from './game/battleLog'
@@ -13,6 +14,7 @@ import { ResultScreen, SettingsDialog } from './ui/Screens'
 import { Shop } from './ui/Shop'
 import { Synergies } from './ui/Synergies'
 import { Title } from './ui/Title'
+import { Trip } from './ui/Trip'
 import { TopBar } from './ui/TopBar'
 import { type Entry, type Target, UnitInfo, UnitList, same, useLog } from './ui/UnitInfo'
 import { type Action, type MatchView, useMatch } from './useMatch'
@@ -96,6 +98,7 @@ const NO_UNITS: Unit[] = []
 const BARS = { top: 52, bottom: 142 }
 const LOW = { top: 46, bottom: 118 }
 const lowWindow = window.matchMedia('(max-height: 660px)')
+const calm = window.matchMedia('(prefers-reduced-motion: reduce)')
 const onLow = (f: () => void) => {
   lowWindow.addEventListener('change', f)
   return () => lowWindow.removeEventListener('change', f)
@@ -184,9 +187,14 @@ function Game({ match, view, saveFailed, dispatch, settings, onSettings, openSet
   const fight = useMemo(() => (seen && seen !== own ? { ...seen, result: replay(latest.current, seen) } : seen), [seen, own])
   const [names, setNames] = useState<Record<Side, string>>({ a: '나', b: '상대' })
   // 전투가 시작되거나 끝나면 유닛이 바뀌므로 가리키던 것을 놓는다.
+  const [stage, setStage] = useState<Stage | null>(null)
+  const [returned, setReturned] = useState(false)
+  const entrance = useMemo(() => (own ? entranceOf(own, calm.matches) : undefined), [own])
   const [began, setBegan] = useState(own)
   if (began !== own) {
     setBegan(own)
+    setStage(entrance === 'away' ? 'leave' : null)
+    setReturned(!own && stage === 'back')
     // 구경하다가 전투가 시작되면 내 전투를 보여 준다.
     if (own) setViewing(0)
     // 구경하다가 끝나면 기록이 내 전투로 돌아오므로 이름도 되돌린다.
@@ -206,6 +214,8 @@ function Game({ match, view, saveFailed, dispatch, settings, onSettings, openSet
   const shown = mine ? me : match.players[viewing]
   const units = mine ? me.units : shown.units.filter((u) => u.pos.zone === 'board')
   const send = (cmd: Command) => dispatch({ t: 'cmd', cmd })
+  /** 내 전투를 상대의 맵에서 하는 중 */
+  const visiting = entrance === 'away' && stage !== 'leave' && stage !== 'go'
   const foes = useMemo(() => (mine && match.phase === 'prep' && roundKind(match.round) === 'wild' ? wildTeam(match.round) : NO_UNITS), [mine, match.phase, match.round])
   const unitOf = (t: Target | null) => (t?.on === 'unit' && [...units, ...foes].find((u) => u.uid === t.id && !(fight && u.pos.zone === 'board'))) || null
   const fighterOf = (t: Target | null) => {
@@ -309,10 +319,15 @@ function Game({ match, view, saveFailed, dispatch, settings, onSettings, openSet
             tip={tip}
             pointed={pointed}
             pad={low ? LOW : BARS}
+            entrance={entrance}
+            onStage={setStage}
+            abroad={own && seen === own ? visiting : !mine}
+            returned={returned && mine}
             onResult={() => dispatch({ t: 'result' })}
             onDone={() => dispatch({ t: 'finish' })}
           />
         </Suspense>
+        <Trip stage={seen === own ? stage : null} foe={own ? (own.b === null ? '야생 포켓몬' : nameOf(match.players[own.b])) : ''} />
         <aside className="left">
           <Synergies units={units} />
           <Items
@@ -334,6 +349,7 @@ function Game({ match, view, saveFailed, dispatch, settings, onSettings, openSet
             foe={own?.b ?? null}
             onView={(id) => {
               setViewing(id)
+              if (id !== 0) setReturned(false)
               setSelected(null)
             }}
           />
@@ -355,6 +371,7 @@ function Game({ match, view, saveFailed, dispatch, settings, onSettings, openSet
           {fight ? (
             <p>
               <b>{names.a}</b> 대 <b>{versus}</b>
+              {seen === own && visiting && own?.b != null && <small>{nameOf(match.players[own.b])}의 맵</small>}
               {!mine && back}
             </p>
           ) : !mine ? (

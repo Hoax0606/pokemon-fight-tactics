@@ -52,23 +52,26 @@ function Court({ fighting }: { fighting: boolean }) {
 }
 
 /** 배틀 코트가 있는 도로와 마을. 빛 계산 없이 도트 그림만 쓴다. */
-export function Field({ fighting }: { fighting: boolean }) {
+/** abroad 면 둘레 풍경만 뒤집는다. 칸은 줄마다 반 칸씩 어긋나 있어 뒤집으면 유닛과 맞지 않는다. */
+export function Field({ fighting, abroad = false }: { fighting: boolean; abroad?: boolean }) {
   const map = useMemo(() => pixelTexture(ground().canvas), [])
   return (
     <>
       <color attach="background" args={['#2b7550']} />
-      <mesh rotation-x={-Math.PI / 2} position={[MAP.x0 + MAP.w / 2, 0, MAP.z0 + MAP.h / 2]} raycast={() => null}>
-        <planeGeometry args={[MAP.w, MAP.h]} />
-        <meshBasicMaterial map={map} />
-      </mesh>
       <Court fighting={fighting} />
-      <Standing art={treeSprite} at={TREES} />
-      <Standing art={tallGrassSprite} at={GRASS} />
-      <Standing art={fenceSprite} at={FENCES} />
-      <Standing art={signSprite} at={SIGNS} />
-      {HOUSE_KINDS.map(({ kind, art, at }) => (
-        <Standing key={kind} art={art} at={at} />
-      ))}
+      <group scale-x={abroad ? -1 : 1}>
+        <mesh rotation-x={-Math.PI / 2} position={[MAP.x0 + MAP.w / 2, 0, MAP.z0 + MAP.h / 2]} raycast={() => null}>
+          <planeGeometry args={[MAP.w, MAP.h]} />
+          <meshBasicMaterial map={map} />
+        </mesh>
+        <Standing art={treeSprite} at={TREES} />
+        <Standing art={tallGrassSprite} at={GRASS} />
+        <Standing art={fenceSprite} at={FENCES} />
+        <Standing art={signSprite} at={SIGNS} />
+        {HOUSE_KINDS.map(({ kind, art, at }) => (
+          <Standing key={kind} art={art} at={at} />
+        ))}
+      </group>
     </>
   )
 }

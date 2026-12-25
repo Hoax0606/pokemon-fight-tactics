@@ -3,6 +3,7 @@ import { unitDef } from '../data/units'
 import { BattleLog } from '../game/battleLog'
 import type { BattleEvent, ItemId, Side, Star, Status, UnitDef } from '../game/types'
 import { type Point, hexToWorld } from './coords'
+import { Entering, type EntranceKind, type Stage } from './entrance'
 import { ONCE, dirOf } from './sheets'
 
 export type Anim = 'idle' | 'walk' | 'attack' | 'hurt' | 'faint'
@@ -26,7 +27,14 @@ export interface UnitView extends Point {
   /** 바라보는 방향. 0은 앞(아래), 2는 오른쪽, 4는 뒤 */
   dir: number
   alive: boolean
+  /** 볼에서 나온 정도. 0이면 볼 안, 1이면 다 나왔다. */
+  out: number
+  ballSize: number
+  ballY: number
+  ballOpen: boolean
 }
+/** 볼 없이 서 있는 모습 */
+export const STANDING = { out: 1, ballSize: 0, ballY: 0, ballOpen: false }
 
 /** 규칙이 정한 자리. t틱부터 ticks 동안 이 칸으로 온다. */
 interface Step extends Point {
@@ -57,6 +65,9 @@ const MAX_STEP = 0.1
 const ANIM_TICKS = { attack: ONCE.attack * CONFIG.tickRate, hurt: ONCE.hurt * CONFIG.tickRate }
 /** 승부가 난 뒤 다음 라운드로 가기 전에 결과를 보는 시간 */
 const LINGER_TICKS = 2 * CONFIG.tickRate
+/** 상대 맵에서 돌아올 때 볼로 화면을 덮는 시간 */
+const BACK_TICKS = 0.4 * CONFIG.tickRate
+const SIGN_TICKS = 2 * CONFIG.tickRate
 
 /** 진화하지 않고 별만 오른 만큼 커진다. */
 export function sizeOf(def: UnitDef, star: Star): number {
@@ -75,8 +86,11 @@ export class BattlePlayer {
   private readonly endTick: number
   private readonly bodies = new Map<number, Body>()
   private next = 0
+  private readonly entering: Entering | null
+  private readonly kind?: EntranceKind
 
-  constructor(events: BattleEvent[]) {
+  constructor(events: BattleEvent[], kind?: EntranceKind) {
+    this.kind = kind
     this.events = events
     this.endTick = (events.at(-1)?.t ?? 0) + LINGER_TICKS
     while (events[this.next]?.k === 'spawn' || (events[this.next]?.t === 0 && events[this.next]?.k === 'mana'))
@@ -84,16 +98,37 @@ export class BattlePlayer {
     // 길을 미리 알아야 멈칫하지 않고 이어 걷는다.
     for (const e of events)
       if (e.k === 'move') this.bodies.get(e.id)?.steps.push({ ...hexToWorld(e.to), t: e.t, ticks: e.ticks })
+    this.entering = kind ? new Entering(kind, [...this.views.values()]) : null
+  }
+
+  /** 볼에서 나오는 중이라 아직 싸우지 않는다. */
+  get waiting(): boolean {
+    return !!this.entering && !this.entering.done
+  }
+
+  get stage(): Stage | null {
+    if (this.kind === 'away' && this.tick >= this.endTick - BACK_TICKS) return 'back'
+    // 시작 알림이 다 사라진 뒤에는 비운다. 구경하고 돌아올 때 다시 뜨지 않게.
+    return this.tick > SIGN_TICKS ? null : (this.entering?.stage ?? null)
+  }
+
+  /** 화면의 시계(초). 싸우기 전에는 0보다 작다. */
+  get time(): number {
+    return this.tick / CONFIG.tickRate - (this.entering?.left ?? 0)
   }
 
   /** 승부가 났는가 */
   get over(): boolean {
-    return this.tick >= this.endTick - LINGER_TICKS
+    return !this.waiting && this.tick >= this.endTick - LINGER_TICKS
   }
 
   /** 시간을 진행하고 그동안 일어난 사건을 돌려준다. */
   step(dtSeconds: number, speed: number): BattleEvent[] {
     if (this.done) return []
+    if (this.waiting) {
+      this.entering!.step(Math.min(dtSeconds, MAX_STEP))
+      return []
+    }
     const ticks = Math.min(dtSeconds, MAX_STEP) * (this.over ? 1 : speed) * CONFIG.tickRate
     // 결과를 보는 동안에는 시계를 멈춘다.
     if (!this.over) this.log.time = (this.tick + ticks) / CONFIG.tickRate
@@ -179,7 +214,7 @@ export class BattlePlayer {
         id: e.id, side: e.side, defId: e.defId, star: e.star, clone: e.clone, items: e.items, scale: e.scale,
         ...at,
         hp: e.hp, maxHp: e.hp, shield: 0, mana: 0, statuses: new Set(),
-        anim: 'idle', animFrom: 0, dir: e.side === 'a' ? 4 : 0, alive: true,
+        anim: 'idle', animFrom: 0, dir: e.side === 'a' ? 4 : 0, alive: true, ...STANDING,
       })
       return
     }

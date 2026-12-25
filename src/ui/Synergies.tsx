@@ -4,7 +4,7 @@ import { SYNERGIES } from '../data/synergies'
 import { UNITS } from '../data/units'
 import { countTypes, tierOf } from '../game/synergy'
 import type { TypeId, Unit } from '../game/types'
-import { Portrait } from './bits'
+import { Portrait, TypeIcon } from './bits'
 
 export function Synergies({ units }: { units: Unit[] }) {
   const [open, setOpen] = useState<TypeId | null>(null)
@@ -29,8 +29,9 @@ export function Synergies({ units }: { units: Unit[] }) {
                 onBlur={() => setOpen(null)}
               >
                 <i className="hex" style={{ '--type': TYPE_COLORS[type] } as CSSProperties}>
-                  {count}
+                  <TypeIcon type={type} />
                 </i>
+                <span className="count">{count}</span>
                 <b>{name}</b>
                 <span className="steps" aria-label={tier > 0 ? `${tier}단계` : '꺼짐'}>
                   {tiers.map((n, i) => (
@@ -47,7 +48,7 @@ export function Synergies({ units }: { units: Unit[] }) {
       {detail && (
         <div className="popover" id="synergy-detail" role="tooltip">
           <h3>
-            {SYNERGIES[detail.type].name} <span>{detail.count}종 배치</span>
+            <TypeIcon type={detail.type} /> {SYNERGIES[detail.type].name} <span>{detail.count}종 배치</span>
           </h3>
           <ol>
             {SYNERGIES[detail.type].tiers.map((n, i) => (

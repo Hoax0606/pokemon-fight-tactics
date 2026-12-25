@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import license from '../assets/types/LICENSE?raw'
 import { CREDITS } from '../data/credits'
 import { unitDef } from '../data/units'
 import { PixelIcon } from './PixelIcon'
@@ -29,6 +30,17 @@ export function Credits({ onClose }: { onClose: () => void }) {
         </a>
         입니다. CHUNSOFT라고 적힌 것은 원작 게임의 그림이며, 위 조건으로 허락받은 것이 아닙니다.
       </p>
+      <p>
+        타입 아이콘은{' '}
+        <a href="https://github.com/partywhale/pokemon-type-icons" target="_blank" rel="noreferrer">
+          partywhale/pokemon-type-icons
+        </a>
+        에서 가져왔습니다.
+      </p>
+      <details>
+        <summary>타입 아이콘 이용 조건 (MIT)</summary>
+        <p lang="en">{license}</p>
+      </details>
       <table>
         <thead>
           <tr>
