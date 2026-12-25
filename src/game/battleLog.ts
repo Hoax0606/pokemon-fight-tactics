@@ -28,6 +28,8 @@ export class BattleLog {
   readonly units = new Map<number, LogUnit>()
   /** 바뀔 때마다 커진다. 화면은 이 값을 보고 다시 그린다. */
   version = 0
+  /** 전투가 시작되고 지난 시간(초). 재생하는 쪽이 적는다. */
+  time = 0
   private readonly rows = new Map<string, MeterRow>()
 
   add(e: BattleEvent): void {

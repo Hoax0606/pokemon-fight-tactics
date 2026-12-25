@@ -6,7 +6,7 @@ import { skillText } from '../game/skillText'
 import type { Unit } from '../game/types'
 import { sellPrice, unitStats } from '../game/units'
 import { itemText } from './Items'
-import { Portrait, Stars, TypeChip, reachOf } from './bits'
+import { Ball, Portrait, TypeChip, reachOf } from './bits'
 
 /** 유닛 하나를 가리킨다. 전투 중인 유닛은 전투 안의 번호로 센다. */
 export type Target = { on: 'unit' | 'fighter'; id: number }
@@ -46,9 +46,11 @@ interface Props {
   fighter?: LogUnit
   log: BattleLog | null
   canSell: boolean
+  /** 곧 싸울 야생 포켓몬 */
+  foe?: boolean
 }
 
-export function UnitInfo({ unit, fighter, log, canSell }: Props) {
+export function UnitInfo({ unit, fighter, log, canSell, foe = false }: Props) {
   useLog(fighter ? log : null)
   const def = unitDef(unit.defId)
   const whole: Unit = { uid: -1, pos: { zone: 'bench', slot: 0 }, ...unit }
@@ -67,13 +69,13 @@ export function UnitInfo({ unit, fighter, log, canSell }: Props) {
         <Portrait defId={unit.defId} star={unit.star} />
         <div>
           <h2>
-            {def.names[unit.star - 1]} <Stars star={unit.star} />
+            {def.names[unit.star - 1]} <Ball star={unit.star} /> <small>{unit.star}성</small>
           </h2>
           <p>
             {def.types.map((t) => (
               <TypeChip key={t} type={t} />
             ))}
-            {fighter?.side === 'b' && <b className="foe">상대</b>}
+            {(foe || fighter?.side === 'b') && <b className="foe">상대</b>}
           </p>
         </div>
       </header>

@@ -5,6 +5,8 @@ const ICONS = {
   robot: ['......rr......', '......kk......', '..kkkkkkkkkk..', '.kssssssssssk.', 'kkswwwwwwwwskk', 'kkswbbwwbbwskk', 'kkswbbwwbbwskk', 'kkswwwwwwwwskk', '.kswwkkkkwwsk.', '.kssssssssssk.', '..kkkkkkkkkk..', '...kccccccck..', '...kkkkkkkkk..'],
   bolt: ['.......kkkkk..', '......kyyyk...', '.....kyyyk....', '....kyyyk.....', '...kyyyykkkk..', '..kyyyyyyyok..', '..kkkkyyyok...', '.....kyyok....', '....kyyok.....', '....kyok......', '...kyok.......', '...kkk........'],
   trophy: ['..kkkkkkkkkk..', 'kkkywyyyyookkk', 'k.kywyyyyook.k', 'k.kywyyyyook.k', 'kkkywyyyyookkk', '..kyyyyyyook..', '...kyyyyook...', '....kkyokk....', '.....kyok.....', '...kkkkkkkk...', '...knnnnnnk...', '...kkkkkkkk...'],
+  ball: ['....kkkkkk....', '..kkrrrrrrkk..', '.krrwwrrrrrrk.', '.krwwrrrrrrrk.', 'krrrrrrrrrrrrk', 'krrrrkkkkrrrrk', 'kkkkkkwwkkkkkk', 'kwwwwkwwkwwwwk', 'kwwwwkkkkwwwwk', 'kwwwwwwwwwwwwk', '.kwwwwwwwwwwk.', '.kwwwwwwwwssk.', '..kkwwwwsskk..', '....kkkkkk....'],
+  gift: ['..kkk....kkk..', '.kyyyk..kyyyk.', '.kyk.kkkk.kyk.', '.kkyykyykyykk.', 'kkkkkkyykkkkkk', 'krrrrkyykrrrrk', 'krrrrkyykrrrrk', 'kkkkkkyykkkkkk', '.krrrkyykrrrk.', '.krrrkyykrrrk.', '.krrrkyykrrrk.', '.krrrkyykrrrk.', '.kkkkkkkkkkkk.'],
   friends: ['..kkkk........', '.krrrrk..kkkk.', 'krrrrrrkkbbbbk', 'krppppk.kbbbbk', 'kpkppkpkkppppk', '.kppppk.kkppkk', 'kkggggkk.kppk.', 'kggggggkkcccck', 'kggggggkkcccck', 'kggggggkkcccck', '.kkkkkk.kkkkkk'],
   close: ['kk........kk..', 'kkk......kkk..', '.kkk....kkk...', '..kkk..kkk....', '...kkkkkk.....', '....kkkk......', '....kkkk......', '...kkkkkk.....', '..kkk..kkk....', '.kkk....kkk...', 'kkk......kkk..', 'kk........kk..'].map((r) => `.${r.slice(0, 13)}`),
 }

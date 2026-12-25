@@ -3,7 +3,7 @@ import { menu, ok, open, shot } from './common.mjs'
 const { b, p, errs } = await open()
 const save = () => p.evaluate(() => JSON.parse(localStorage['pft:match']))
 const load = async (f) => { await p.evaluate(`{const s=JSON.parse(localStorage['pft:match']);(${f})(s);localStorage['pft:match']=JSON.stringify(s)}`); await p.reload(); await menu(p, '이어하기'); await p.waitForSelector('canvas'); await p.waitForTimeout(700) }
-const team = `s=>{const me=s.players[0];s.round=4;me.level=9;me.gold=50;me.items=['hp'];s.nextUid=5000;const ids=Object.keys(s.pool);const u=(uid,d,row,col,items=[])=>({uid,defId:ids[d],star:1,items,pos:{zone:'board',row,col}});me.units=[u(900,0,0,3,['hp+atk','def+def','mana']),u(901,2,1,2),u(902,4,1,3)]}`
+const team = `s=>{const me=s.players[0];s.round=4;me.level=9;me.gold=50;me.items=['hp'];s.nextUid=5000;const ids=Object.keys(s.pool);const u=(uid,d,row,col,items=[])=>({uid,defId:ids[d],star:1,items,pos:{zone:'board',row,col}});me.units=[u(900,0,0,3,['hp+atk','def+def','mana']),u(901,2,1,2),u(902,4,1,3)];for(const q of s.players.slice(1))q.units=[0,1].map(i=>({...u(1000+q.id*9+i,2,0,2+i),star:2}))}`
 const step = async (n, f) => { try { await f() } catch (e) { ok(`${n}: ${e.message.split('\n')[0].slice(0, 90)}`, false) } }
 await menu(p, 'AI 대전'); await p.waitForSelector('canvas'); await p.waitForTimeout(400)
 await load(team)
@@ -49,9 +49,13 @@ await step('두 번 Enter', async () => {
   ok('키보드로 상대 유닛의 툴팁', (await p.locator('.info').innerText()).includes('상대') && (await inStage()))
   await p.keyboard.press('Escape')
   // 싸움이 벌어지는 가운데만 훑는다.
-  let hit = false
-  for (let y = 230; y < 420 && !hit; y += 18) for (let x = 460; x < 820 && !hit; x += 24) { await p.mouse.move(x, y); hit = await p.locator('.info').isVisible() }
-  await p.mouse.down(); await p.mouse.up(); await p.mouse.move(640, 60); await p.waitForTimeout(100)
+  // 유닛이 움직여 빗나갈 수 있으므로 몇 번 되풀이한다.
+  for (let n = 0; n < 4; n++) {
+    let hit = false
+    for (let y = 230; y < 420 && !hit; y += 18) for (let x = 460; x < 820 && !hit; x += 24) { await p.mouse.move(x, y); hit = await p.locator('.info').isVisible() }
+    await p.mouse.down(); await p.mouse.up(); await p.mouse.move(640, 60); await p.waitForTimeout(100)
+    if (await p.locator('.info').isVisible()) break
+  }
   ok('전투 중 누른 유닛의 툴팁이 고정됨', (await p.locator('.info').isVisible()) && (await p.locator('.topbar').innerText()).includes('전투 중'))
   await p.locator('.timer').waitFor({ timeout: 50000 }); await p.waitForTimeout(150); ok('구경 뒤 내 보드로 복귀', (await p.locator('.banner').innerText()).includes('배치'))
   ok('전투가 끝나도 기록이 남음', await p.locator('.meter li').count())

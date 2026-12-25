@@ -1,33 +1,107 @@
+import { type ReactNode, useState } from 'react'
 import { CONFIG } from '../data/config'
 import { unitDef } from '../data/units'
-import { interest } from '../game/economy'
-import type { Command, Player } from '../game/types'
-import { nearMerge } from '../game/units'
-import { Icon, Portrait, TypeChip, reachOf } from './bits'
+import { interest, streakGold } from '../game/economy'
+import type { Command, Player, Unit } from '../game/types'
+import { copies, sellPrice, upgradeTo } from '../game/units'
+import { Ball, Icon, Portrait, TypeChip, reachOf } from './bits'
+import { UnitInfo } from './UnitInfo'
 
 interface Props {
   me: Player
   send: (c: Command) => void
-  /** 끌고 있는 유닛의 값. 상점에 놓으면 판다. */
-  selling: number | null
+  /** 끌고 있는 유닛. 상점에 놓으면 판다. */
+  selling: Unit | null
+}
+
+/** 마우스를 올리거나 초점을 주면 설명이 뜨는 아이콘 */
+function Hint({ label, className = '', tip, children }: { label: string; className?: string; tip: ReactNode; children: ReactNode }) {
+  return (
+    <span className={`hint-icon ${className}`} tabIndex={0} role="img" aria-label={label}>
+      {children}
+      <span className="tip" aria-hidden="true">{tip}</span>
+    </span>
+  )
 }
 
 export function Shop({ me, send, selling }: Props) {
+  const [over, setOver] = useState<number | null>(null)
   const max = me.level >= CONFIG.maxLevel
   const need = CONFIG.xpToNext[me.level - 1]
+  const saved = interest(me.gold)
+  const streak = Math.abs(me.streak)
+  const run = `${streak}${me.streak > 0 ? '연승' : '연패'}`
   return (
     <section className="shop" aria-label="상점">
-      {selling !== null && <p className="sell-zone">여기에 놓으면 {selling}골드에 판매</p>}
-      <div className="shop-side">
-        <p className="level">
-          <b>레벨 {me.level}</b>
-          <span>{max ? '최대' : `경험치 ${me.xp}/${need}`}</span>
-        </p>
-        <div className="xp-bar">
-          <i style={{ width: `${max ? 100 : (me.xp / need) * 100}%` }} />
+      {selling && (
+        <div className="sell-zone">
+          <Portrait defId={selling.defId} star={selling.star} />
+          <p>
+            {unitDef(selling.defId).names[selling.star - 1]} 판매
+            <b><Icon name="coin" /> {sellPrice(selling)}</b>
+          </p>
         </div>
-        <button className="btn" disabled={max || me.gold < CONFIG.xpCost} onClick={() => send({ t: 'buyXp' })}>
-          경험치 +{CONFIG.xpGain} <Price value={CONFIG.xpCost} /> <kbd>F</kbd>
+      )}
+      <div className="level">
+        <b>레벨 {me.level}</b>
+        <span>{max ? '최대' : `${me.xp}/${need}`}</span>
+        <span className="xp-bar">
+          <i style={{ width: `${max ? 100 : (me.xp / need) * 100}%` }} />
+        </span>
+      </div>
+      <div className="shop-bar">
+        <ol className="odds" aria-label={`레벨 ${me.level} 등장 확률`}>
+          {CONFIG.odds[me.level - 1].map((p, i) => (
+            <li key={i} className={`cost-${i + 1}`} aria-label={`${i + 1}코스트 ${p}%`} data-none={p === 0}>
+              <i>{i + 1}</i>{p}%
+            </li>
+          ))}
+        </ol>
+        <p className="gold">
+          <Icon name="coin" />
+          <b aria-label={`${me.gold}골드`}>{me.gold}</b>
+        </p>
+        <div className="shop-icons">
+          <Hint
+            className="interest"
+            label={`이자 ${saved}골드`}
+            tip={
+              <>
+                <b>이자 +{saved}</b>
+                10골드를 모을 때마다 다음 라운드에 1골드를 더 받습니다. 최대 {CONFIG.interestMax}골드
+              </>
+            }
+          >
+            {Array.from({ length: CONFIG.interestMax }, (_, i) => (
+              <i key={i} data-on={i < saved} />
+            ))}
+          </Hint>
+          {streak >= 2 && (
+            <Hint
+              className={me.streak > 0 ? 'streak win' : 'streak lose'}
+              label={`${run}, 추가 ${streakGold(me.streak)}골드`}
+              tip={
+                <>
+                  <b>{run} +{streakGold(me.streak)}</b>
+                  연승이나 연패가 이어지면 라운드마다 더 받습니다. 2~4번 1골드, 5번 2골드, 6번부터 3골드. 야생은 세지 않습니다.
+                </>
+              }
+            >
+              <Icon name={me.streak > 0 ? 'flame' : 'frost'} />
+              {streak}
+            </Hint>
+          )}
+          <button className="lock" aria-pressed={me.locked} aria-label={me.locked ? '상점 잠김' : '상점 잠그기'} title={me.locked ? '다음 라운드에도 이 상점을 그대로 둡니다' : '상점 잠그기'} onClick={() => send({ t: 'toggleLock' })}>
+            <Icon name={me.locked ? 'lock' : 'unlock'} />
+          </button>
+        </div>
+      </div>
+      <div className="shop-side">
+        <button className="btn buy-xp" disabled={max || me.gold < CONFIG.xpCost} onClick={() => send({ t: 'buyXp' })}>
+          <span>경험치 구매</span> <Price value={CONFIG.xpCost} /> <kbd>F</kbd>
+        </button>
+        <button className="btn reroll" disabled={me.gold < CONFIG.rerollCost} onClick={() => send({ t: 'reroll' })}>
+          <span>새로고침</span> <Price value={CONFIG.rerollCost} /> <kbd>D</kbd>
         </button>
       </div>
       <ul className="cards">
@@ -40,13 +114,17 @@ export function Shop({ me, send, selling }: Props) {
               </li>
             )
           const def = unitDef(id)
-          const same = me.units.filter((u) => u.defId === id)
-          const merges = nearMerge(same, id)
+          const owned = me.units.filter((u) => u.defId === id).reduce((sum, u) => sum + copies(u), 0)
+          const next = upgradeTo(me.units, id)
           return (
-            <li key={slot}>
+            <li key={slot} onMouseEnter={() => setOver(slot)} onMouseLeave={() => setOver(null)}>
               <button
                 className={`card cost-${def.cost}`}
                 data-poor={me.gold < def.cost}
+                data-owned={owned > 0}
+                data-next={next ?? undefined}
+                onFocus={(e) => e.currentTarget.matches(':focus-visible') && setOver(slot)}
+                onBlur={() => setOver(null)}
                 onClick={() => send({ t: 'buy', slot })}
               >
                 <Portrait defId={id} star={1} />
@@ -58,27 +136,25 @@ export function Shop({ me, send, selling }: Props) {
                 </span>
                 <span className="card-foot">
                   <span>{reachOf(def.stats.range)}</span>
-                  <span className="owned">{me.gold < def.cost ? '골드 부족' : merges ? '승급 가능' : same.length ? `보유 ${same.length}` : ''}</span>
+                  <span className="owned">{me.gold < def.cost ? '골드 부족' : owned ? `보유 ${owned}` : ''}</span>
                   <Price value={def.cost} />
                 </span>
+                {owned > 0 && (
+                  <span className="card-mark">
+                    <Ball star={next ?? 1} />
+                    {next && `${next}성`}
+                  </span>
+                )}
               </button>
+              {over === slot && !selling && (
+                <div className="card-tip" role="tooltip">
+                  <UnitInfo unit={{ defId: id, star: 1, items: [] }} log={null} canSell={false} />
+                </div>
+              )}
             </li>
           )
         })}
       </ul>
-      <div className="shop-side">
-        <p className="gold">
-          <Icon name="coin" />
-          <b aria-label={`${me.gold}골드`}>{me.gold}</b>
-          <span>이자 +{interest(me.gold)}</span>
-        </p>
-        <button className="btn" disabled={me.gold < CONFIG.rerollCost} onClick={() => send({ t: 'reroll' })}>
-          <Icon name="reroll" /> 새로고침 <Price value={CONFIG.rerollCost} /> <kbd>D</kbd>
-        </button>
-        <button className="btn" aria-pressed={me.locked} onClick={() => send({ t: 'toggleLock' })}>
-          <Icon name={me.locked ? 'lock' : 'unlock'} /> {me.locked ? '상점 잠김' : '상점 잠그기'}
-        </button>
-      </div>
     </section>
   )
 }

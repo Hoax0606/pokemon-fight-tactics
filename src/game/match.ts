@@ -101,6 +101,16 @@ export function apply(state: MatchState, playerId: number, cmd: Command): Outcom
       if (!item) return reject('고를 수 없는 아이템입니다')
       return done({ items: [...me.items, item], offer: undefined })
     }
+    case 'unequip': {
+      const unit = me.units.find((u) => u.uid === cmd.uid)
+      if (!me.removers || !unit?.items.length) return reject('뺄 아이템이 없습니다')
+      if (fighting && unit.pos.zone === 'board') return reject(LOCKED)
+      return done({
+        removers: me.removers - 1,
+        items: [...me.items, ...unit.items],
+        units: me.units.map((u) => (u === unit ? { ...u, items: [] } : u)),
+      })
+    }
     case 'equip': {
       const item = me.items[cmd.item]
       const unit = me.units.find((u) => u.uid === cmd.uid)
@@ -135,6 +145,11 @@ function fillBoard(p: Player): Unit[] {
 }
 
 type Pair = Pick<Fight, 'a' | 'b' | 'ghost'>
+
+/** 기록하지 않은 전투를 같은 씨앗으로 다시 계산해 사건까지 얻는다. 전투 중에는 보드가 바뀌지 않으므로 결과가 같다. */
+export function replay({ players, round }: MatchState, { a, b, seed }: Fight): Fight['result'] {
+  return simulate({ units: players[a].units }, { units: b === null ? wildTeam(round) : players[b].units }, seed)
+}
 
 /** 직전 상대를 되도록 피해 짝을 짓는다. 홀수면 마지막 한 명이 다른 생존자의 복제와 싸운다. */
 function pairUp(players: Player[], rng: Rng): Pair[] {
@@ -172,7 +187,8 @@ function startBattle(state: MatchState): MatchState {
   const fights = pairs.map((pair): Fight => {
     const foe = pair.b === null ? wildTeam(state.round) : players[pair.b].units
     const me = players[pair.a]
-    return { ...pair, result: simulate({ units: me.units }, { units: foe }, rng.int(0x7fffffff), me.human) }
+    const seed = rng.int(0x7fffffff)
+    return { ...pair, seed, result: simulate({ units: me.units }, { units: foe }, seed, me.human) }
   })
   return { ...state, rng: rng.seed, phase: 'battle', players, fights }
 }
@@ -190,6 +206,7 @@ function settle(state: MatchState): MatchState {
       const p = players[id]
       const won = result.winner === side
       if (!won) p.hp = Math.max(0, p.hp - lossDamage(state.round, result.survivors[side === 'a' ? 'b' : 'a']))
+      if (p.human) p.history = [...(p.history ?? []), { round: state.round, foe, won }]
       if (pvp) {
         p.streak = nextStreak(p.streak, won)
         p.lastOpponent = foe
@@ -241,7 +258,10 @@ function nextRound(state: MatchState): MatchState {
     const items = [...p.items, ...spareItems, ...(p.offer?.slice(0, 1) ?? [])]
     const next: Player = { ...p, level, xp, units, items, shop, locked: false, gold: p.gold + income(round, p.gold, p.streak) }
     delete next.offer
-    if (roundKind(round) === 'item') next.offer = offerItems(rng)
+    if (roundKind(round) === 'item') {
+      next.offer = offerItems(rng)
+      next.removers = (p.removers ?? 0) + 1
+    }
     return next
   })
   return { ...state, rng: rng.seed, round, phase: 'prep', players, pool, fights: [] }

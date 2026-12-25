@@ -1,0 +1,45 @@
+// 직접 해 보고 정한 화면: 야생 미리 보기, 상점 설명, 아이템 끌기와 분리기, 아이템 고르기, 레벨 업, 관전, 연장전
+import { menu, ok, open, shot } from './common.mjs'
+const { b, p, errs } = await open()
+const save = () => p.evaluate(() => JSON.parse(localStorage['pft:match']))
+const load = async (f) => { await p.evaluate(`{const s=JSON.parse(localStorage['pft:match']);(${f})(s);localStorage['pft:match']=JSON.stringify(s)}`); await p.reload(); await menu(p, '이어하기'); await p.waitForSelector('canvas'); await p.waitForTimeout(800) }
+const step = async (n, f) => { try { await f() } catch (e) { ok(`${n}: ${e.message.split('\n')[0].slice(0, 120)}`, false) } }
+const HEAD = `const me=s.players[0];s.nextUid=5000;const ids=Object.keys(s.pool);const u=(uid,d,star,pos,items=[])=>({uid,defId:ids[d],star,items,pos});const B=(row,col)=>({zone:'board',row,col});const S=(slot)=>({zone:'bench',slot});`
+await menu(p, 'AI 대전'); await p.waitForSelector('canvas'); await p.waitForTimeout(800)
+await step('야생', async () => {
+  ok('시작할 때 한 마리', (await save()).players[0].units.length === 1)
+  await p.mouse.move(656, 258); await p.waitForTimeout(150); const t = await p.locator('.info').innerText()
+  ok('싸우기 전에 꼬렛이 서 있고 설명이 뜸', t.includes('꼬렛') && t.includes('상대')); await p.keyboard.press('KeyE'); await p.mouse.move(640, 90)
+})
+await load(`s=>{${HEAD}s.round=4;me.level=4;me.xp=0;me.gold=44;me.streak=-5;me.removers=1;me.items=['hp','atk'];me.units=[u(900,0,2,B(0,3)),u(901,4,2,S(0)),u(902,4,1,S(1)),u(903,4,1,S(2)),u(904,9,3,S(3))];me.shop=[ids[4],ids[2],ids[20],ids[30],ids[50]]}`)
+await step('상점', async () => {
+  const card = p.locator('button.card').first(); await card.hover(); await p.waitForTimeout(100)
+  ok('2성 하나와 1성 둘은 보유 5', (await card.innerText()).includes('보유 5')); ok('사면 2성 표시', (await card.innerText()).includes('2성'))
+  const tip = await p.locator('.card-tip').innerText(); ok('살 포켓몬의 설명', tip.includes('갈모매') && tip.includes('공속') && !/[{}]/.test(tip))
+  await p.locator('.interest').hover(); ok('이자 설명', (await p.locator('.interest .tip').innerText()).includes('이자 +4') && (await p.locator('.interest .tip').isVisible()))
+  await p.locator('.streak').hover(); ok('연패 설명', (await p.locator('.streak .tip').innerText()).includes('5연패 +2'))
+  await p.locator('.track-rounds button').nth(2).hover(); ok('라운드 설명', (await p.locator('.round-tip').innerText()).includes('2-3'))
+})
+await step('아이템 끌기', async () => {
+  const [from, onto] = [await p.locator('[data-item="0"]').boundingBox(), { x: 622, y: 300 }]
+  await p.mouse.move(from.x + 20, from.y + 18); await p.mouse.down(); await p.mouse.move(400, 300, { steps: 4 }); await p.mouse.move(onto.x, onto.y, { steps: 6 }); await p.waitForTimeout(150); await shot(p, 'fb-item'); await p.mouse.up(); await p.waitForTimeout(150)
+  ok('끌어다 놓으면 장착', (await save()).players[0].units.find((u) => u.uid === 900).items.join() === 'hp' && (await save()).players[0].items.join() === 'atk')
+  await p.getByRole('button', { name: /^분리기/ }).click(); await p.mouse.click(onto.x, onto.y); await p.waitForTimeout(150)
+  const me = (await save()).players[0]; ok('분리기로 빼면 가방으로', me.items.join() === 'atk,hp' && me.removers === 0 && !me.units.find((u) => u.uid === 900).items.length)
+})
+await step('레벨 업', async () => { for (let i = 0; i < 3; i++) await p.keyboard.press('KeyF'); await p.waitForTimeout(350); await shot(p, 'fb-level'); ok('레벨 업 알림', (await p.locator('.level-up').innerText()).includes('5')); await p.waitForTimeout(2000); ok('알림이 사라짐', !(await p.locator('.level-up').count())) })
+await load(`s=>{${HEAD}s.round=6;me.items=[];me.offer=['hp','mana','def'];me.units=[u(900,0,2,B(0,3))]}`)
+await step('아이템 고르기', async () => { await shot(p, 'fb-offer'); await p.locator('.offer button').nth(1).click(); await p.waitForTimeout(100); ok('하나를 고름', (await save()).players[0].items.join() === 'mana' && !(await p.locator('.offer').count())); await p.getByRole('button', { name: '다음' }).click(); await p.locator('.timer').waitFor({ timeout: 3000 }) })
+await load(`s=>{${HEAD}s.round=7;me.level=3;me.gold=30;me.shop=[ids[0],ids[0],null,null,null];const w=(i,o)=>({...u(o+i,2,3,B(3,i*2)),items:['def+def','hp+hp','spDef+spDef']});me.units=[0,1,2].map(i=>w(i,900));for(const q of s.players.slice(1)){q.level=3;q.units=[0,1,2].map(i=>w(i,1000+q.id*20))}}`)
+await step('관전과 연장전', async () => {
+  await p.getByRole('button', { name: /^물결/ }).click(); await p.getByRole('button', { name: '전투 시작' }).click(); await p.waitForTimeout(700)
+  ok('전투가 시작되면 내 전투', (await p.locator('.banner').innerText()).startsWith('나'))
+  await p.locator('.players button:not([data-me="true"]):not([data-foe="true"])').first().click(); await p.waitForTimeout(500); await shot(p, 'fb-watch')
+  ok('다른 사람의 전투를 봄: ' + (await p.locator('.banner').innerText()).replace(/\s+/g, ' '), !(await p.locator('.banner').innerText()).startsWith('나'))
+  await p.getByRole('button', { name: '내 보드로' }).click(); await p.locator('.meter-sides button').nth(1).click(); await p.waitForTimeout(2500)
+  ok('상대가 준 피해가 보임', +(await p.locator('.meter-sides button b').nth(1).innerText()).replace(/,/g, '') > 0 && (await p.locator('.meter li').count()) >= 3)
+  await p.getByRole('button', { name: /전투 속도/ }).click()
+  await p.locator('.clock[data-label="연장전"]').waitFor({ timeout: 20000 }); await shot(p, 'fb-over'); ok('시간이 끝나면 연장전', true)
+  await p.locator('.timer').waitFor({ timeout: 15000 }); ok('연장전 뒤 다음 라운드', true)
+})
+ok(`오류 없음 ${[...errs]}`, !errs.size); await b.close()

@@ -1,10 +1,33 @@
 import { useEffect, useRef, useState } from 'react'
-import { CONFIG, roundKind } from '../data/config'
+import { CONFIG, roundKind, stageOf } from '../data/config'
 import { TestPause, testPause } from '../dev/TestPause'
+import type { BattleLog } from '../game/battleLog'
 import type { MatchState, RoundKind } from '../game/types'
 import { Icon } from './bits'
+import { PixelIcon } from './PixelIcon'
+import { nameOf } from './Players'
+import { useLog } from './UnitInfo'
 
-const KIND: Record<RoundKind, string> = { wild: '야생', pvp: '대전', item: '아이템' }
+const KIND: Record<RoundKind, { name: string; icon: 'ball' | 'swords' | 'gift'; text: string }> = {
+  wild: { name: '야생', icon: 'ball', text: '야생 포켓몬과 싸웁니다. 이기면 아이템을 받고, 연승과 연패는 그대로입니다.' },
+  pvp: { name: '대전', icon: 'swords', text: '다른 플레이어와 싸웁니다. 이기면 1골드를 더 받습니다.' },
+  item: { name: '아이템', icon: 'gift', text: '셋 중 하나를 고르고 분리기를 하나 받습니다.' },
+}
+
+/** 남은 시간과 줄어드는 막대 */
+function Clock({ left, total, label, prep = false }: { left: number; total: number; label: string; prep?: boolean }) {
+  return (
+    <div className="clock" data-soon={left <= 5} data-label={label}>
+      <span className={prep ? 'timer' : 'battle-timer'} role="timer" aria-label={`${label}, 남은 시간`}>
+        {left}초
+      </span>
+      <span className="clock-label">{label}</span>
+      <span className="clock-bar">
+        <i style={{ width: `${(left / total) * 100}%` }} />
+      </span>
+    </div>
+  )
+}
 
 /** 탭을 숨기거나 설정 창을 연 동안에는 멈춘다. */
 function Countdown({ onZero }: { onZero: () => void }) {
@@ -20,15 +43,71 @@ function Countdown({ onZero }: { onZero: () => void }) {
   useEffect(() => {
     if (left === 0) end.current()
   }, [left])
+  return <Clock left={left} total={CONFIG.prepSeconds} label="준비" prep />
+}
+
+const secondOf = (log: BattleLog) => Math.floor(log.time)
+/** 전투 시간이 다 되면 연장전으로 넘어간다. */
+function BattleClock({ log }: { log: BattleLog | null }) {
+  useLog(log, secondOf)
+  const time = log?.time ?? 0
+  const over = time >= CONFIG.battleSeconds
+  const total = over ? CONFIG.overtimeSeconds : CONFIG.battleSeconds
+  const left = Math.max(0, Math.ceil(total - (over ? time - CONFIG.battleSeconds : time)))
+  return <Clock left={left} total={total} label={over ? '연장전' : '전투 중'} />
+}
+
+/** 이번 스테이지의 라운드를 차례로 보여 준다. 올리면 설명이 뜨고, 누르면 설명이 고정된다. */
+function Track({ match }: { match: MatchState }) {
+  const { round, players } = match
+  const { stage, step, size } = stageOf(round)
+  const [over, setOver] = useState<number | null>(null)
+  const [pinned, setPinned] = useState<number | null>(null)
+  const shown = over ?? pinned
   return (
-    <span className="timer" data-soon={left <= 5} role="timer" aria-label="남은 준비 시간">
-      {left}초
-    </span>
+    <ol className="track-rounds" aria-label={`${stage} 스테이지`} onKeyDown={(e) => e.key === 'Escape' && setPinned(null)}>
+      {Array.from({ length: size }, (_, i) => {
+        const at = round - step + 1 + i
+        const kind = KIND[roundKind(at)]
+        const past = players[0].history?.find((h) => h.round === at)
+        const foe = past && (past.foe === null ? '야생 포켓몬' : nameOf(players[past.foe]))
+        const result = past ? (past.won ? '승리' : '패배') : at < round ? '끝남' : at === round ? '지금' : '예정'
+        return (
+          <li key={at}>
+            <button
+              data-state={past ? (past.won ? 'won' : 'lost') : at < round ? 'done' : at === round ? 'now' : 'next'}
+              aria-label={`${stage}-${i + 1} ${kind.name}, ${result}`}
+              aria-current={at === round ? 'step' : undefined}
+              aria-expanded={shown === at}
+              onMouseEnter={() => setOver(at)}
+              onMouseLeave={() => setOver(null)}
+              onFocus={() => setOver(at)}
+              onBlur={() => {
+                setOver(null)
+                setPinned(null)
+              }}
+              onClick={() => setPinned(pinned === at ? null : at)}
+            >
+              <PixelIcon name={kind.icon} />
+            </button>
+            {shown === at && (
+              <div className="round-tip" role="tooltip">
+                <h3>
+                  {stage}-{i + 1} {kind.name} <span data-won={past?.won}>{result}</span>
+                </h3>
+                <p>{foe ? `상대: ${foe}` : kind.text}</p>
+              </div>
+            )}
+          </li>
+        )
+      })}
+    </ol>
   )
 }
 
 interface Props {
   match: MatchState
+  log: BattleLog | null
   speed: 1 | 2
   onSpeed: () => void
   onBegin: () => void
@@ -36,41 +115,35 @@ interface Props {
   onSettings: () => void
 }
 
-export function TopBar({ match, speed, onSpeed, onBegin, onNext, onSettings }: Props) {
+export function TopBar({ match, log, speed, onSpeed, onBegin, onNext, onSettings }: Props) {
   const { round, phase } = match
   const kind = roundKind(round)
+  const { stage, step } = stageOf(round)
   return (
     <header className="topbar">
-      <p className="round">
-        <b>{round}라운드</b> {KIND[kind]}
-      </p>
-      <ol className="ahead" aria-label="다음 라운드">
-        {[1, 2, 3].map((n) => (
-          <li key={n}>{KIND[roundKind(round + n)]}</li>
-        ))}
-      </ol>
+      <div className="progress">
+        <p className="round" aria-label={`${stage} 스테이지 ${step}라운드`}>
+          {stage}-{step}
+        </p>
+        <Track key={`stage${stage}`} match={match} />
+        {phase === 'battle' ? <BattleClock log={log} /> : kind !== 'item' && <Countdown key={round} onZero={onBegin} />}
+      </div>
       <div className="action">
         {phase === 'battle' ? (
-          <>
-            <b>전투 중</b>
-            <button key="speed" className="btn" onClick={onSpeed} aria-label={`전투 속도 ${speed}배, 바꾸기`}>
-              속도 {speed}배
-            </button>
-          </>
+          <button key="speed" className="btn" onClick={onSpeed} aria-label={`전투 속도 ${speed}배, 바꾸기`}>
+            속도 {speed}배
+          </button>
         ) : kind === 'item' ? (
           <button className="btn primary" onClick={onNext}>
             다음
           </button>
         ) : (
-          <>
-            <Countdown key={round} onZero={onBegin} />
-            <button key="begin" className="btn primary" onClick={onBegin}>
-              전투 시작
-            </button>
-          </>
+          <button key="begin" className="btn primary" onClick={onBegin}>
+            전투 시작
+          </button>
         )}
       </div>
-      {import.meta.env.DEV && <TestPause round={round} />}
+      {import.meta.env.DEV && <TestPause round={`${stage}-${step}`} />}
       <button className="btn square" onClick={onSettings} aria-label="설정">
         <Icon name="gear" />
       </button>

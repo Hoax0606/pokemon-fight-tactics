@@ -1,15 +1,15 @@
 // 직접 해 보고 정한 규칙 (2026-12-25)
 import { expect, test } from 'vitest'
-import { CONFIG } from '../data/config'
+import { CONFIG, stageOf } from '../data/config'
 import { VITAMINS } from '../data/items'
 import { UNITS, unitDef, wildTeam } from '../data/units'
 import { simulate } from './battle/sim'
 import { income } from './economy'
-import { advance, apply, createMatch } from './match'
+import { advance, apply, createMatch, replay } from './match'
 import { Rng } from './rng'
 import { newPool, rollShop } from './shop'
 import type { MatchState, Player, Pos, Star, Unit } from './types'
-import { copies } from './units'
+import { copies, upgradeTo } from './units'
 
 const AIS = ['1', '2', '3', '4', '5', '6', '7']
 const A = UNITS[0].id
@@ -109,4 +109,51 @@ test('시작 유닛도 풀에서 나온 것이라 유닛 총수가 맞는다', (
     for (const u of p.units) sum[u.defId] += copies(u)
   }
   expect(sum).toEqual(newPool())
+})
+
+test('다른 사람의 전투도 다시 계산하면 결과가 같다', () => {
+  let s = at(4, { gold: 0 })
+  for (let k = 0; k < 6; k++) {
+    s = advance(s)
+    if (s.phase !== 'battle') continue
+    for (const f of s.fights) {
+      const again = replay(s, f)
+      expect(again).toMatchObject({ winner: f.result.winner, survivors: f.result.survivors, ticks: f.result.ticks })
+      expect(again.events.length).toBeGreaterThan(0)
+    }
+  }
+})
+
+test('사람의 지난 라운드 결과를 남긴다', () => {
+  const s = advance(advance(at(4, {})))
+  expect(s.players[0].history).toMatchObject([{ round: 4, foe: expect.any(Number), won: expect.any(Boolean) }])
+})
+
+test('분리기는 아이템 라운드마다 하나 받고, 쓰면 아이템이 모두 가방으로 돌아온다', () => {
+  const s = advance(advance(at(5, { units: [{ ...unit(1, bench(0)), items: ['hp', 'atk+def'] }] })))
+  expect(s.players[0].removers).toBe(1)
+  const before = s.players[0].items.length
+  const r = apply(s, 0, { t: 'unequip', uid: 1 })
+  if (!r.ok) throw new Error(r.reason)
+  const me = r.state.players[0]
+  expect([me.removers, me.items.slice(before), me.units[0].items]).toEqual([0, ['hp', 'atk+def'], []])
+  expect(apply(r.state, 0, { t: 'unequip', uid: 1 }).ok).toBe(false)
+})
+
+test('아이템이 없는 유닛에는 분리기를 쓰지 않는다', () => {
+  const s = at(4, { removers: 1, units: [unit(1, bench(0))] })
+  expect(apply(s, 0, { t: 'unequip', uid: 1 }).ok).toBe(false)
+})
+
+test('사면 몇 성이 되는지 미리 안다', () => {
+  const ones = [unit(1, bench(0)), unit(2, bench(1))]
+  expect(upgradeTo([], A)).toBeNull()
+  expect(upgradeTo(ones, A)).toBe(2)
+  expect(upgradeTo([...ones, unit(3, bench(2), 2), unit(4, bench(3), 2)], A)).toBe(3)
+})
+
+test('라운드 번호는 스테이지로 읽는다', () => {
+  expect([1, 3, 4, 9, 10].map(stageOf)).toEqual([
+    { stage: 1, step: 1, size: 3 }, { stage: 1, step: 3, size: 3 }, { stage: 2, step: 1, size: 6 }, { stage: 2, step: 6, size: 6 }, { stage: 3, step: 1, size: 6 },
+  ])
 })

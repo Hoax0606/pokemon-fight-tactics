@@ -27,9 +27,11 @@ export function unitStats({ defId, star, items }: Unit): Stats {
   }
 }
 
-/** 하나 더 얻으면 승급하는지 */
-export const nearMerge = (units: Unit[], defId: string): boolean =>
-  units.filter((u) => u.defId === defId && u.star === 1).length === 2
+/** 하나 더 얻으면 몇 성이 되는지. 승급하지 않으면 null */
+export function upgradeTo(units: Unit[], defId: string): Star | null {
+  const count = (star: Star) => units.filter((u) => u.defId === defId && u.star === star).length
+  return count(1) !== 2 ? null : count(2) === 2 ? 3 : 2
+}
 
 export const samePos = (a: Pos, b: Pos): boolean =>
   a.zone === 'bench'

@@ -10,6 +10,8 @@ const PATHS = {
   lock: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3',
   unlock: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 6.8-1.2',
   gear: 'M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7ZM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1',
+  flame: 'M12 3c1 4 5 5.5 5 10.5a5 5 0 0 1-10 0c0-2 1-3 2-4 .3 1.500 1 2 1.700 2C11 9 10.500 6 12 3Z',
+  frost: 'M12 3v18M4.200 7.500l15.600 9M19.800 7.500l-15.600 9M9.500 4.500 12 7l2.500-2.500M9.500 19.500 12 17l2.500 2.500',
   close: 'M6 6l12 12M18 6 6 18',
 }
 
@@ -21,15 +23,23 @@ export function Icon({ name }: { name: keyof typeof PATHS }) {
   )
 }
 
-export function Stars({ star }: { star: Star }) {
+/** 몇 성인지 알려 주는 볼. 1성 몬스터볼, 2성 슈퍼볼, 3성 하이퍼볼 */
+const BALL = {
+  1: { top: '#e5453b', mark: null },
+  2: { top: '#3478d8', mark: 'M3 5.5 7 9M17 5.5 13 9' },
+  3: { top: '#33343c', mark: 'M6.500 3.500V9M13.500 3.500V9' },
+}
+export function Ball({ star }: { star: Star }) {
+  const { top, mark } = BALL[star]
   return (
-    <span className="stars" role="img" aria-label={`${star}성`}>
-      {Array.from({ length: star }, (_, i) => (
-        <svg key={i} viewBox="0 0 10 10" aria-hidden="true">
-          <path d="M5 .5 9.5 5 5 9.5.5 5Z" />
-        </svg>
-      ))}
-    </span>
+    <svg className="ball" viewBox="0 0 20 20" aria-hidden="true">
+      <circle cx="10" cy="10" r="9" fill="#fff" />
+      <path d="M1 10a9 9 0 0 1 18 0Z" fill={top} />
+      {mark && <path d={mark} stroke={star === 2 ? '#ff5d52' : '#ffd23c'} strokeWidth="2.600" />}
+      <path d="M1 10h18" stroke="#14201d" strokeWidth="2" />
+      <circle cx="10" cy="10" r="9" fill="none" stroke="#14201d" strokeWidth="2" />
+      <circle cx="10" cy="10" r="2.800" fill="#fff" stroke="#14201d" strokeWidth="1.800" />
+    </svg>
   )
 }
 

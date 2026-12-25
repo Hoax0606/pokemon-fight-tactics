@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react'
 export const testPause = { on: false }
 const NOTES = 'pft:test-notes'
 
-export function TestPause({ round }: { round: number }) {
+export function TestPause({ round }: { round: string }) {
   const [on, setOn] = useState(false)
   const [notes, setNotes] = useState(() => localStorage.getItem(NOTES) ?? '')
   const [copied, setCopied] = useState(false)
@@ -45,8 +45,8 @@ export function TestPause({ round }: { round: number }) {
             onChange={(e) => write(e.target.value)}
             style={{ display: 'block', width: '100%', height: 130, marginBottom: 6, font: 'inherit' }}
           />
-          <button className="btn" onClick={() => write(`${notes}${notes && !notes.endsWith('\n') ? '\n' : ''}[${round}라운드] `)}>
-            {round}라운드 줄 추가
+          <button className="btn" onClick={() => write(`${notes}${notes && !notes.endsWith('\n') ? '\n' : ''}[${round}] `)}>
+            {round} 줄 추가
           </button>{' '}
           <button className="btn" onClick={() => navigator.clipboard.writeText(notes).then(() => setCopied(true), () => {})}>
             {copied ? '복사됨' : '모두 복사'}

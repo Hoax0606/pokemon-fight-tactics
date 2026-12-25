@@ -10,7 +10,7 @@ const KINDS: [HpKind, string][] = [['physical', '물리'], ['special', '특수']
 const show = (n: number) => Math.round(n).toLocaleString('ko')
 
 /** 전투 기록. 누가 얼마나 때리고 맞고 치유했는지 많은 순서로 보여 준다. */
-export function Meter({ log }: { log: BattleLog }) {
+export function Meter({ log, names }: { log: BattleLog; names: Record<Side, string> }) {
   useLog(log)
   const [tab, setTab] = useState<Tab>('dealt')
   const [side, setSide] = useState<Side>('a')
@@ -24,14 +24,13 @@ export function Meter({ log }: { log: BattleLog }) {
             {name}
           </button>
         ))}
-        <button
-          className="side"
-          data-side={side}
-          aria-label={`${side === 'a' ? '우리' : '상대'} 편을 보는 중, 바꾸기`}
-          onClick={() => setSide(side === 'a' ? 'b' : 'a')}
-        >
-          {side === 'a' ? '우리' : '상대'}
-        </button>
+      </div>
+      <div className="meter-sides">
+        {(['a', 'b'] as const).map((s) => (
+          <button key={s} data-side={s} aria-pressed={side === s} onClick={() => setSide(s)}>
+            <span>{names[s]}</span> <b>{show(log.meter(s, tab).reduce((sum, r) => sum + r.total, 0))}</b>
+          </button>
+        ))}
       </div>
       <ol tabIndex={0} aria-label="많은 순서">
         {rows.map((r) => {

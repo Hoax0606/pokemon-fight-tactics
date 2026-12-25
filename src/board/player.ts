@@ -1,7 +1,7 @@
 import { CONFIG } from '../data/config'
 import { unitDef } from '../data/units'
 import { BattleLog } from '../game/battleLog'
-import type { BattleEvent, Side, Star, Status, UnitDef } from '../game/types'
+import type { BattleEvent, ItemId, Side, Star, Status, UnitDef } from '../game/types'
 import { type Point, hexToWorld } from './coords'
 import { ONCE, dirOf } from './sheets'
 
@@ -13,6 +13,7 @@ export interface UnitView extends Point {
   defId: string
   star: Star
   clone: boolean
+  items: ItemId[]
   scale: number
   hp: number
   maxHp: number
@@ -90,11 +91,18 @@ export class BattlePlayer {
     if (this.done) return []
     const ticks = Math.min(dtSeconds, MAX_STEP) * speed * CONFIG.tickRate
     this.tick += ticks
+    this.log.time = this.tick / CONFIG.tickRate
     const from = this.next
     while (this.next < this.events.length && this.events[this.next].t <= this.tick) this.apply(this.events[this.next++])
     for (const v of this.views.values()) this.settle(v, ticks)
     this.done = this.tick >= this.endTick
     return this.events.slice(from, this.next)
+  }
+
+  /** 다른 전투를 보다가 와도 같은 때부터 이어 보이도록 빨리 감는다. */
+  seek(tick: number): this {
+    while (this.tick < tick && !this.done) this.step(Math.min(MAX_STEP, (tick - this.tick) / CONFIG.tickRate), 1)
+    return this
   }
 
   private play(v: UnitView, anim: Anim): void {
@@ -162,7 +170,7 @@ export class BattlePlayer {
       const at = hexToWorld(e.at)
       this.bodies.set(e.id, { steps: [{ ...at, t: 0, ticks: 1 }], lean: { x: 0, z: 0 }, foe: null, melee: unitDef(e.defId).stats.range === 1 })
       this.views.set(e.id, {
-        id: e.id, side: e.side, defId: e.defId, star: e.star, clone: e.clone, scale: e.scale,
+        id: e.id, side: e.side, defId: e.defId, star: e.star, clone: e.clone, items: e.items, scale: e.scale,
         ...at,
         hp: e.hp, maxHp: e.hp, shield: 0, mana: 0, statuses: new Set(),
         anim: 'idle', animFrom: 0, dir: e.side === 'a' ? 4 : 0, alive: true,

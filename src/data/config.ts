@@ -76,3 +76,11 @@ export function roundKind(round: number): RoundKind {
 export function cycle(round: number): number {
   return round <= OPENING.length ? 0 : Math.floor((round - 1 - OPENING.length) / CYCLE.length) + 1
 }
+
+/** 롤토체스처럼 라운드를 "2-3"으로 읽는다. 첫 스테이지는 야생 3라운드다. */
+export function stageOf(round: number): { stage: number; step: number; size: number } {
+  const stage = cycle(round) + 1
+  return stage === 1
+    ? { stage, step: round, size: OPENING.length }
+    : { stage, step: ((round - 1 - OPENING.length) % CYCLE.length) + 1, size: CYCLE.length }
+}

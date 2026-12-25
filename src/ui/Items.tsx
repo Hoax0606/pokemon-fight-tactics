@@ -1,10 +1,14 @@
-import { VITAMINS, VITAMIN_STATS, itemName } from '../data/items'
+import { type PointerEvent as Press, useEffect, useRef, useState } from 'react'
+import { ITEM_COLORS } from '../board/art'
+import { VITAMINS, itemName } from '../data/items'
 import { isVitamin, itemStats } from '../game/items'
 import type { ItemId, VitaminId } from '../game/types'
 
 const STAT: Record<VitaminId, string> = {
   hp: '체력', atk: '공격', def: '방어', spAtk: '특공', spDef: '특방', atkSpeed: '공속', mana: '기력',
 }
+/** 아이템 대신 분리기를 집었을 때의 번호 */
+export const REMOVER = -1
 
 export function itemText(item: ItemId): string {
   const sum = itemStats([item])
@@ -13,11 +17,13 @@ export function itemText(item: ItemId): string {
     .join(', ')
 }
 
-/** 재료의 능력치 이름을 짧게 보여 준다. */
+/** 재료의 능력치 이름을 짧게 보여 준다. 완성품은 두 색을 함께 쓴다. */
 export function ItemTile({ item }: { item: ItemId }) {
+  const parts = item.split('+') as VitaminId[]
+  const [a, b = a] = parts.map((v) => ITEM_COLORS[v])
   return (
-    <span className="item" data-made={!isVitamin(item)}>
-      {(item.split('+') as VitaminId[]).map((v, i) => (
+    <span className="item" data-made={!isVitamin(item)} style={{ borderImage: `linear-gradient(135deg, ${a} 50%, ${b} 50%) 1` }}>
+      {parts.map((v, i) => (
         <span key={i}>{STAT[v]}</span>
       ))}
     </span>
@@ -26,42 +32,121 @@ export function ItemTile({ item }: { item: ItemId }) {
 
 interface Props {
   items: ItemId[]
+  removers: number
   picked: number | null
   onPick: (index: number | null) => void
   onCombine: (a: number, b: number) => void
+  /** 끌어다 보드에 놓았다. */
+  onDrop: (index: number) => void
 }
 
-export function Items({ items, picked, onPick, onCombine }: Props) {
+export function Items({ items, removers, picked, onPick, onCombine, onDrop }: Props) {
+  const [drag, setDrag] = useState<{ index: number; x: number; y: number } | null>(null)
+  const ghost = useRef<HTMLSpanElement>(null)
+  const latest = useRef({ items, onCombine, onDrop })
+  latest.current = { items, onCombine, onDrop }
+  const moved = useRef(false)
+  useEffect(() => {
+    if (!drag) return
+    const move = (e: PointerEvent) => {
+      if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) moved.current = true
+      const g = ghost.current!
+      g.hidden = !moved.current
+      g.style.translate = `${e.clientX - 22}px ${e.clientY - 18}px`
+    }
+    const up = (e: PointerEvent) => {
+      setDrag(null)
+      if (!moved.current) return
+      const { items, onCombine, onDrop } = latest.current
+      const onto = document.elementFromPoint(e.clientX, e.clientY)
+      const other = onto?.closest<HTMLElement>('[data-item]')
+      if (other) {
+        const b = Number(other.dataset.item)
+        if (b !== drag.index && items[b] && items[drag.index] && isVitamin(items[b]) && isVitamin(items[drag.index])) onCombine(drag.index, b)
+      } else if (onto?.tagName === 'CANVAS') onDrop(drag.index)
+    }
+    const cancel = () => setDrag(null)
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', cancel)
+    return () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', cancel)
+    }
+  }, [drag])
+
+  if (!items.length && !removers) return null
   const held = picked === null ? null : items[picked]
   const click = (i: number) => {
+    // 끌어다 놓은 다음에 따라오는 클릭은 버린다.
+    if (moved.current) return
     if (picked === i) onPick(null)
-    else if (held && isVitamin(held) && isVitamin(items[i])) onCombine(picked!, i)
+    else if (held && i !== REMOVER && isVitamin(held) && isVitamin(items[i])) onCombine(picked!, i)
     else onPick(i)
   }
+  const press = (index: number) => (e: Press) => {
+    if (e.button !== 0) return
+    moved.current = false
+    setDrag({ index, x: e.clientX, y: e.clientY })
+  }
+  const key = () => void (moved.current = false)
   return (
-    <section className="panel items" aria-label="아이템 보관함">
-      <h2>아이템</h2>
+    <section className="items" aria-label="아이템 보관함">
       <ul>
         {items.map((item, i) => (
           <li key={i}>
             <button
+              data-item={i}
               aria-pressed={picked === i}
               aria-label={`${itemName(item)}, ${itemText(item)}`}
               title={`${itemName(item)}\n${itemText(item)}`}
+              onPointerDown={press(i)}
+              onKeyDown={key}
               onClick={() => click(i)}
             >
               <ItemTile item={item} />
             </button>
           </li>
         ))}
+        {removers > 0 && (
+          <li>
+            <button aria-pressed={picked === REMOVER} aria-label={`분리기 ${removers}개`} title={'분리기\n유닛의 아이템을 모두 빼서 돌려받습니다'} onPointerDown={press(REMOVER)} onKeyDown={key} onClick={() => click(REMOVER)}>
+              <span className="item remover">분리기<span>×{removers}</span></span>
+            </button>
+          </li>
+        )}
       </ul>
-      <p className="hint">
-        {held
-          ? `${itemName(held)}: ${itemText(held)}. 줄 유닛을 누르세요.${isVitamin(held) ? ' 다른 영양제를 누르면 합쳐집니다.' : ''}`
-          : items.length
-            ? '아이템을 누른 다음 유닛을 누르면 장착합니다.'
-            : `야생 라운드에서 이기면 영양제가 나올 수 있습니다. (예: ${itemName('hp')}, 체력 +${VITAMIN_STATS.hp})`}
-      </p>
+      {picked !== null && (
+        <p className="hint" role="status">
+          {held
+            ? `${itemName(held)}: ${itemText(held)}. 줄 유닛을 누르세요.${isVitamin(held) ? ' 다른 영양제를 누르면 합쳐집니다.' : ''}`
+            : '분리기: 아이템을 뺄 유닛을 누르세요.'}
+        </p>
+      )}
+      <span ref={ghost} className="item-ghost" hidden>
+        {drag && (drag.index === REMOVER ? <span className="item remover">분리기</span> : <ItemTile item={items[drag.index]} />)}
+      </span>
+    </section>
+  )
+}
+
+/** 아이템 라운드에 셋 중 하나를 고르는 창 */
+export function Offer({ offer, onPick }: { offer: VitaminId[]; onPick: (index: number) => void }) {
+  return (
+    <section className="offer" aria-label="아이템 고르기">
+      <h2>아이템을 하나 고르세요</h2>
+      <ul>
+        {offer.map((v, i) => (
+          <li key={v}>
+            <button onClick={() => onPick(i)}>
+              <ItemTile item={v} />
+              <b>{itemName(v)}</b>
+              <span>{itemText(v)}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
     </section>
   )
 }

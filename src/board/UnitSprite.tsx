@@ -3,6 +3,8 @@ import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { CONFIG } from '../data/config'
 import { unitDef } from '../data/units'
+import type { ItemId, VitaminId } from '../game/types'
+import { ITEM_COLORS } from './art'
 import { sameSpot } from './coords'
 import { type UnitView, sizeOf } from './player'
 import { type Cell, frameAt, sheetOf, unitSize } from './sheets'
@@ -26,9 +28,10 @@ const ringMaterials = {
   a: new THREE.MeshBasicMaterial({ color: ALLY }),
   b: new THREE.MeshBasicMaterial({ color: ENEMY }),
 }
-const barGeometry = new THREE.PlaneGeometry(0.86, 0.41)
+const [BAR_W, BAR_H] = [1.1, 0.44]
+const barGeometry = new THREE.PlaneGeometry(BAR_W, BAR_H)
 
-const iconGeometry = new THREE.PlaneGeometry(0.36, 0.36).translate(-0.62, -0.08, 0)
+const iconGeometry = new THREE.PlaneGeometry(0.36, 0.36).translate(-0.74, -0.08, 0)
 
 /** 그림이 그려진 곳만 누를 수 있다. */
 function hitDrawn(this: THREE.Mesh, ray: THREE.Raycaster, hits: THREE.Intersection[]) {
@@ -55,37 +58,57 @@ function hitSpot(this: THREE.Mesh, ray: THREE.Raycaster, hits: THREE.Intersectio
 
 export const calm = window.matchMedia('(prefers-reduced-motion: reduce)')
 
-const barMaterial = (color: string, star: number) =>
-  new THREE.ShaderMaterial({
+const BLACK = new THREE.Color('#000000')
+/** 왼쪽 볼의 종류로 몇 성인지(몬스터볼, 슈퍼볼, 하이퍼볼), 위쪽 네모로 든 아이템을 보여 준다. */
+const barMaterial = (color: string, star: number, items: ItemId[]) => {
+  const pairs = items.map((i) => i.split('+') as VitaminId[]).map(([x, y = x]) => [ITEM_COLORS[x], ITEM_COLORS[y]])
+  const slots = (side: 0 | 1) => [0, 1, 2].map((i) => (pairs[i] ? new THREE.Color(pairs[i][side]) : BLACK))
+  return new THREE.ShaderMaterial({
     transparent: true,
     depthTest: false,
     depthWrite: false,
     uniforms: {
-      uHp: { value: 1 }, uShield: { value: 0 }, uMana: { value: 0 }, uBars: { value: 1 },
+      uHp: { value: 1 }, uShield: { value: 0 }, uMana: { value: 0 },
       uStar: { value: star }, uColor: { value: new THREE.Color(color) },
+      uItems: { value: pairs.length }, uA: { value: slots(0) }, uB: { value: slots(1) },
     },
     vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: `
       varying vec2 vUv;
-      uniform float uHp, uShield, uMana, uBars, uStar;
-      uniform vec3 uColor;
+      uniform float uHp, uShield, uMana, uStar, uItems;
+      uniform vec3 uColor, uA[3], uB[3];
+      const vec4 INK = vec4(0.01, 0.03, 0.02, 1.0);
       void main() {
+        vec2 p = vUv * vec2(${BAR_W}, ${BAR_H});
         vec4 c = vec4(0.0);
-        if (vUv.y > 0.56) {
-          // 별 수만큼 마름모
-          float x = (vUv.x - 0.5) * 5.0 + uStar * 0.5;
-          vec2 p = vec2(fract(x) - 0.5, (vUv.y - 0.78) * 2.7);
-          float d = abs(p.x) + abs(p.y);
-          if (x > 0.0 && x < uStar && d < 0.5) c = d < 0.3 ? vec4(1.0, 0.62, 0.03, 1.0) : vec4(0.01, 0.03, 0.02, 1.0);
-        } else if (uBars > 0.5) {
-          c = vec4(0.01, 0.03, 0.02, 0.9);
-          float x = (vUv.x - 0.03) / 0.94;
+        vec2 b = (p - vec2(0.14, 0.145)) / 0.135;
+        float r = length(b);
+        if (r < 1.0) {
+          vec3 top = uStar < 1.5 ? vec3(0.78, 0.06, 0.04) : uStar < 2.5 ? vec3(0.04, 0.19, 0.68) : vec3(0.03, 0.03, 0.05);
+          if (uStar > 1.5 && uStar < 2.5 && abs(b.x) > 0.42 && b.y > 0.3) top = vec3(1.0, 0.12, 0.08);
+          if (uStar > 2.5 && abs(abs(b.x) - 0.4) < 0.17) top = vec3(1.0, 0.63, 0.04);
+          c = vec4(b.y > 0.0 ? top : vec3(1.0), 1.0);
+          if (r > 0.8 || abs(b.y) < 0.13 || r < 0.42) c = INK;
+          if (r < 0.27) c = vec4(1.0);
+        } else if (p.x > 0.24 && p.y > 0.035 && p.y < 0.255) {
+          c = vec4(INK.rgb, 0.92);
+          float x = (p.x - 0.285) / 0.79;
           if (x > 0.0 && x < 1.0) {
             float total = max(1.0, uHp + uShield);
-            if (vUv.y > 0.23 && vUv.y < 0.5) {
+            if (p.y > 0.115 && p.y < 0.23) {
               if (x * total < uHp) c = vec4(uColor, 1.0);
               else if (x * total < uHp + uShield) c = vec4(0.8, 0.85, 0.85, 1.0);
-            } else if (vUv.y > 0.06 && vUv.y < 0.17 && x < uMana) c = vec4(0.12, 0.5, 0.95, 1.0);
+            } else if (p.y > 0.055 && p.y < 0.1 && x < uMana) c = vec4(0.12, 0.5, 0.95, 1.0);
+          }
+        } else if (p.y > 0.27 && p.x > 0.29) {
+          float i = floor((p.x - 0.29) / 0.19);
+          vec2 q = vec2(p.x - 0.29 - i * 0.19, p.y - 0.27) / 0.165;
+          if (i < uItems && q.x < 1.0 && q.y < 1.0) {
+            int n = int(i);
+            vec3 one = n == 0 ? uA[0] : n == 1 ? uA[1] : uA[2];
+            vec3 two = n == 0 ? uB[0] : n == 1 ? uB[1] : uB[2];
+            bool rim = min(min(q.x, q.y), min(1.0 - q.x, 1.0 - q.y)) < 0.14;
+            c = rim ? INK : vec4(q.y > q.x ? one : two, 1.0);
           }
         }
         if (c.a < 0.01) discard;
@@ -93,6 +116,7 @@ const barMaterial = (color: string, star: number) =>
         #include <colorspace_fragment>
       }`,
   })
+}
 
 interface Props {
   view: UnitView
@@ -109,7 +133,8 @@ export function UnitSprite({ view, now, selected = false, onPointerDown, onHover
   const body = useRef<THREE.Mesh>(null)
   const bar = useRef<THREE.Mesh>(null)
   const icon = useRef<THREE.Mesh>(null)
-  const { defId, star, side } = view
+  const ring = useRef<THREE.Mesh>(null)
+  const { defId, star, side, items } = view
   const def = unitDef(defId)
   const sheet = sheetOf(defId, star)
   const dot = unitSize(sheet, sizeOf(def, star))
@@ -121,9 +146,9 @@ export function UnitSprite({ view, now, selected = false, onPointerDown, onHover
     return {
       geometry,
       material: new THREE.MeshBasicMaterial({ map: textureOf(def.dex[star - 1]), alphaTest: 0.5, alphaToCoverage: true }),
-      bars: barMaterial(side === 'a' ? '#2fa84f' : ENEMY, star),
+      bars: barMaterial(side === 'a' ? '#2fa84f' : ENEMY, star, items),
     }
-  }, [def, sheet, dot, star, side])
+  }, [def, sheet, dot, star, side, items])
   useEffect(
     () => () => {
       geometry.dispose()
@@ -155,10 +180,10 @@ export function UnitSprite({ view, now, selected = false, onPointerDown, onHover
     material.color.set(
       view.anim === 'hurt' ? '#ffb0a0' : dazed ? '#8fd0ff' : view.statuses.has('poison') ? '#d6a0ea' : view.statuses.has('burn') ? '#ffc08a' : '#ffffff',
     )
-    // 준비 화면에는 막대가 없으므로 별을 키워 머리에 붙인다.
-    const above = sheet.tall * dot * s + (now ? 0.22 : 0.12)
+    // 뛰어들어 때리는 동안에는 몸이 떠나므로 발밑 표시를 감춘다. 빈 땅에 표시만 남지 않게.
+    if (ring.current) ring.current.visible = view.anim !== 'attack' && view.alive
+    const above = sheet.tall * dot * s + 0.22
     b.position.set(0, 0.06 + above * Math.cos(CAMERA_TILT), 0.3 - above * Math.sin(CAMERA_TILT))
-    b.scale.setScalar(now ? 1 : 1.3)
     b.visible = view.alive
     const status = STATUS_ORDER.find((s) => view.statuses.has(s))
     i.visible = !!status
@@ -167,7 +192,6 @@ export function UnitSprite({ view, now, selected = false, onPointerDown, onHover
     u.uHp.value = view.hp / view.maxHp
     u.uShield.value = view.shield / view.maxHp
     u.uMana.value = view.mana / def.stats.manaMax
-    u.uBars.value = now ? 1 : 0
   })
 
   // 앞뒤 유닛이 겹치면 앞의 유닛만 가리킨다. 가려진 쪽이 벗어난 다음에 올라오도록 순서를 지킨다.
@@ -186,7 +210,7 @@ export function UnitSprite({ view, now, selected = false, onPointerDown, onHover
       {/* 작은 포켓몬도 쉽게 잡히게 칸 전체를 누를 수 있다. */}
       <mesh geometry={grip} position-y={0.02} visible={false} raycast={now ? hitRing : hitSpot} {...pointer} />
       {(now || selected) && (
-        <mesh geometry={side === 'a' ? ALLY_RING : ENEMY_RING} material={ringMaterials[side]} position-y={0.04} />
+        <mesh ref={ring} geometry={side === 'a' ? ALLY_RING : ENEMY_RING} material={ringMaterials[side]} position-y={0.04} />
       )}
       <mesh ref={body} geometry={geometry} material={material} raycast={hitDrawn} {...pointer} />
       <mesh ref={bar} geometry={barGeometry} material={bars} rotation-x={-CAMERA_TILT} renderOrder={10}>

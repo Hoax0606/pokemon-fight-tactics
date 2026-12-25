@@ -1,11 +1,12 @@
-import { Suspense, lazy, useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { roundKind } from './data/config'
-import { UNITS, unitDef } from './data/units'
+import { UNITS, unitDef, wildTeam } from './data/units'
 import type { BattleLog } from './game/battleLog'
-import type { Command, MatchState, Star, Unit } from './game/types'
-import { sellPrice } from './game/units'
+import { replay } from './game/match'
+import type { Command, MatchState, Side, Star, Unit } from './game/types'
 import { type Settings, loadMatch, loadSettings, saveSettings } from './save/save'
-import { Items } from './ui/Items'
+import { Items, Offer, REMOVER } from './ui/Items'
+import { LevelUp } from './ui/LevelUp'
 import { Meter } from './ui/Meter'
 import { Players, nameOf } from './ui/Players'
 import { ResultScreen, SettingsDialog } from './ui/Screens'
@@ -90,6 +91,7 @@ export function App() {
 }
 
 const nothing = () => {}
+const NO_UNITS: Unit[] = []
 /** 싸우는 유닛 수. 쓰러지거나 되살아나면 바뀐다. */
 const aliveIn = (log: BattleLog) => [...log.units.values()].filter((u) => u.alive).length
 const SHOWCASE: Unit[] = [[0, 2], [0, 5], [1, 0], [1, 3], [2, 5], [2, 2], [3, 4], [3, 0]].map(([row, col], i) => ({
@@ -164,20 +166,36 @@ function Game({ match, view, saveFailed, dispatch, settings, onSettings, openSet
     setViewing(0)
   }
   const me = match.players[0]
-  const fight = match.phase === 'battle' ? (match.fights.find((f) => f.a === 0) ?? null) : null
+  const own = match.phase === 'battle' ? (match.fights.find((f) => f.a === 0) ?? null) : null
+  const seen = own && viewing !== 0 ? (match.fights.find((f) => f.a === viewing || (f.b === viewing && !f.ghost)) ?? own) : own
+  // 다른 사람의 전투는 볼 때만 다시 계산한다. 전투 중에는 보드가 바뀌지 않으므로 match 가 아니라 전투만 본다.
+  const latest = useRef(match)
+  latest.current = match
+  const fight = useMemo(() => (seen && seen !== own ? { ...seen, result: replay(latest.current, seen) } : seen), [seen, own])
+  const [names, setNames] = useState<Record<Side, string>>({ a: '나', b: '상대' })
   // 전투가 시작되거나 끝나면 유닛이 바뀌므로 가리키던 것을 놓는다.
+  const [began, setBegan] = useState(own)
+  if (began !== own) {
+    setBegan(own)
+    // 구경하다가 전투가 시작되면 내 전투를 보여 준다.
+    if (own) setViewing(0)
+  }
   const [fought, setFought] = useState(fight)
   if (fought !== fight) {
     setFought(fight)
     setHovered(null)
     setSelected(null)
-    if (fight) setLog(null)
+    if (fight) {
+      setLog(null)
+      setNames({ a: nameOf(match.players[fight.a]), b: fight.b === null ? '야생' : nameOf(match.players[fight.b]) })
+    }
   }
-  const mine = viewing === 0 || !!fight || match.players[viewing].place !== null
+  const mine = viewing === 0 || match.players[viewing].place !== null
   const shown = mine ? me : match.players[viewing]
   const units = mine ? me.units : shown.units.filter((u) => u.pos.zone === 'board')
   const send = (cmd: Command) => dispatch({ t: 'cmd', cmd })
-  const unitOf = (t: Target | null) => (t?.on === 'unit' && units.find((u) => u.uid === t.id && !(fight && u.pos.zone === 'board'))) || null
+  const foes = useMemo(() => (mine && match.phase === 'prep' && roundKind(match.round) === 'wild' ? wildTeam(match.round) : NO_UNITS), [mine, match.phase, match.round])
+  const unitOf = (t: Target | null) => (t?.on === 'unit' && [...units, ...foes].find((u) => u.uid === t.id && !(fight && u.pos.zone === 'board'))) || null
   const fighterOf = (t: Target | null) => {
     const f = fight && t?.on === 'fighter' ? log?.units.get(t.id) : null
     return f?.alive ? f : null
@@ -187,16 +205,19 @@ function Game({ match, view, saveFailed, dispatch, settings, onSettings, openSet
   const fighter = fighterOf(pointed)
   const about = unit ?? fighter
   const sell = (u: Unit | null) => {
-    if (!mine || !u) return
+    if (!mine || !u || u.uid < 0) return
     send({ t: 'sell', uid: u.uid })
     setSelected(null)
     setHovered(null)
   }
+  const give = (index: number, t: Target | null) => {
+    const u = unitOf(t)
+    if (!mine || !u || u.uid < 0) return
+    send(index === REMOVER ? { t: 'unequip', uid: u.uid } : { t: 'equip', item: index, uid: u.uid })
+    setPicked(null)
+  }
   const select = (t: Target | null) => {
-    if (picked !== null && unitOf(t) && mine) {
-      send({ t: 'equip', item: picked, uid: t!.id })
-      setPicked(null)
-    }
+    if (picked !== null) give(picked, t)
     setSelected(t)
   }
   const held = dragging === null || !mine ? null : unitOf({ on: 'unit', id: dragging })
@@ -204,7 +225,7 @@ function Game({ match, view, saveFailed, dispatch, settings, onSettings, openSet
   const entries: Entry[] = [
     ...(fight && log ? [...log.units.values()] : []).filter((f) => f.alive).map((f) => ({
       target: { on: 'fighter' as const, id: f.id },
-      label: `${nameAt(f.defId, f.star)}, ${f.side === 'a' ? '우리 편' : '상대 편'}`,
+      label: `${nameAt(f.defId, f.star)}, ${f.side === 'a' ? (mine ? '우리 편' : `${names.a} 편`) : '상대 편'}`,
     })),
     ...units
       .filter((u) => !fight || u.pos.zone === 'bench')
@@ -233,10 +254,16 @@ function Game({ match, view, saveFailed, dispatch, settings, onSettings, openSet
   const deployed = me.units.filter((u) => u.pos.zone === 'board').length
   const item = match.phase === 'prep' && roundKind(match.round) === 'item'
   const versus = fight && (fight.b === null ? '야생 포켓몬' : `${nameOf(match.players[fight.b])}${fight.ghost ? '의 복제' : ''}`)
+  const back = (
+    <button className="btn" onClick={() => setViewing(0)}>
+      내 보드로
+    </button>
+  )
   return (
     <div className="game">
       <TopBar
         match={match}
+        log={log}
         speed={settings.battleSpeed}
         onSpeed={() => onSettings({ ...settings, battleSpeed: settings.battleSpeed === 1 ? 2 : 1 })}
         onBegin={() => dispatch({ t: 'begin' })}
@@ -247,7 +274,10 @@ function Game({ match, view, saveFailed, dispatch, settings, onSettings, openSet
         <Suspense fallback={<p className="loading">경기장을 준비하고 있습니다</p>}>
           <Board
             units={units}
+            foes={foes}
+            room={mine && match.phase === 'prep' ? me.level : undefined}
             fight={fight}
+            own={own}
             speed={settings.battleSpeed}
             quality={settings.quality}
             selected={selected}
@@ -268,8 +298,10 @@ function Game({ match, view, saveFailed, dispatch, settings, onSettings, openSet
           <Synergies units={units} />
           <Items
             items={me.items}
+            removers={me.removers ?? 0}
             picked={picked}
             onPick={setPicked}
+            onDrop={(i) => give(i, hovered)}
             onCombine={(a, b) => {
               send({ t: 'combine', a, b })
               setPicked(null)
@@ -280,15 +312,11 @@ function Game({ match, view, saveFailed, dispatch, settings, onSettings, openSet
           <Players
             players={match.players}
             viewing={shown.id}
-            foe={fight?.b ?? null}
-            onView={
-              fight
-                ? undefined
-                : (id) => {
-                    setViewing(id)
-                    setSelected(null)
-                  }
-            }
+            foe={own?.b ?? null}
+            onView={(id) => {
+              setViewing(id)
+              setSelected(null)
+            }}
           />
           <UnitList
             entries={entries}
@@ -299,22 +327,21 @@ function Game({ match, view, saveFailed, dispatch, settings, onSettings, openSet
               select(t)
             }}
           />
-          {log && <Meter log={log} />}
+          {log && <Meter log={log} names={names} />}
         </aside>
         <section ref={tip} className="info" id="unit-info" aria-label="유닛 정보" hidden={!about || dragging !== null}>
-          {about && <UnitInfo unit={about} fighter={fighter ?? undefined} log={log} canSell={mine && !!unit} />}
+          {about && <UnitInfo unit={about} fighter={fighter ?? undefined} log={log} canSell={mine && !!unit && unit.uid >= 0} foe={!!unit && unit.uid < 0} />}
         </section>
         <div className="banner">
           {fight ? (
             <p>
-              <b>나</b> 대 <b>{versus}</b>
+              <b>{names.a}</b> 대 <b>{versus}</b>
+              {!mine && back}
             </p>
           ) : !mine ? (
             <p>
               <b>{nameOf(shown)}</b>의 보드
-              <button className="btn" onClick={() => setViewing(0)}>
-                내 보드로
-              </button>
+              {back}
             </p>
           ) : item ? (
             <p>아이템 라운드입니다. 준비가 끝나면 다음을 누르세요.</p>
@@ -324,10 +351,12 @@ function Game({ match, view, saveFailed, dispatch, settings, onSettings, openSet
             </p>
           )}
         </div>
+        {item && me.offer && <Offer offer={me.offer} onPick={(index) => send({ t: 'pick', index })} />}
+        <LevelUp level={me.level} />
         <Toast view={view} />
         {saveFailed && <p className="save-failed">브라우저가 저장을 막아 이 판은 이어할 수 없습니다.</p>}
       </div>
-      <Shop me={me} send={send} selling={held && sellPrice(held)} />
+      <Shop me={me} send={send} selling={held && held.uid >= 0 ? held : null} />
     </div>
   )
 }

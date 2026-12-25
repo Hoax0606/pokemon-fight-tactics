@@ -1,8 +1,10 @@
 import { type CSSProperties, useState } from 'react'
 import { TYPE_COLORS } from '../board/art'
 import { SYNERGIES } from '../data/synergies'
+import { UNITS } from '../data/units'
 import { countTypes, tierOf } from '../game/synergy'
 import type { TypeId, Unit } from '../game/types'
+import { Portrait } from './bits'
 
 export function Synergies({ units }: { units: Unit[] }) {
   const [open, setOpen] = useState<TypeId | null>(null)
@@ -11,7 +13,7 @@ export function Synergies({ units }: { units: Unit[] }) {
     .sort((a, b) => b.tier - a.tier || b.count - a.count)
   const detail = rows.find((r) => r.type === open)
   return (
-    <section className="synergies" aria-label="시너지">
+    <section className="synergies" aria-label="시너지" onMouseLeave={() => setOpen(null)}>
       {rows.length === 0 && <p className="hint">유닛을 보드에 올리면 같은 타입끼리 효과가 켜집니다.</p>}
       <ul>
         {rows.map(({ type, count, tier }) => {
@@ -23,7 +25,6 @@ export function Synergies({ units }: { units: Unit[] }) {
                 data-on={tier > 0}
                 aria-describedby={open === type ? 'synergy-detail' : undefined}
                 onMouseEnter={() => setOpen(type)}
-                onMouseLeave={() => setOpen(null)}
                 onFocus={() => setOpen(type)}
                 onBlur={() => setOpen(null)}
               >
@@ -56,6 +57,17 @@ export function Synergies({ units }: { units: Unit[] }) {
               </li>
             ))}
           </ol>
+          <ul className="members" aria-label="이 타입의 포켓몬">
+            {UNITS.filter((u) => u.types.includes(detail.type)).map((u) => {
+              const mine = units.find((x) => x.defId === u.id && x.pos.zone === 'board')
+              const name = u.names[(mine?.star ?? 1) - 1]
+              return (
+                <li key={u.id} className={`cost-${u.cost}`} data-on={!!mine} data-name={`${name} · ${u.cost}코스트`} aria-label={`${name}, ${u.cost}코스트${mine ? ', 배치함' : ''}`}>
+                  <Portrait defId={u.id} star={mine?.star ?? 1} />
+                </li>
+              )
+            })}
+          </ul>
         </div>
       )}
     </section>

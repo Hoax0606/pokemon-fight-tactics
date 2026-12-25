@@ -17,8 +17,7 @@ interface Props {
   viewing: number
   /** 지금 싸우는 상대 */
   foe: number | null
-  /** 없으면 지금은 구경할 수 없다. */
-  onView?: (id: number) => void
+  onView: (id: number) => void
 }
 
 /** 롤토체스처럼 체력이 많은 순서로 세운다. */
@@ -37,9 +36,9 @@ export function Players({ players, viewing, foe, onView }: Props) {
                 data-out={out}
                 data-foe={foe === p.id}
                 aria-pressed={viewing === p.id}
-                disabled={!onView || out}
-                title={out ? undefined : onView ? `${nameOf(p)}의 보드 보기` : '전투가 끝나면 볼 수 있습니다'}
-                onClick={() => onView?.(p.id)}
+                disabled={out}
+                title={out ? undefined : `${nameOf(p)}의 보드 보기`}
+                onClick={() => onView(p.id)}
               >
                 <span className="who">
                   <b>{nameOf(p)}</b> <small>{out ? `${p.place}위 탈락` : foe === p.id ? '대전 중' : streakText(p.streak)}</small>

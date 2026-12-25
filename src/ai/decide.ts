@@ -3,7 +3,7 @@ import { unitDef } from '../data/units'
 import { equip } from '../game/items'
 import type { Rng } from '../game/rng'
 import type { BoardPos, Command, MatchState, Player, TypeId, Unit } from '../game/types'
-import { copies, freeSlot, nearMerge, samePos } from '../game/units'
+import { copies, freeSlot, samePos, upgradeTo } from '../game/units'
 import type { Personality } from './personalities'
 
 export interface PublicPlayer {
@@ -54,7 +54,7 @@ function buy(me: Player, main: TypeId[], reserve: number, rng: Rng): Command | n
     if (!id) return []
     const def = unitDef(id)
     const owned = me.units.filter((u) => u.defId === id)
-    const merges = nearMerge(owned, id)
+    const merges = upgradeTo(owned, id) !== null
     if (def.cost > me.gold || (!room && !merges) || owned.some((u) => u.star === 3)) return []
     const short = me.units.length < me.level
     const fits = def.types.filter((t) => main.includes(t)).length
