@@ -1,15 +1,21 @@
 import { useFrame } from '@react-three/fiber'
 import { useImperativeHandle, useRef } from 'react'
 import * as THREE from 'three'
+import { CONFIG } from '../data/config'
 import { unitDef } from '../data/units'
 import type { BattleEvent, TypeId } from '../game/types'
 import { TYPE_COLORS } from './art'
 import { type At, Particles, type ParticlesApi } from './Particles'
 import type { UnitView } from './player'
+import { SkillFx, type SkillFxApi } from './SkillFx'
+import { SCENES, windUp } from './skillScenes'
 import { calm } from './UnitSprite'
 
 export interface EffectsApi {
-  play: (events: BattleEvent[], views: Map<number, UnitView>) => void
+  /** tick 은 전투 시계다. 뒤이은 장면을 때맞춰 그리는 데 쓴다. */
+  play: (events: BattleEvent[], views: Map<number, UnitView>, tick: number) => void
+  /** seconds 초 뒤에 기술을 쓸 유닛이 힘을 모은다. */
+  wind: (v: UnitView, seconds: number) => void
 }
 
 const FIELD: Record<Extract<BattleEvent, { k: 'field' }>['effect'], TypeId> = {
@@ -26,11 +32,23 @@ interface Props {
 
 export function Effects({ max, world, ref }: Props) {
   const particles = useRef<ParticlesApi>(null)
+  const skills = useRef<SkillFxApi>(null)
   const flash = useRef<THREE.MeshBasicMaterial>(null)
   const shake = useRef(0)
+  const queue = useRef<{ views: Map<number, UnitView> | null; list: { tick: number; run: () => void }[] }>({ views: null, list: [] })
 
   useImperativeHandle(ref, () => ({
-    play(events, views) {
+    wind(v, seconds) {
+      if (v.alive) windUp(skills.current!, v.defId, v, seconds)
+    },
+    play(events, views, tick) {
+      // 보는 전투가 바뀌면 앞 전투의 장면은 버린다.
+      if (queue.current.views !== views) {
+        queue.current = { views, list: [] }
+        skills.current!.clear()
+      }
+      const { list } = queue.current
+      for (let i = list.length - 1; i >= 0; i--) if (list[i].tick <= tick) list.splice(i, 1)[0].run()
       const p = particles.current!
       for (const e of events) {
         if (e.k === 'field') {
@@ -53,6 +71,18 @@ export function Effects({ max, world, ref }: Props) {
           if (!target) continue
           if (def.stats.range > 1) p.shoot(chest(v), chest(target), main, 7, 0.22)
           else if (!e.miss) p.burst(chest(target), main, 5, 0.7)
+        } else if (e.k === 'cast' && SCENES[v.defId]) {
+          const scene = SCENES[v.defId]
+          const targets = e.targets.flatMap((id) => views.get(id) ?? [])
+          const draw = e.again && scene.again ? scene.again : scene.hit
+          draw({
+            fx: skills.current!,
+            me: v,
+            foes: targets.filter((t) => t.side !== v.side),
+            allies: targets.filter((t) => t.side === v.side),
+            after: (seconds, run) => void list.push({ tick: e.t + seconds * CONFIG.tickRate, run }),
+          })
+          if (scene.shake && !calm.matches) shake.current = Math.max(shake.current, scene.shake)
         } else if (e.k === 'cast') {
           p.burst(chest(v), main, 12, 1.1)
           for (const id of e.targets) {
@@ -79,6 +109,7 @@ export function Effects({ max, world, ref }: Props) {
         <planeGeometry args={[14.6, 12]} />
         <meshBasicMaterial ref={flash} transparent opacity={0} depthWrite={false} />
       </mesh>
+      <SkillFx ref={skills} />
       <Particles ref={particles} max={max} />
     </>
   )

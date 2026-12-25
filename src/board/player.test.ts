@@ -191,3 +191,46 @@ test('볼에서 나오는 동안에는 전투가 흐르지 않고, 끝나면 처
   while (!p.done) p.step(1 / 60, 1)
   expect(p.stage).toBe('back')
 })
+
+test('곧 쓸 기술을 미리 한 번씩만 알려 준다', () => {
+  const { events } = battle(1)
+  const casts = events.filter((e) => e.k === 'cast')
+  const p = new BattlePlayer(events)
+  const seen: BattleEvent[] = []
+  while (!p.done) {
+    p.step(1 / 60, 1)
+    for (let e = p.nextCast(12); e; e = p.nextCast(12)) {
+      expect(e.t).toBeLessThanOrEqual(p.tick + 12)
+      seen.push(e)
+    }
+  }
+  expect(casts.length).toBeGreaterThan(0)
+  expect(seen).toEqual(casts)
+})
+
+const spawned = (id: number, side: 'a' | 'b', r: number): BattleEvent =>
+  ({ t: 0, k: 'spawn', id, side, defId: 'lopunny', star: 1, at: { r, c: 3 }, hp: 100, scale: 1, clone: false, items: [] })
+
+test('다른 전투를 보는 사이 지나간 기술은 뒤늦게 알려 주지 않는다', () => {
+  const p = new BattlePlayer([spawned(1, 'a', 4), ...[10, 20, 40].map((t): BattleEvent => ({ t, k: 'cast', id: 1, targets: [] })), { t: 90, k: 'end', winner: 'draw' }])
+  for (let i = 0; i < 10; i++) p.step(0.1, 1)
+  expect(p.nextCast(12)?.t).toBe(40)
+  expect(p.nextCast(12)).toBeNull()
+})
+
+test('공중에 뜬 채로 쓰러지거나 전투가 끝나면 내려온다', () => {
+  const up = (id: number) => ({ t: 5, k: 'status', id, status: 'invuln', on: true }) as const
+  const p = new BattlePlayer([spawned(1, 'a', 4), spawned(2, 'b', 3), up(1), up(2), { t: 10, k: 'death', id: 2 }, { t: 20, k: 'end', winner: 'a' }])
+  p.step(0.1, 2)
+  expect(p.views.get(1)!.statuses.has('invuln')).toBe(true)
+  for (let i = 0; i < 3; i++) p.step(0.1, 1)
+  expect(p.views.get(2)!.statuses.has('invuln')).toBe(false)
+  for (let i = 0; i < 5; i++) p.step(0.1, 1)
+  expect(p.views.get(1)!.statuses.has('invuln')).toBe(false)
+})
+
+test('쓰러진 유닛의 늦은 기술은 몸을 다시 일으키지 않는다', () => {
+  const p = new BattlePlayer([spawned(1, 'a', 4), { t: 5, k: 'death', id: 1 }, { t: 8, k: 'cast', id: 1, targets: [], again: true }, { t: 90, k: 'end', winner: 'b' }])
+  for (let i = 0; i < 5; i++) p.step(0.1, 1)
+  expect(p.views.get(1)!.anim).toBe('faint')
+})

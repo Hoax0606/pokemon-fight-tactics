@@ -86,6 +86,7 @@ export class BattlePlayer {
   private readonly endTick: number
   private readonly bodies = new Map<number, Body>()
   private next = 0
+  private ahead = 0
   private readonly entering: Entering | null
   private readonly kind?: EntranceKind
 
@@ -140,9 +141,20 @@ export class BattlePlayer {
     return this.events.slice(from, this.next)
   }
 
+  /** ticks 안에 쓸 기술을 차례로 한 번씩 알려 준다. 힘을 모으는 모습을 미리 보여 주는 데 쓴다. */
+  nextCast(ticks: number): Extract<BattleEvent, { k: 'cast' }> | null {
+    while (this.ahead < this.events.length && this.events[this.ahead].t <= this.tick + ticks) {
+      const e = this.events[this.ahead++]
+      // 다른 전투를 보는 사이 지나간 기술은 건너뛴다.
+      if (e.k === 'cast' && e.t > this.tick) return e
+    }
+    return null
+  }
+
   /** 다른 전투를 보다가 와도 같은 때부터 이어 보이도록 빨리 감는다. */
   seek(tick: number): this {
     while (this.tick < tick && !this.done) this.step(Math.min(MAX_STEP, (tick - this.tick) / CONFIG.tickRate), 1)
+    this.ahead = this.next
     return this
   }
 
@@ -218,6 +230,8 @@ export class BattlePlayer {
       })
       return
     }
+    // 뛰어오른 채로 전투가 끝나면 내려놓는다. 끝난 뒤에는 상태가 풀리는 사건이 오지 않는다.
+    if (e.k === 'end') for (const v of this.views.values()) v.statuses.delete('invuln')
     if (!('id' in e)) return
     const v = this.views.get(e.id)
     if (!v) return
@@ -230,7 +244,7 @@ export class BattlePlayer {
         const target = this.views.get(e.k === 'attack' ? e.target : e.targets[0])
         if (target) this.lookAt(v, target)
         if (e.k === 'attack') this.bodies.get(e.id)!.foe = e.target
-        this.play(v, 'attack')
+        if (v.alive) this.play(v, 'attack')
         break
       }
       case 'hp':
@@ -252,6 +266,7 @@ export class BattlePlayer {
       case 'death':
         v.hp = 0
         v.alive = false
+        v.statuses.delete('invuln')
         this.play(v, 'faint')
         break
     }

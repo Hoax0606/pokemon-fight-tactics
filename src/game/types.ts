@@ -204,7 +204,8 @@ export type BattleEvent = { t: number } & (
   | { k: 'spawn'; id: number; side: Side; defId: string; star: Star; at: Hex; hp: number; scale: number; clone: boolean; items: ItemId[] }
   | { k: 'move'; id: number; to: Hex; ticks: number }
   | { k: 'attack'; id: number; target: number; miss: boolean }
-  | { k: 'cast'; id: number; targets: number[] }
+  /** again 은 한 기술의 뒤이은 타격이다. */
+  | { k: 'cast'; id: number; targets: number[]; again?: true }
   /** by.amount는 실제로 바뀐 양이고, 빼앗겨 사라진 보호막에는 by가 없다. */
   | { k: 'hp'; id: number; hp: number; shield: number; delta: number; crit: boolean; by?: Source & { kind: HpKind; amount: number } }
   | { k: 'mana'; id: number; mana: number }

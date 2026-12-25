@@ -1,6 +1,7 @@
 import { Canvas, type ThreeEvent, useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
+import { CONFIG } from '../data/config'
 import type { Fight, Pos, Unit } from '../game/types'
 import { samePos, unitStats } from '../game/units'
 import { ROWS, toBattleHex } from '../game/hex'
@@ -18,6 +19,7 @@ import { Field } from './Field'
 import { Interest, type InterestProps } from './Interest'
 import { AutoScale, QUALITY, pixelRatio } from './quality'
 import { warmUp } from './sprites'
+import { WIND } from './skillScenes'
 import { CAMERA_TILT, UnitSprite, calm } from './UnitSprite'
 
 /** 위아래에 떠 있는 상단 표시와 상점이 가리는 높이. 보드는 그 사이에 맞추고 맵은 화면 끝까지 그린다. */
@@ -286,7 +288,12 @@ function Battle({ fight, own, speed, paused, effects, onDone, onResult, entrance
     if (paused) return
     if (!testPause.on) {
       // 내 전투가 시작되기 전에는 구경하는 전투도 기다린다.
-      if (player === home || !home.waiting) effects.current?.play(player.step(dt, speed), player.views)
+      if (player === home || !home.waiting) {
+        effects.current?.play(player.step(dt, speed), player.views, player.tick)
+        const ahead = WIND * speed * CONFIG.tickRate
+        for (let e = player.waiting ? null : player.nextCast(ahead); e; e = player.nextCast(ahead))
+          if (!e.again) effects.current?.wind(player.views.get(e.id)!, Math.max(0.1, (e.t - player.tick) / CONFIG.tickRate / speed))
+      }
       if (player !== home) {
         home.step(dt, speed)
         // 보던 전투가 먼저 끝나도 시계는 내 전투를 따라 간다.

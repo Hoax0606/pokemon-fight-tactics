@@ -46,7 +46,8 @@ export function violations(events: BattleEvent[]): string[] {
       if (to.r < 0 || to.r > 7 || to.c < 0 || to.c > 6) bad.push(`${t}: ${e.id}가 판 밖`)
       at.set(e.id, to)
     } else if (e.k === 'death') at.delete(e.id)
-    else if ('id' in e && !at.has(e.id)) bad.push(`${t}: 쓰러진 ${e.id}의 ${e.k}`)
+    // 희망사항처럼 미리 걸어 둔 기술은 쓴 유닛이 쓰러진 뒤에도 닿는다.
+    else if ('id' in e && !at.has(e.id) && !(e.k === 'cast' && e.again)) bad.push(`${t}: 쓰러진 ${e.id}의 ${e.k}`)
     if (e.k === 'hp' && !(e.hp >= 0 && e.shield >= 0)) bad.push(`${t}: 잘못된 HP ${e.hp}/${e.shield}`)
   }
   if (events.at(-1)?.k !== 'end') bad.push('end로 끝나지 않음')

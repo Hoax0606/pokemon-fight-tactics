@@ -18,16 +18,18 @@ export function runSkill(s: Sim, src: Fighter, steps: SkillStep[], scale: number
   const main = s.targetOf(src)
   if (steps.some(aimsAtFoes) && !main) return
   // 기다리는 사이 대상이 쓰러졌으면 새 대상을 찾는다.
-  const pick = (step: SkillStep) =>
-    aimAt(s, src, step, extraRadius, step.delay && !main?.alive ? s.targetOf(src) : main)
+  const lead = (step: SkillStep) => (step.delay && !main?.alive ? s.targetOf(src) : main)
+  const pick = (step: SkillStep) => aimAt(s, src, step, extraRadius, lead(step))
   // 자리를 옮긴 뒤에도 같은 대상을 때리게 대상을 먼저 모두 고른다.
   const plan = steps.map((step) => [step, step.late ? null : pick(step)] as const)
-  s.emit({ k: 'cast', id: src.id, targets: [...new Set(plan.flatMap(([, targets]) => (targets ?? []).map((f) => f.id)))] })
+  // 화면이 주 대상을 보고 쓰도록 맨 앞에 적는다. 때리는 차례는 그대로다.
+  const ids = (list: Fighter[], first = main) => [...new Set(list.filter((f) => f === first).concat(list).map((f) => f.id))]
+  s.emit({ k: 'cast', id: src.id, targets: ids(plan.flatMap(([, targets]) => targets ?? [])) })
   plan.forEach(([step, targets], i) => {
     const run = (nth: number) => {
       const list = targets ?? pick(step)
       const lands = step.physical || step.special || step.heal
-      if (step.late && lands && src.alive && list.length) s.emit({ k: 'cast', id: src.id, targets: list.map((f) => f.id) })
+      if (step.late && lands && list.length) s.emit({ k: 'cast', id: src.id, targets: ids(list, lead(step)), again: true })
       list.forEach((dst, order) => runStep(s, src, dst, step, scale, { order, nth, key: `${src.id}:${i}` }))
     }
     const { repeat, delay } = step

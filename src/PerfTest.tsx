@@ -13,14 +13,14 @@ const MEASURE = 10_000
 const PER_SIDE = 15
 const INTEREST: InterestProps = { who: [0, 1], mine: 5, foe: 3, onHover: () => {} }
 
-/** 30마리가 쉬지 않고 공격하고 기술을 쓰며 2초마다 불비가 내리는 전투. 아무도 쓰러지지 않는다. */
+/** 30마리가 쉬지 않고 공격하고 적 5마리씩 맞히는 기술을 쓰며 2초마다 불비가 내리는 전투. 아무도 쓰러지지 않는다. */
 function stressFight(): Fight {
   const events: BattleEvent[] = Array.from({ length: PER_SIDE * 2 }, (_, id) => {
     const a = id < PER_SIDE
     const n = id % PER_SIDE
     const row = Math.floor(n / 7)
     return {
-      t: 0, k: 'spawn', id, side: a ? 'a' : 'b', defId: UNITS[id % UNITS.length].id, star: ((id % 3) + 1) as Star,
+      t: 0, k: 'spawn', id, side: a ? 'a' : 'b', defId: UNITS[id * 2].id, star: ((id % 3) + 1) as Star,
       at: { r: a ? 4 + row : 3 - row, c: n % 7 }, hp: 1000, scale: 1, clone: false, items: [],
     }
   })
@@ -32,7 +32,7 @@ function stressFight(): Fight {
         events.push({ t, k: 'attack', id, target, miss: false })
         events.push({ t, k: 'hp', id: target, hp: 300 + ((t * 37 + id * 91) % 700), shield: 0, delta: -50, crit: false })
       }
-      if ((t + id * 7) % 60 === 0) events.push({ t, k: 'cast', id, targets: [target] })
+      if ((t + id * 7) % 60 === 0) events.push({ t, k: 'cast', id, targets: [0, 1, 2, 3, 4].map((n) => (id < PER_SIDE ? PER_SIDE : 0) + ((id + n) % PER_SIDE)) })
     }
     if (t % 60 === 0) for (const side of ['a', 'b'] as const) events.push({ t, k: 'field', effect: 'firestorm', side })
   }

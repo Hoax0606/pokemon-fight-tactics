@@ -74,6 +74,19 @@ test('대상을 모두 고른 뒤 사건을 한 번만 내보낸다', () => {
   expect(s.fighters[0].shield).toBeCloseTo(30)
 })
 
+test('사건은 맞은 적 가운데 주 대상을 가장 먼저 적는다', () => {
+  const s = duel(team(MELEE), team(MELEE, MELEE, MELEE))
+  const last = s.fighters.filter((f) => f.side === 'b').at(-1)!
+  // 번호가 가장 늦은 적을 주 대상으로 만든다.
+  s.fighters[0].stats.range = 9
+  s.fighters[0].target = last.id
+  expect(s.targetOf(s.fighters[0])).toBe(last)
+  use(s, [{ aim: 'splash', n: 9, special: 1 }])
+  const cast = s.events.find((e) => e.k === 'cast')!
+  expect(cast.targets).toHaveLength(3)
+  expect(cast.targets[0]).toBe(last.id)
+})
+
 test('노릴 적이 없으면 아무 일도 하지 않는다', () => {
   const s = duel(team(MELEE), team())
   use(s, [{ aim: 'target', special: 10 }, { aim: 'self', shield: 30 }])
@@ -780,4 +793,27 @@ test('늦게 일어나는 기술도 닿는 순간 화면에 알린다', () => {
     wait(s, secs)
     expect(s.events.filter((e) => e.k === 'cast').length, id).toBe(before + 1)
   }
+})
+
+test('뛰어오른 사이 대상이 쓰러지면 새로 고른 대상을 맨 앞에 적는다', () => {
+  const s = duel(team('lopunny'), team(MELEE, MELEE, MELEE))
+  const [src, ...foes] = s.fighters
+  src.stats.range = 9
+  src.target = foes[0].id
+  use(s, skill('lopunny'))
+  foes[0].alive = false
+  src.target = foes[2].id
+  wait(s, 1.1)
+  const slam = s.events.filter((e) => e.k === 'cast').at(-1)!
+  expect(slam).toMatchObject({ again: true })
+  expect(slam.targets[0]).toBe(foes[2].id)
+})
+
+test('희망사항은 쓴 유닛이 쓰러져도 회복할 때 사건을 낸다', () => {
+  const s = duel(team('sylveon', MELEE), team(MELEE))
+  use(s, skill('sylveon'))
+  s.fighters[0].alive = false
+  s.fighters[1].hp = 1
+  wait(s, 2.1)
+  expect(s.events.filter((e) => e.k === 'cast' && e.again)).toHaveLength(1)
 })

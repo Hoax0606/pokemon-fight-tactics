@@ -8,6 +8,7 @@ import { ITEM_COLORS } from './art'
 import { sameSpot } from './coords'
 import { type UnitView, sizeOf } from './player'
 import { type Cell, frameAt, sheetOf, unitSize } from './sheets'
+import { SCENES } from './skillScenes'
 import { cellGeometry, isOpaque, setCell, textureOf } from './sprites'
 import { STATUS_ORDER, statusMaterial } from './statusIcons'
 
@@ -15,6 +16,8 @@ import { STATUS_ORDER, statusMaterial } from './statusIcons'
 export const CAMERA_TILT = 0.94
 /** 발끝보다 아래로 뻗는 공격 그림이 땅에 묻히지 않게 카메라 쪽으로 띄우는 거리 */
 const FLOAT = 0.6
+/** 뛰어오르는 기술을 쓰는 동안 떠 있는 높이 */
+const JUMP = 2.4
 const ALLY = '#1f7ae0'
 const ENEMY = '#d8412f'
 
@@ -148,6 +151,7 @@ export function UnitSprite({ view, now, selected = false, onPointerDown, onHover
   const sheet = sheetOf(defId, star)
   const dot = unitSize(sheet, sizeOf(def, star))
   const cell = useRef({} as Cell)
+  const air = useRef(0)
 
   const { geometry, material, bars, glow } = useMemo(() => {
     const geometry = cellGeometry()
@@ -169,7 +173,7 @@ export function UnitSprite({ view, now, selected = false, onPointerDown, onHover
     [geometry, material, bars],
   )
 
-  useFrame(({ clock }) => {
+  useFrame(({ clock }, dt) => {
     const [g, m, b, i] = [root.current, body.current, bar.current, icon.current]
     if (!g || !m || !b || !i) return
     const time = now?.() ?? clock.elapsedTime
@@ -188,8 +192,10 @@ export function UnitSprite({ view, now, selected = false, onPointerDown, onHover
     g.visible = fade > 0 && drawn > 0
     g.position.set(view.x, 0, view.z)
     const s = view.scale * fade
+    const lift = SCENES[defId]?.jump && view.statuses.has('invuln') ? JUMP : 0
+    air.current += (lift - air.current) * (calm.matches ? 1 : Math.min(1, dt * 9))
     m.scale.set(s * drawn * drawn, s * Math.sqrt(drawn), s)
-    m.position.set(0, 0.06 + FLOAT * Math.sin(CAMERA_TILT), 0.3 + FLOAT * Math.cos(CAMERA_TILT))
+    m.position.set(0, air.current + 0.06 + FLOAT * Math.sin(CAMERA_TILT), 0.3 + FLOAT * Math.cos(CAMERA_TILT))
     m.rotation.set(-CAMERA_TILT, 0, calm.matches ? 0 : (1 - fade) * 1.2)
     const dazed = view.statuses.has('stun')
     material.color.set(
@@ -198,7 +204,7 @@ export function UnitSprite({ view, now, selected = false, onPointerDown, onHover
     // 뛰어들어 때리는 동안에는 몸이 떠나므로 발밑 표시를 감춘다. 빈 땅에 표시만 남지 않게.
     if (ring.current) ring.current.visible = view.anim !== 'attack' && view.alive && whole
     const above = sheet.tall * dot * s + 0.22
-    b.position.set(0, 0.06 + above * Math.cos(CAMERA_TILT), 0.3 - above * Math.sin(CAMERA_TILT))
+    b.position.set(0, air.current + 0.06 + above * Math.cos(CAMERA_TILT), 0.3 - above * Math.sin(CAMERA_TILT))
     b.visible = view.alive && whole
     const status = STATUS_ORDER.find((s) => view.statuses.has(s))
     i.visible = !!status
