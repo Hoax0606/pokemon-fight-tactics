@@ -37,6 +37,15 @@ export const SHEET_URLS = Object.fromEntries(
   ),
 )
 const SHEETS = json as unknown as Record<string, Sheet>
+/** 얼굴 초상화 그림판. 폴더 이름 순서로 한 줄에 12칸씩 있다. */
+export const FACE = 40
+const FACE_COLS = 12
+const FACE_IDS = Object.keys(SHEETS).sort()
+export const FACE_SIZE = [FACE_COLS * FACE, Math.ceil(FACE_IDS.length / FACE_COLS) * FACE]
+export function faceAt(dex: string): [x: number, y: number] {
+  const i = FACE_IDS.indexOf(dex)
+  return [(i % FACE_COLS) * FACE, Math.floor(i / FACE_COLS) * FACE]
+}
 /** 한 번만 하는 동작이 끝나야 하는 시간(초). 전투 재생의 동작 길이와 맞춘다. */
 export const ONCE = { attack: 0.4, hurt: 0.2 }
 const PAD = 1

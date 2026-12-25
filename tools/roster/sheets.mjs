@@ -1,4 +1,5 @@
 // 받아 둔 그림(sprites/)에서 게임이 쓰는 그림판을 만든다: node tools/roster/sheets.mjs
+// 얼굴 초상화는 폴더마다 portrait.png 와 portrait-credits.txt 로 둔다 (SpriteCollab 의 portrait/<폴더>/Normal.png, credits.txt).
 // 포켓몬마다 한 장. 왼쪽 방향은 게임에서 뒤집어 쓰므로 앞, 오른앞, 오른쪽, 오른뒤, 뒤 다섯 줄만 담는다.
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { chromium } from 'playwright-core'
@@ -96,6 +97,26 @@ async function pack(anims) {
   return { meta, png: btoa(Array.from(bytes, (c) => String.fromCharCode(c)).join('')) }
 }
 
+/** 얼굴 초상화를 40px 칸에 폴더 이름 순서로 늘어놓는다. 칸의 자리는 src/board/sheets.ts 의 faceAt 이 센다. */
+async function packFaces({ list, cols, side }) {
+  const out = new OffscreenCanvas(cols * side, Math.ceil(list.length / cols) * side)
+  const ctx = out.getContext('2d')
+  for (const [i, src] of list.entries()) {
+    const img = await createImageBitmap(await (await fetch(src)).blob())
+    if (img.width !== side || img.height !== side) throw new Error(`초상화 ${i}: ${img.width}×${img.height}`)
+    ctx.drawImage(img, (i % cols) * side, Math.floor(i / cols) * side)
+  }
+  const bytes = new Uint8Array(await (await out.convertToBlob({ type: 'image/png' })).arrayBuffer())
+  return btoa(Array.from(bytes, (c) => String.fromCharCode(c)).join(''))
+}
+
+/** 지금 초상화(Normal)를 그린 사람과 이용 조건 */
+const people = new Map((await readFile(at('sprites/credit_names.txt'), 'utf8')).split('\n').map((l) => l.split('\t')).map(([name, id]) => [id, name]))
+async function faceBy(folder) {
+  const rows = (await readFile(at(`sprites/${folder}/portrait-credits.txt`), 'utf8')).split('\n').map((l) => l.split('\t'))
+  return rows.filter(([, , state, , what]) => state === 'CUR' && what.split(',').includes('Normal')).map(([, id, , license]) => [people.get(id) || id.replace(/<@!?(\d+)>/, 'Discord $1'), license])
+}
+
 const browser = await chromium.launch({ channel: 'chrome' })
 const page = await browser.newPage()
 const sheets = {}
@@ -117,6 +138,11 @@ for (const mon of lines.flatMap((l) => l.mons)) {
   sheets[id] = meta
   await writeFile(at(`../../src/assets/sprites/${id}.png`), Buffer.from(png, 'base64'))
 }
+const mons = lines.flatMap((l) => l.mons)
+const folders = Object.fromEntries(mons.map((m) => [m.folder.replace('/', '-'), m.folder]))
+const faces = await Promise.all(Object.keys(folders).sort().map(async (id) => `data:image/png;base64,${await readFile(at(`sprites/${folders[id]}/portrait.png`), 'base64')}`))
+await writeFile(at('../../src/assets/sprites/faces.png'), Buffer.from(await page.evaluate(packFaces, { list: faces, cols: 12, side: 40 }), 'base64'))
+for (const m of mons) m.by = [...m.by, ...(await faceBy(m.folder))]
 await browser.close()
 // 게임 안 제작자 화면에 쓰는 자료
 const names = [...new Set(lines.map((l) => l.names.at(-1)))]

@@ -5,6 +5,7 @@
 
 - 출처: https://github.com/PMDCollab/SpriteCollab (그림마다 있는 `credits.txt`)
 - 그림 위치: `tools/roster/sprites/` (이 컴퓨터에만 있다. 원작 그림이 섞여 있어 커밋하지 않는다)
+- 얼굴 초상화: 같은 곳의 `portrait/<폴더>/Normal.png`. 폴더마다 `portrait.png` 와 `portrait-credits.txt` 로 받아 두고 `node tools/roster/sheets.mjs` 가 한 장으로 묶는다. 131장 가운데 **76장은 원작(CHUNSOFT) 그림이거나 원작이 제작자로 적힌 그림**이라 공개 전에 바꾸거나 뺀다
 - 정리한 자료: `tools/roster/season1.json` (파일, 칸 크기, 장 수, 제작자)
 - 우파는 팔데아 모습(`0194/0002`)을 쓴다. 토오는 팔데아 우파에서 진화한다
 

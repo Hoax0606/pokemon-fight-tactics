@@ -1,5 +1,5 @@
 import { TYPE_COLORS } from '../board/art'
-import { SHEET_URLS, sheetOf } from '../board/sheets'
+import { FACE, FACE_SIZE, SHEET_URLS, faceAt } from '../board/sheets'
 import { SYNERGIES } from '../data/synergies'
 import { unitDef } from '../data/units'
 import type { Star, TypeId } from '../game/types'
@@ -54,15 +54,13 @@ export function TypeChip({ type }: { type: TypeId }) {
   )
 }
 
-/** 그림판에서 앞을 보고 선 첫 장만 잘라 보여 준다. */
+/** 얼굴 초상화. 칸이 정사각형이 아니면 채우고 넘치는 쪽을 자른다. */
 export function Portrait({ defId, star }: { defId: string; star: Star }) {
-  const { size, idle } = sheetOf(defId, star)
-  const [x, y, w, h] = idle.rows[0]
-  const side = Math.max(w, h, 20) + 2
+  const [x, y] = faceAt(unitDef(defId).dex[star - 1])
   return (
-    <svg className="portrait" viewBox={`0 0 ${side} ${side}`} aria-hidden="true">
-      <svg x={Math.floor((side - w) / 2)} y={side - h - 1} width={w} height={h} viewBox={`${x} ${y} ${w} ${h}`}>
-        <image href={SHEET_URLS[unitDef(defId).dex[star - 1]]} width={size[0]} height={size[1]} />
+    <svg className="portrait" viewBox={`0 0 ${FACE} ${FACE}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <svg width={FACE} height={FACE} viewBox={`${x} ${y} ${FACE} ${FACE}`}>
+        <image href={SHEET_URLS.faces} width={FACE_SIZE[0]} height={FACE_SIZE[1]} />
       </svg>
     </svg>
   )

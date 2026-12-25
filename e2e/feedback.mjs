@@ -14,6 +14,7 @@ await step('야생', async () => {
 await load(`s=>{${HEAD}s.round=4;me.level=4;me.xp=0;me.gold=44;me.streak=-5;me.removers=1;me.items=['hp','atk'];me.units=[u(900,0,2,B(0,3)),u(901,4,2,S(0)),u(902,4,1,S(1)),u(903,4,1,S(2)),u(904,9,3,S(3))];me.shop=[ids[4],ids[2],ids[20],ids[30],ids[50]]}`)
 await step('상점', async () => {
   const card = p.locator('button.card').first(); await card.hover(); await p.waitForTimeout(100)
+  ok('카드가 상점 안에 들어가고 화면이 안 밀림', await p.evaluate(() => { const end = document.querySelector('.shop').getBoundingClientRect().bottom; return end === innerHeight && document.querySelector('.game').scrollTop === 0 && [...document.querySelectorAll('.card, .shop-side .btn')].every((e) => e.getBoundingClientRect().bottom <= end - 3) })); await shot(p, 'fb-shop')
   ok('2성 하나와 1성 둘은 보유 5', (await card.innerText()).includes('보유 5')); ok('사면 2성 표시', (await card.innerText()).includes('2성'))
   const tip = await p.locator('.card-tip').innerText(); ok('살 포켓몬의 설명', tip.includes('갈모매') && tip.includes('공속') && !/[{}]/.test(tip))
   await p.locator('.interest').hover(); ok('이자 설명', (await p.locator('.interest .tip').innerText()).includes('이자 +4') && (await p.locator('.interest .tip').isVisible()))

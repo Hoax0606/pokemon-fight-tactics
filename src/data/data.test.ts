@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 import season from '../../tools/roster/season1.json'
 import type { TypeId } from '../game/types'
 import { CONFIG, cycle, roundKind } from './config'
+import { faceAt } from '../board/sheets'
 import { CREDITS } from './credits'
 import { ITEM_NAMES, VITAMINS, VITAMIN_STATS, itemName } from './items'
 import { SYNERGIES } from './synergies'
@@ -97,4 +98,16 @@ test('야생 팀은 겹치지 않는 칸에 서고 점점 강해진다', () => {
   }
   expect(wildTeam(9).every((u) => u.star === 1)).toBe(true)
   expect(wildTeam(21).every((u) => u.star === 2)).toBe(true)
+})
+
+test('초상화가 있는 포켓몬은 모두 그림판에서 서로 다른 칸을 쓴다', () => {
+  const spots = [...new Set([...UNITS, RATTATA].flatMap((u) => u.dex))].map((dex) => faceAt(dex).join())
+  expect(new Set(spots).size).toBe(spots.length)
+  expect(faceAt('0001')).toEqual([0, 0])
+})
+
+test('초상화 제작자도 적는다', () => {
+  const rattata = CREDITS.find((c) => c.defId === RATTATA.id)!
+  expect(rattata.authors.length).toBeGreaterThan(1)
+  expect(rattata.license).toContain('원작 게임 그림')
 })
