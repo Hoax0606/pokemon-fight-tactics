@@ -5,7 +5,7 @@ import { unitDef } from '../data/units'
 import { interest, streakGold } from '../game/economy'
 import type { Command, Player, Unit } from '../game/types'
 import { copies, sellPrice, upgradeTo } from '../game/units'
-import { Coin, Icon, Portrait, Stars, TypeChip, reachOf } from './bits'
+import { CardArt, Coin, Icon, Portrait, Stars, TypeChip, reachOf } from './bits'
 import { InterestText } from './InterestTip'
 import { UnitInfo } from './UnitInfo'
 
@@ -121,9 +121,9 @@ export function Shop({ me, send, selling }: Props) {
                 onBlur={() => setOver(null)}
                 onClick={() => send({ t: 'buy', slot })}
               >
-                <Portrait defId={id} star={1} />
+                <CardArt defId={id} />
                 <span className="card-body">
-                  {next ? <Stars count={next} /> : owned > 0 && <small>보유 {owned}</small>}
+                  {next && <Stars count={next} />}
                   {def.types.map((t) => (
                     <TypeChip key={t} type={t} />
                   ))}

@@ -83,6 +83,39 @@ export function TypeChip({ type }: { type: TypeId }) {
 }
 
 /** 얼굴 초상화. 칸이 정사각형이 아니면 채우고 넘치는 쪽을 자른다. */
+/** 상점 카드 그림의 너비. 얼굴은 오른쪽 끝에 놓인다. */
+const WIDE = 80
+/**
+ * 초상화의 하늘을 옆으로 넓혀 카드 전체를 한 장면으로 채운다.
+ * 하늘색과 띠의 높이는 초상화와 같아서 이음매가 보이지 않는다.
+ */
+export function CardArt({ defId }: { defId: string }) {
+  const [x, y] = faceAt(unitDef(defId).dex[0])
+  return (
+    <svg className="card-art" viewBox={`0 0 ${WIDE} ${FACE}`} preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+      <defs>
+        <linearGradient id="face-edge">
+          <stop offset="0" stopColor="#000" />
+          <stop offset="0.16" stopColor="#fff" />
+        </linearGradient>
+        <mask id="face-fade" maskUnits="userSpaceOnUse" x={WIDE - FACE} y="0" width={FACE} height={FACE}>
+          <rect x={WIDE - FACE} width={FACE} height={FACE} fill="url(#face-edge)" />
+        </mask>
+      </defs>
+      <g shapeRendering="crispEdges">
+        <rect width={WIDE} height="9" fill="#77c7d7" />
+        <rect y="8" width={WIDE} height="11" fill="#b2ddc9" />
+        <rect y="18" width={WIDE} height="22" fill="#d7f9bc" />
+      </g>
+      <g mask="url(#face-fade)">
+        <svg x={WIDE - FACE} width={FACE} height={FACE} viewBox={`${x} ${y} ${FACE} ${FACE}`}>
+          <image href={SHEET_URLS.faces} width={FACE_SIZE[0]} height={FACE_SIZE[1]} />
+        </svg>
+      </g>
+    </svg>
+  )
+}
+
 export function Portrait({ defId, star }: { defId: string; star: Star }) {
   const [x, y] = faceAt(unitDef(defId).dex[star - 1])
   return (
