@@ -331,6 +331,7 @@ function Game({ match, view, saveFailed, dispatch, settings, onSettings, openSet
             abroad={own && seen === own ? visiting : !mine}
             returned={returned && mine}
             interest={{
+              who: [match.players.indexOf(below), above && match.players.indexOf(above)],
               mine: interest(below.gold),
               foe: above && interest(above.gold),
               onHover: (owner, x, y) => setSaving(owner && { owner, x, y }),
@@ -384,12 +385,14 @@ function Game({ match, view, saveFailed, dispatch, settings, onSettings, openSet
           {fight ? (
             <p>
               <b>{names.a}</b> 대 <b>{versus}</b>
+              {above && <span className="sr">, {nameOf(above)}의 이자 {interest(above.gold)}골드</span>}
               {seen === own && visiting && own?.b != null && <small>{nameOf(match.players[own.b])}의 맵</small>}
               {!mine && back}
             </p>
           ) : !mine ? (
             <p>
               <b>{nameOf(shown)}</b>의 보드
+              <span className="sr">, 이자 {interest(shown.gold)}골드</span>
               {back}
             </p>
           ) : item ? (

@@ -8,6 +8,8 @@ import { SHEET_URLS } from './sheets'
 
 export type Owner = 'mine' | 'foe'
 export interface InterestProps {
+  /** 아래쪽과 위쪽이 누구인지. 사람이 바뀌면 다시 올라오지 않고 바로 놓인다. */
+  who: [mine: number, foe: number | null]
   /** 아래쪽 진영의 이자 */
   mine: number
   /** 위쪽 진영의 이자. 없으면 받침대도 없다. */
@@ -31,11 +33,13 @@ const color = new THREE.Color()
 const tilt = new THREE.Matrix4().makeRotationX(-CAMERA_TILT)
 
 /** 이자 1골드마다 받침대에 나옹 금 조각상이 하나씩 올라온다. 다 차면 한 번 반짝인다. */
-export function Interest({ mine, foe, onHover }: InterestProps) {
+export function Interest({ who, mine, foe, onHover }: InterestProps) {
   const statues = useRef<THREE.InstancedMesh>(null)
   const levels = useRef(new Float32Array(MAX * 2))
   /** 진영마다 다 찬 뒤 지난 시간. 끝났으면 Infinity */
   const full = useRef([Infinity, Infinity])
+  const seen = useRef<[number | null, number | null]>([null, null])
+  const hovered = useRef<Owner | null>(null)
   const latest = useRef(onHover)
   latest.current = onHover
   const count = foe === null ? MAX : MAX * 2
@@ -54,8 +58,12 @@ export function Interest({ mine, foe, onHover }: InterestProps) {
     ] as const
   }, [])
   useEffect(() => () => [stand, standMaterial.map!, standMaterial, statue, statueMaterial.map!, statueMaterial].forEach((x) => x.dispose()), [stand, standMaterial, statue, statueMaterial])
+  const point = (owner: Owner | null, x = 0, y = 0) => latest.current((hovered.current = owner), x, y)
   // 가리키던 받침대가 사라지면 설명도 닫는다.
-  useEffect(() => () => latest.current(null, 0, 0), [count])
+  useEffect(() => {
+    if (foe === null && hovered.current === 'foe') point(null)
+  }, [foe])
+  useEffect(() => () => point(null), [])
   const place = useCallback((mesh: THREE.InstancedMesh | null) => {
     if (!mesh) return
     SPOTS.forEach(({ x, z }, i) => mesh.setMatrixAt(i, matrix.makeTranslation(x, 0.02, z).multiply(tilt)))
@@ -66,12 +74,14 @@ export function Interest({ mine, foe, onHover }: InterestProps) {
     if (!mesh) return
     let moved = false
     for (let i = 0; i < MAX * 2; i++) {
+      const side = i < MAX ? 0 : 1
+      const same = seen.current[side] === who[side]
       const goal = i < MAX ? (i < mine ? 1 : 0) : foe !== null && i - MAX < foe ? 1 : 0
       const old = levels.current[i]
-      const level = calm.matches ? goal : THREE.MathUtils.clamp(old + Math.sign(goal - old) * dt * 3, 0, 1)
+      const level = calm.matches || !same ? goal : THREE.MathUtils.clamp(old + Math.sign(goal - old) * dt * 3, 0, 1)
       if (level === old && mesh.userData.placed) continue
       levels.current[i] = level
-      if (level === 1 && i % MAX === MAX - 1 && mesh.userData.placed) full.current[i < MAX ? 0 : 1] = 0
+      if (level === 1 && i % MAX === MAX - 1 && same) full.current[side] = 0
       moved = true
       const { x, z } = SPOTS[i]
       // 톡 튀어 오르며 커진다. 받침대 윗면에 놓인다.
@@ -81,6 +91,8 @@ export function Interest({ mine, foe, onHover }: InterestProps) {
       matrix.setPosition(x, 0.04 + up * Math.cos(CAMERA_TILT) + 0.03, z - up * Math.sin(CAMERA_TILT) + 0.04)
       mesh.setMatrixAt(i, matrix)
     }
+    seen.current[0] = who[0]
+    seen.current[1] = who[1]
     if (!mesh.userData.placed) for (let i = 0; i < MAX * 2; i++) mesh.setColorAt(i, color.setScalar(1))
     mesh.userData.placed = true
     for (let side = 0; side < 2; side++) {
@@ -96,7 +108,7 @@ export function Interest({ mine, foe, onHover }: InterestProps) {
     }
     if (moved) mesh.instanceMatrix.needsUpdate = true
   })
-  const over = (owner: Owner) => (e: ThreeEvent<PointerEvent>) => onHover(owner, e.nativeEvent.clientX, e.nativeEvent.clientY)
+  const over = (owner: Owner) => (e: ThreeEvent<PointerEvent>) => point(owner, e.nativeEvent.clientX, e.nativeEvent.clientY)
   return (
     <>
       <instancedMesh ref={place} args={[stand, standMaterial, MAX * 2]} count={count} frustumCulled={false} raycast={() => null} />
@@ -108,7 +120,7 @@ export function Interest({ mine, foe, onHover }: InterestProps) {
           position={[owner === 'mine' ? -X : X, 0.02, 0]}
           visible={false}
           onPointerOver={over(owner)}
-          onPointerOut={() => onHover(null, 0, 0)}
+          onPointerOut={() => point(null)}
         />
       ))}
     </>

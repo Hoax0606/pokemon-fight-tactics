@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { PERSONALITIES } from './ai/personalities'
 import Board from './board/Board'
+import type { InterestProps } from './board/Interest'
 import { CONFIG } from './data/config'
 import { UNITS } from './data/units'
 import { createMatch } from './game/match'
@@ -10,6 +11,7 @@ import { playAiTurns, proceed } from './session'
 const WARMUP = 1500
 const MEASURE = 10_000
 const PER_SIDE = 15
+const INTEREST: InterestProps = { who: [0, 1], mine: 5, foe: 3, onHover: () => {} }
 
 /** 30마리가 쉬지 않고 공격하고 기술을 쓰며 2초마다 불비가 내리는 전투. 아무도 쓰러지지 않는다. */
 function stressFight(): Fight {
@@ -97,7 +99,7 @@ export default function PerfTest() {
 
   return (
     <div className="perf">
-      <Board units={[]} fight={fight} speed={1} quality={quality} selected={null} onSelect={() => {}} onDone={() => {}} />
+      <Board units={[]} fight={fight} speed={1} quality={quality} selected={null} onSelect={() => {}} interest={INTEREST} onDone={() => {}} />
       <dl id="perf-result" data-done={!!result}>
         {result ? (
           Object.entries(result).map(([name, value]) => (
