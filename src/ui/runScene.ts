@@ -4,7 +4,7 @@ import { unitDef } from '../data/units'
 import type { Star } from '../game/types'
 
 type Runner = readonly [defId: string, star: Star]
-/** 달리는 포켓몬. 원작 그림이라 공개하기 전에 바꾼다. */
+/** 달리는 포켓몬 */
 const TEAM: Runner[] = [['blastoise', 1], ['venusaur', 1], ['charizard', 1]]
 const RIGHT = 2
 /** 주인공이라 배경보다 두 배 크게 그린다. */

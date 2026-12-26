@@ -1,13 +1,13 @@
 # 시즌 1 포켓몬과 그림
 
 2026-12-24 확인. 명단은 사용자가 정했다 (`tools/roster/season1.txt`).
-63계열 130마리와 야생으로만 나오는 8마리(꼬렛, 구구, 깨비드릴조, 레트라, 골뱃, 딱구리, 피죤투, 갸라도스). 야생 8마리의 움직이는 그림은 모두 원작(CHUNSOFT) 것이라 공개 전에 바꾸거나 뺀다. 대기 · 걷기 · 공격 · 피격 그림이 모두 있고, 네 가지 모두 여덟 방향이다.
+63계열 130마리와 야생으로만 나오는 8마리(꼬렛, 구구, 깨비드릴조, 레트라, 골뱃, 딱구리, 피죤투, 갸라도스). 야생 8마리의 움직이는 그림은 모두 원작(CHUNSOFT) 것이다. 대기 · 걷기 · 공격 · 피격 그림이 모두 있고, 네 가지 모두 여덟 방향이다.
 
 - 출처: https://github.com/PMDCollab/SpriteCollab (그림마다 있는 `credits.txt`)
-- 그림 위치: `tools/roster/sprites/` (2026-12-26 부터 커밋한다. 원작 그림이 섞여 있어 이 저장소를 그대로 공개하거나 push 하지 않는다)
-- 얼굴 초상화: 같은 곳의 `portrait/<폴더>/Normal.png`. 폴더마다 `portrait.png` 와 `portrait-credits.txt` 로 받아 두고 `node tools/roster/sheets.mjs` 가 한 장으로 묶는다. 138장 가운데 **83장은 원작(CHUNSOFT) 그림이거나 원작이 제작자로 적힌 그림**이라 공개 전에 바꾸거나 뺀다
-- 이자 받침대의 나옹 조각상: 같은 곳의 `sprite/0052` 대기 그림(원작, CHUNSOFT)을 금빛으로 바꾼 것 (`statue.png`). **공개 전에 바꾸거나 뺀다**
-- 타입 아이콘: https://github.com/partywhale/pokemon-type-icons (MIT, `src/assets/types/LICENSE`). 최근 포켓몬 게임의 타입 아이콘을 팬이 다시 그린 것이다. 그린 파일은 자유롭게 쓸 수 있지만 **모양 자체는 원작의 것**이라 공개 전에 다시 살핀다
+- 그림 위치: `tools/roster/sprites/` (2026-12-26 부터 커밋한다. 시즌 1과 야생이 쓰는 것만 둔다)
+- 얼굴 초상화: 같은 곳의 `portrait/<폴더>/Normal.png`. 폴더마다 `portrait.png` 와 `portrait-credits.txt` 로 받아 두고 `node tools/roster/sheets.mjs` 가 한 장으로 묶는다. 138장 가운데 **83장은 원작(CHUNSOFT) 그림이거나 원작이 제작자로 적힌 그림**이다
+- 이자 받침대의 나옹 조각상: 같은 곳의 `sprite/0052` 대기 그림(원작, CHUNSOFT)을 금빛으로 바꾼 것 (`statue.png`)
+- 타입 아이콘: https://github.com/partywhale/pokemon-type-icons (MIT, `src/assets/types/LICENSE`). 최근 포켓몬 게임의 타입 아이콘을 팬이 다시 그린 것이다. 그린 파일은 자유롭게 쓸 수 있지만 **모양 자체는 원작의 것**이다
 - 정리한 자료: `tools/roster/season1.json` (파일, 칸 크기, 장 수, 제작자)
 - 우파는 팔데아 모습(`0194/0002`)을 쓴다. 토오는 팔데아 우파에서 진화한다
 
@@ -18,7 +18,7 @@
 | CC BY-NC 4.0 | 비영리로 쓰고, 제작자와 조건을 적고, 고쳤으면 고쳤다고 적는다 |
 | PMDCollab 1 | 제작자를 적으면 쓸 수 있다 |
 | PMDCollab 2 | 비영리로 쓰고 제작자를 적는다 |
-| 적혀 있지 않음 | 원작 게임(CHUNSOFT) 그림이다. **사용 허락이 없다.** 공개하기 전에 바꾸거나 빼야 한다 |
+| 적혀 있지 않음 | 원작 게임(CHUNSOFT) 그림이다. **사용 허락이 없다.** 그래도 공개할 때 그대로 쓰고, 문제가 되면 게임을 내린다 (2026-12-26 사용자 결정) |
 
 팬이 그린 그림이라도 포켓몬 캐릭터의 권리는 따로 있다. 위 조건은 그림을 그린 사람의 허락만 뜻한다.
 
