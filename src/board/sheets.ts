@@ -57,8 +57,8 @@ export const sheetOf = (defId: string, star: Star): Sheet => SHEETS[unitDef(defI
 /** 0은 앞(아래), 거기서 오른쪽으로 돌아 7은 왼앞이다. */
 export const dirOf = (x: number, z: number): number => (Math.round(Math.atan2(x, z) / (Math.PI / 4)) + 8) % 8
 
-/** 파치리스의 꼬리와 깨비드릴조의 날개는 머리보다 훨씬 높이 올라온다. 체력바를 그 끝에 바짝 붙여야 떠 보이지도 가리지도 않는다. */
-const CLOSE = new Set([SHEETS['0417'], SHEETS['0022']])
+/** 파치리스의 꼬리와 깨비드릴조 · 스왈로의 날개는 머리보다 훨씬 높이 올라온다. 체력바를 그 끝에 바짝 붙여야 떠 보이지도 가리지도 않는다. */
+const CLOSE = new Set([SHEETS['0417'], SHEETS['0022'], SHEETS['0277']])
 /** 땅에서 체력바까지(px). 보고 있는 방향으로 서 있는 동안 가장 높은 곳의 바로 위다. 높이 뛰는 포켓몬은 체력바까지 떠오르지 않게 막는다. */
 export function barTop(s: Sheet, dir: number): number {
   const top = s.idle.rows[dir > 4 ? 8 - dir : dir][5]

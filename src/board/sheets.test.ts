@@ -98,8 +98,8 @@ test('체력바는 보고 있는 방향의 그림 바로 위에 온다', () => {
       for (let dir = 0; dir < 8; dir++) {
         const gap = barTop(sheet, dir) - sheet.idle.rows[dir > 4 ? 8 - dir : dir][5]
         expect(gap, def.id).toBeLessThanOrEqual(3)
-        // 막대는 이 자리보다 조금 위에 그려져 -4 까지는 거의 닿지 않는다. 스왈로만 날갯짓의 끝이 조금 가린다.
-        expect(gap, def.id).toBeGreaterThanOrEqual(sheet === sheetOf('swellow', 2) ? -8 : -4)
+        // 막대는 이 자리보다 조금 위에 그려져 -4 까지는 거의 닿지 않는다.
+        expect(gap, def.id).toBeGreaterThanOrEqual(-4)
         if (def.id === 'pachirisu' || def.id === 'fearow') expect(gap, def.id).toBe(-2)
       }
     }
