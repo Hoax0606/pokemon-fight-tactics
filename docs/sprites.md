@@ -4,7 +4,7 @@
 63계열 130마리와 야생으로만 나오는 8마리(꼬렛, 구구, 깨비드릴조, 레트라, 골뱃, 딱구리, 피죤투, 갸라도스). 야생 8마리의 움직이는 그림은 모두 원작(CHUNSOFT) 것이라 공개 전에 바꾸거나 뺀다. 대기 · 걷기 · 공격 · 피격 그림이 모두 있고, 네 가지 모두 여덟 방향이다.
 
 - 출처: https://github.com/PMDCollab/SpriteCollab (그림마다 있는 `credits.txt`)
-- 그림 위치: `tools/roster/sprites/` (이 컴퓨터에만 있다. 원작 그림이 섞여 있어 커밋하지 않는다)
+- 그림 위치: `tools/roster/sprites/` (2026-12-26 부터 커밋한다. 원작 그림이 섞여 있어 이 저장소를 그대로 공개하거나 push 하지 않는다)
 - 얼굴 초상화: 같은 곳의 `portrait/<폴더>/Normal.png`. 폴더마다 `portrait.png` 와 `portrait-credits.txt` 로 받아 두고 `node tools/roster/sheets.mjs` 가 한 장으로 묶는다. 138장 가운데 **83장은 원작(CHUNSOFT) 그림이거나 원작이 제작자로 적힌 그림**이라 공개 전에 바꾸거나 뺀다
 - 이자 받침대의 나옹 조각상: 같은 곳의 `sprite/0052` 대기 그림(원작, CHUNSOFT)을 금빛으로 바꾼 것 (`statue.png`). **공개 전에 바꾸거나 뺀다**
 - 타입 아이콘: https://github.com/partywhale/pokemon-type-icons (MIT, `src/assets/types/LICENSE`). 최근 포켓몬 게임의 타입 아이콘을 팬이 다시 그린 것이다. 그린 파일은 자유롭게 쓸 수 있지만 **모양 자체는 원작의 것**이라 공개 전에 다시 살핀다
