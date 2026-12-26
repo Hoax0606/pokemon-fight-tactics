@@ -98,9 +98,11 @@ interface Props {
   onClose: () => void
   /** 곧 싸울 야생 포켓몬 */
   foe?: boolean
+  /** 시너지까지 받은 체력. 벤치에 있으면 없다. */
+  hp?: number
 }
 
-export function UnitInfo({ unit, fighter, log, onSell, onClose, foe = false }: Props) {
+export function UnitInfo({ unit, fighter, log, onSell, onClose, foe = false, hp }: Props) {
   useLog(fighter ? log : null)
   /** 기술 자리에 대신 보여 줄 것. 타입이거나 아이템 칸 번호다. */
   const [open, setOpen] = useState<TypeId | number | null>(null)
@@ -110,6 +112,7 @@ export function UnitInfo({ unit, fighter, log, onSell, onClose, foe = false }: P
   const wild = foe || !UNITS.includes(def)
   const whole: Unit = { uid: -1, pos: { zone: 'bench', slot: 0 }, ...unit }
   const s = unitStats(whole)
+  const full = fighter?.maxHp ?? hp ?? s.hp
   const stats: [StatName, string, string | number, string][] = [
     ['atk', '공격', Math.round(s.atk), '기본 공격과 물리 기술의 피해'],
     ['spd', '공속', s.atkSpeed.toFixed(2), '1초에 기본 공격을 하는 횟수'],
@@ -148,7 +151,7 @@ export function UnitInfo({ unit, fighter, log, onSell, onClose, foe = false }: P
           </li>
         ))}
       </ul>
-      <Gauge name="체력" now={fighter?.hp ?? s.hp} max={fighter?.maxHp ?? s.hp} extra={fighter?.shield} />
+      <Gauge name="체력" now={fighter?.hp ?? full} max={full} extra={fighter?.shield} />
       <Gauge name="기력" now={fighter?.mana ?? s.manaStart} max={s.manaMax} />
       <dl>
         {stats.map(([icon, name, value, title]) => (

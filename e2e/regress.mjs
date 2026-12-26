@@ -44,6 +44,14 @@ await step('툴팁', async () => {
   await p.keyboard.press('KeyR'); await p.waitForTimeout(1200); ok('R 로 다음 사람', (await p.locator('.banner').innerText()).includes('의 보드')); await p.keyboard.press('KeyQ'); await p.waitForTimeout(1200)
   await load(team)
 })
+await step('시너지 체력', async () => {
+  // 땅 2계열이면 땅 포켓몬의 체력이 150 늘어난다. 두더류는 650.
+  await load(`s=>{const u=(uid,defId,row,col)=>({uid,defId,star:1,items:[],pos:{zone:'board',row,col}});s.players[0].units=[u(900,'excadrill',0,3),u(901,'swampert',1,2)]}`)
+  await p.mouse.click(622, 300, { button: 'right' }); await p.waitForTimeout(150)
+  const hp = (await p.locator('.info .gauge').first().innerText()).replace(/\s+/g, ' ')
+  ok('정보 창의 체력에 시너지가 더해짐: ' + hp, hp.includes('800 / 800')); await shot(p, 'regress-synergy-hp')
+})
+await load(team)
 await step('키보드 선택', async () => { await p.keyboard.press('Escape'); await p.getByRole('button', { name: /꼬부기.*보드/ }).focus({ timeout: 800 }); await p.keyboard.press('Enter'); await p.waitForTimeout(100); ok('키보드로 유닛 선택', (await p.locator('.info h2').innerText()).startsWith('꼬부기')) })
 await step('끌어서 판매', async () => {
   const [before, gold] = [(await save()).players[0].units.length, +(await p.locator('.gold > b').innerText())]

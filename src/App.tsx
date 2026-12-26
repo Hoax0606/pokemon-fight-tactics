@@ -3,6 +3,7 @@ import { type Stage, entranceOf } from './board/entrance'
 import type { Owner } from './board/Interest'
 import { CONFIG, roundKind } from './data/config'
 import { UNITS, unitDef, wildTeam } from './data/units'
+import { startHp } from './game/battle/sim'
 import type { BattleLog } from './game/battleLog'
 import { interest } from './game/economy'
 import { freeSpot } from './game/units'
@@ -522,6 +523,7 @@ function Game({ rejoined, match, view, saveFailed, dispatch, settings, onSetting
               onSell={mine && chosen && chosen.uid >= 0 ? () => sell(chosen) : undefined}
               onClose={dismiss}
               foe={!!chosen && chosen.uid < 0}
+              hp={chosen ? startHp(chosen.uid < 0 ? foes : units).get(chosen.uid) : undefined}
             />
           )}
         </section>

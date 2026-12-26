@@ -351,4 +351,8 @@ test('싸우기 전에 보여 줄 체력은 전투가 시작될 때의 체력과
     expect(startHp(a.units)).toEqual(new Map(a.units.map((u, i) => [u.uid, s.fighters[i].maxHp])))
   }
   expect([...startHp(of('ground', 2).units).values()]).toEqual([1150, 1150])
+  // 벤치 유닛이 앞에 섞여 있어도 보드 유닛의 체력이 밀리지 않고, 시너지에도 세지 않는다.
+  const [bench, ...board] = of('ground', 3).units
+  const hp = startHp([{ ...bench, pos: { zone: 'bench', slot: 0 } }, ...board])
+  expect([...hp]).toEqual(board.map((u) => [u.uid, 1150]))
 })

@@ -176,9 +176,13 @@ const barMaterial = (side: 'a' | 'b', star: Star, items: ItemId[]) =>
               c.rgb = q.x < filled ? (top ? ${rgb(FILL[side][1])} : ${rgb(FILL[side][0])})
                 : q.x < kept ? (top ? vec3(1.0) : ${rgb('#d8dce6')})
                 : ${rgb('#2f3340')};
-              // shortcut: 줄 사이는 2px 보다 좁아지지 않는다. 체력 6000(1080p 는 8850)을 넘는 4·5코스트 3성은 줄 수가 실제보다 적다. 구분이 필요하면 큰 줄을 따로 둔다.
-              float total = uMaxHp * whole, gap = max(2.0, wide * ${HP_PER_LINE}.0 / total), k = near(q.x / gap);
-              if (k >= 1.0 && k * ${HP_PER_LINE}.0 < total && near(k * gap) == q.x) c.rgb = ${rgb(INK)};
+              float total = uMaxHp * whole, gap = wide * ${HP_PER_LINE}.0 / total, k = near(q.x / gap);
+              if (gap >= 2.0) {
+                if (k >= 1.0 && k * ${HP_PER_LINE}.0 < total && near(k * gap) == q.x) c.rgb = ${rgb(INK)};
+              } else if (!top) {
+                // 줄이 2px 보다 촘촘하면 2px 마다 긋고 사이를 그만큼 어둡게 한다. 남은 체력은 밝은 윗줄로 안다.
+                c.rgb = mix(c.rgb, ${rgb(INK)}, mod(q.x, 2.0) == 1.0 ? 1.0 : min(0.85, 2.0 / gap - 1.0));
+              }
             } else if (q.y > hp && q.y <= hp + ${pick((s) => s.mana)}) c.rgb = q.x < near(wide * uMana) ? ${rgb('#3c9cff')} : ${rgb('#222a44')};
           }
         }
