@@ -15,7 +15,8 @@ export type Action =
   | { t: 'new'; seed: number }
   | { t: 'load'; match: MatchState }
   | { t: 'cmd'; cmd: Command }
-  | { t: 'begin' }
+  /** ready 는 한 프레임 먼저 계산해 둔 다음 상태 */
+  | { t: 'begin'; ready?: { from: MatchState; view: MatchView } }
   /** 내 전투의 승부가 났다. */
   | { t: 'result' }
   | { t: 'finish' }
@@ -46,6 +47,7 @@ export function matchReducer(s: MatchView, a: Action): MatchView {
     const r = apply(match, HUMAN, a.cmd)
     return r.ok ? show(r.state) : { ...s, error: r.reason }
   }
+  if (a.t === 'begin' && a.ready?.from === match) return a.ready.view
   const item = roundKind(match.round) === 'item'
   if (a.t === 'begin') return match.phase === 'prep' && !item ? show(proceed(match)) : s
   if (a.t === 'nextItemRound') return match.phase === 'prep' && item ? show(proceed(match)) : s
@@ -64,9 +66,25 @@ export function useMatch() {
   const [view, dispatch] = useReducer(matchReducer, { match: null, error: null, notice: null })
   const [saveFailed, setSaveFailed] = useState(false)
   const { match } = view
+  const send = (a: Action) => {
+    if (a.t !== 'begin' || !match) return dispatch(a)
+    const next = matchReducer(view, a)
+    if (next === view) return
+    // 내 전투 계산과 전투 화면 그리기가 한 프레임에 겹치지 않게, 계산을 먼저 하고 다음 프레임에 바꾼다.
+    void next.match?.fights.find((f) => f.a === HUMAN)?.result
+    setTimeout(() => dispatch({ t: 'begin', ready: { from: match, view: next } }), 20)
+  }
   useEffect(() => {
     if (match?.phase === 'prep') setSaveFailed(!saveMatch(match))
     if (match?.phase === 'over') clearMatch()
   }, [match])
-  return { view, dispatch, saveFailed }
+  // 다른 사람들의 전투는 내 전투가 시작된 뒤 하나씩 나눠 계산해 둔다. 끝날 때 몰아서 하면 그때 멈춘다.
+  const fights = match?.fights
+  useEffect(() => {
+    if (!fights?.length) return
+    let i = 0
+    const id = setInterval(() => (i < fights.length ? void fights[i++].result : clearInterval(id)), 150)
+    return () => clearInterval(id)
+  }, [fights])
+  return { view, dispatch: send, saveFailed }
 }

@@ -6,7 +6,7 @@ import { countTypes, tiersUp } from '../game/synergy'
 import type { TypeId, Unit } from '../game/types'
 import { TypeIcon } from './bits'
 
-/** 레벨이 오르면 한 번 번쩍이며 알린다. */
+/** 레벨이 오르면 짧게 알린다. */
 export function LevelUp({ level }: { level: number }) {
   const [seen, setSeen] = useState(level)
   const [up, setUp] = useState<number | null>(null)
@@ -16,10 +16,9 @@ export function LevelUp({ level }: { level: number }) {
   }
   if (up === null) return null
   return (
-    <div key={up} className="level-up" role="status" onAnimationEnd={(e) => e.target === e.currentTarget && setUp(null)}>
-      <i />
+    <div key={up} className="level-up plain" role="status" onAnimationEnd={(e) => e.target === e.currentTarget && setUp(null)}>
       <p>
-        레벨 업! <b>{up}</b>
+        레벨 <b>{up}</b>
         <small>{up}마리까지 배치{CONFIG.odds[up - 1][4] > CONFIG.odds[up - 2][4] ? ` · 5코스트 ${CONFIG.odds[up - 1][4]}%` : ''}</small>
       </p>
     </div>

@@ -1,3 +1,5 @@
+import { TOOLS } from '../dev/tools'
+import { KeySettings } from './KeySettings'
 import { useEffect, useRef } from 'react'
 import type { Player } from '../game/types'
 import type { Settings } from '../save/save'
@@ -65,7 +67,8 @@ export function SettingsDialog({ settings, saveFailed, onChange, onClose, onQuit
         ))}
         </div>
       </fieldset>
-      <fieldset>
+      <KeySettings keys={settings.keys} onChange={(keys) => onChange({ ...settings, keys })} />
+      {TOOLS && <fieldset>
         <legend>전투 속도</legend>
         <div>
         {([1, 2] as const).map((v) => (
@@ -80,7 +83,7 @@ export function SettingsDialog({ settings, saveFailed, onChange, onClose, onQuit
           </label>
         ))}
         </div>
-      </fieldset>
+      </fieldset>}
       {onQuit && (
         <>
           <p className="hint">

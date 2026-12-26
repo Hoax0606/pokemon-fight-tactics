@@ -1,8 +1,10 @@
-import { type PointerEvent as Press, useEffect, useRef, useState } from 'react'
+import { type PointerEvent as Press, useContext, useEffect, useRef, useState } from 'react'
 import { ITEM_COLORS } from '../board/art'
 import { VITAMINS, itemName } from '../data/items'
 import { isVitamin, itemStats } from '../game/items'
 import type { ItemId, VitaminId } from '../game/types'
+import { KeysContext } from './Kbd'
+import { keyName } from './keys'
 
 const STAT: Record<VitaminId, string> = {
   hp: '체력', atk: '공격', def: '방어', spAtk: '특공', spDef: '특방', atkSpeed: '공속', mana: '기력',
@@ -41,6 +43,7 @@ interface Props {
 }
 
 export function Items({ items, removers, picked, onPick, onCombine, onDrop }: Props) {
+  const { recipe } = useContext(KeysContext)
   const [drag, setDrag] = useState<{ index: number; x: number; y: number } | null>(null)
   const ghost = useRef<HTMLSpanElement>(null)
   /** 조합표를 펼친 아이템 */
@@ -115,8 +118,8 @@ export function Items({ items, removers, picked, onPick, onCombine, onDrop }: Pr
               data-item={i}
               aria-pressed={picked === i}
               aria-label={`${itemName(item)}, ${itemText(item)}`}
-              aria-keyshortcuts="C"
-              title={`${itemName(item)}\n${itemText(item)}\n우클릭 또는 C: 조합표`}
+              aria-keyshortcuts={keyName(recipe)}
+              title={`${itemName(item)}\n${itemText(item)}\n우클릭 또는 ${keyName(recipe)}: 조합표`}
               onContextMenu={(e) => {
                 e.preventDefault()
                 setOpen(open === i ? null : i)
@@ -124,7 +127,7 @@ export function Items({ items, removers, picked, onPick, onCombine, onDrop }: Pr
               onPointerDown={press(i)}
               onKeyDown={(e) => {
                 key()
-                if (e.code === 'KeyC') setOpen(open === i ? null : i)
+                if (e.code === recipe) setOpen(open === i ? null : i)
               }}
               onClick={() => click(i)}
             >

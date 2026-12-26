@@ -6,6 +6,7 @@ import { income, interest, streakGold } from '../game/economy'
 import type { Command, Player, Unit } from '../game/types'
 import { copies, sellPrice, upgradeTo } from '../game/units'
 import { CardArt, Coin, Icon, Portrait, Stars, TypeChip, reachOf } from './bits'
+import { Kbd } from './Kbd'
 import { IncomeText } from './InterestTip'
 import { SkillBox } from './UnitInfo'
 
@@ -97,13 +98,13 @@ export function Shop({ me, send, selling, round, plan, onPoint }: Props) {
           <span>{max ? '최고 레벨' : '경험치 구매'}</span>
           {!max && <Price value={CONFIG.xpCost} />}
           <Icon name="up" />
-          <kbd>F</kbd>
+          <Kbd of="buyXp" />
         </button>
         <button className="btn reroll" disabled={me.gold < CONFIG.rerollCost} onClick={() => send({ t: 'reroll' })}>
           <span>새로고침</span>
           <Price value={CONFIG.rerollCost} />
           <Icon name="reroll" />
-          <kbd>D</kbd>
+          <Kbd of="reroll" />
         </button>
       </div>
       <ul className="cards">

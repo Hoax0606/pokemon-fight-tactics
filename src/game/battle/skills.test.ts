@@ -5,7 +5,7 @@ import { UNITS, unitDef } from '../../data/units'
 import { distance } from '../hex'
 import { skillText } from '../skillText'
 import { skillOf, unitStats } from '../units'
-import type { Aim, SkillStep, Unit } from '../types'
+import type { Aim, Skill, SkillStep, Star, Unit } from '../types'
 import { Sim, seconds } from './sim'
 import { castSkill, runSkill } from './skills'
 import { team, violations } from './testkit'
@@ -32,16 +32,28 @@ const use = (s: Sim, steps: SkillStep[], id = 0) => runSkill(s, s.fighters[id], 
 
 test('설명에 적힌 수치는 실제 단계의 수치와 같다', () => {
   const numbers = (list: number[]) => [...new Set(list)].sort((a, b) => a - b)
-  for (const u of [...UNITS, ...UNITS.flatMap((x) => (x.ultimate ? [{ id: `${x.id} 3성`, skill: x.ultimate }] : []))]) {
-    const shown = [...u.skill.text.matchAll(/\{[ps](\d+)\}/g)].map((m) => Number(m[1]))
-    const real = u.skill.steps
-      .flatMap((x) => {
-        const times = x.repeat && !x.perSecond ? x.repeat.times : 1
-        const once = [x.shield, x.thorns?.special, x.onHit?.special]
-        return [...[x.physical, x.special, x.heal].map((n) => n && Math.round(n * times)), ...once]
-      })
-      .filter((n) => n !== undefined)
-    expect(numbers(shown), u.id).toEqual(numbers(real))
+  const real = (skill: Pick<Skill, 'steps'>) =>
+    numbers(
+      skill.steps
+        .flatMap((x) => {
+          const times = x.repeat && !x.perSecond ? x.repeat.times : 1
+          return [...[x.physical, x.special, x.heal].map((n) => n && Math.round(n * times)), x.shield, x.thorns?.special, x.onHit?.special]
+        })
+        .filter((n) => n !== undefined),
+    )
+  const stun = (skill: Pick<Skill, 'steps'>) => Math.max(0, ...skill.steps.map((x) => (x.status?.name === 'stun' ? x.status.secs : 0)))
+  for (const u of UNITS) {
+    const shown = [...u.skill.text.matchAll(/\{[ps](\d+)(?:\|(\d+))?\}/g)]
+    expect(numbers(shown.map((m) => +m[1])), u.id).toEqual(real(u.skill))
+    const byStar = u.skill.text.match(/([\d.]+)\/([\d.]+)\/([\d.]+)초 기절/)
+    if (!u.ultimate) {
+      expect(byStar, u.id).toBeNull()
+      expect(shown.every((m) => !m[2]), u.id).toBe(true)
+      continue
+    }
+    // 강화된 기술에서 더 나오는 것(에레키블의 번개)은 일부러 적지 않는다.
+    expect(real(u.ultimate), u.id).toEqual(expect.arrayContaining(numbers(shown.map((m) => +(m[2] ?? m[1])))))
+    expect(byStar ? [+byStar[1], +byStar[2], +byStar[3]] : [0, 0, 0], u.id).toEqual([stun(u.skill), stun(u.skill), stun(u.ultimate)])
   }
 })
 
@@ -95,20 +107,22 @@ test('노릴 적이 없으면 아무 일도 하지 않는다', () => {
   expect(s.fighters[0].shield).toBe(0)
 })
 
-test('설명은 별과 아이템을 반영한 값을 보여 준다', () => {
-  const unit: Unit = { uid: 1, defId: MELEE, star: 2, items: ['spAtk'], pos: { zone: 'bench', slot: 0 } }
-  const plain = skillText({ ...unit, star: 1, items: [] })
-  expect(plain).not.toMatch(/[{}]/)
-  expect(plain).toContain(unitDef(MELEE).skill.text.match(/\d+/)![0])
-  expect(skillText(unit)).not.toBe(plain)
-  // 시너지로 오른 공격과 특공도 설명에 나온다.
-  const s = unitStats(unit)
-  const first = (text: string) => +text.match(/\d+/)![0]
-  const magic: Unit = { ...unit, defId: UNITS.find((u) => /^\D*\{s/.test(u.skill.text))!.id }
-  const m = unitStats(magic)
-  expect(Math.abs(first(skillText(unit, { ...s, atk: s.atk * 2 })) - first(skillText(unit)) * 2)).toBeLessThanOrEqual(1)
-  expect(Math.abs(first(skillText(magic, { ...m, spAtk: m.spAtk * 2 })) - first(skillText(magic)) * 2)).toBeLessThanOrEqual(1)
-  expect(Math.abs(first(skillText(unit, { ...s, skillPower: 2 })) - first(skillText(unit)) * 2)).toBeLessThanOrEqual(1)
+test('설명은 능력치의 몇 %인지 별마다 적고 지금 값을 함께 보여 준다', () => {
+  const unit = (defId: string, star: Star, items: Unit['items'] = []): Unit => ({ uid: 1, defId, star, items, pos: { zone: 'bench', slot: 0 } })
+  // 1코스트의 공격력은 50이다. 공격력이 별을 따라 오르므로 비율은 하나다.
+  expect(skillText(unit('sawsbuck', 1))).toContain('공격력의 390%(195)만큼 물리 피해')
+  expect(skillText(unit('sawsbuck', 2))).toContain('공격력의 390%(351)만큼')
+  expect(skillText(unit('nihilego', 2))).toContain('특수공격력의 170%/306%/551%(306)만큼 특수 피해')
+  // 강화된 기술도 1성과 같은 문장이고 수치만 다르다.
+  expect(skillText(unit('palkia', 1))).toContain('특수공격력의 250%/450%/3200%(250)만큼')
+  expect(skillText(unit('palkia', 3)).replace('(3200)', '(250)')).toBe(skillText(unit('palkia', 1)))
+  // 야생은 별이 오르지 않는다.
+  expect(skillText(unit('pidgey', 1))).toContain('공격력의 240%(120)만큼')
+  // 아이템과 시너지는 지금 값에만 들어간다.
+  const s = unitStats(unit('nihilego', 1, ['spAtk']))
+  expect(skillText(unit('nihilego', 1, ['spAtk']))).toContain('551%(204)')
+  expect(skillText(unit('nihilego', 1), { ...s, skillPower: 2 })).toContain('551%(408)')
+  for (const u of UNITS) for (const star of [1, 2, 3] as const) expect(skillText(unit(u.id, star)), u.id).not.toMatch(/[{}]|NaN|undefined/)
 })
 
 test('트리플악셀은 세 번 나눠 때리고 점점 세진다', () => {
@@ -423,10 +437,11 @@ test('게으름피우기는 3초에 걸쳐, 희망사항은 2초 뒤에 회복�
   wish.useSkill(src, 1)
   wait(wish, 1.9)
   expect(a.hp).toBe(100)
-  c.hp = c.maxHp
+  // 고르는 것은 2초 뒤다. 그사이 나은 둘 대신 새로 다친 유닛을 고친다.
+  for (const f of [b, c]) f.hp = f.maxHp
   late.hp = 100
   wait(wish, 0.2)
-  expect([a, b, late].map((f) => f.hp > 100)).toEqual([true, true, true])
+  expect([a, late].map((f) => f.hp > 100)).toEqual([true, true])
 })
 
 test('씨뿌리기는 쓴 유닛이 쓰러져도 피해는 가고 회복은 없다', () => {
@@ -843,6 +858,15 @@ test('5코스트는 3성이 되면 강화된 기술로 적 전체를 때린다',
     expect(hurt(), id).toBe(8)
     expect(skillOf({ defId: id, star: 2 }), id).toBe(SKILLS[id])
   }
+})
+
+test('강화된 치근거리기는 적 전체를 때리고, 다음 공격 한 번을 막는다', () => {
+  const s = duel(team(['mimikyu', 3]), team(MELEE, MELEE, MELEE))
+  for (const f of s.fighters.slice(1)) f.hp = f.maxHp = 1e6
+  s.useSkill(s.fighters[0], 1)
+  wait(s, 1.2)
+  for (const f of s.fighters.slice(1)) expect(f.hp).toBeLessThan(1e6)
+  expect(s.fighters[0].stacks.block).toBe(1)
 })
 
 test('강화된 배대뒤치기는 적을 모두 뒤로 던지고 자리가 겹치지 않는다', () => {

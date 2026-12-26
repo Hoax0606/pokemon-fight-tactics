@@ -15,7 +15,8 @@ const jobs = process.argv.length > 2 ? process.argv.slice(2) : ['play', 'regress
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' }
 
 await mkdir(join(here, 'out'), { recursive: true })
-await build({ logLevel: 'error', build: { outDir: dist, emptyOutDir: true, chunkSizeWarningLimit: 2000 } })
+// 시험용 단추가 있어야 기다리지 않고 전투를 시작한다. 배포용과 다른 것은 그 단추뿐이다 (src/dev/tools.ts).
+await build({ mode: 'e2e', logLevel: 'error', build: { outDir: dist, emptyOutDir: true, chunkSizeWarningLimit: 2000 } })
 const server = createServer(async (req, res) => {
   const path = normalize(new URL(req.url, 'http://x').pathname)
   const file = join(dist, path === '/' ? 'index.html' : path)

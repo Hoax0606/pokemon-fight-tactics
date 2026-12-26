@@ -203,7 +203,15 @@ function startBattle(state: MatchState): MatchState {
     const foe = pair.b === null ? wildTeam(state.round) : players[pair.b].units
     const me = players[pair.a]
     const seed = rng.int(0x7fffffff)
-    return { ...pair, seed, result: simulate({ units: me.units }, { units: foe }, seed, me.human) }
+    // 여덟 전투를 한꺼번에 계산하면 화면이 멈춘다. 결과는 처음 볼 때 계산하고, 씨앗이 같으니 언제 계산해도 같다.
+    let result: Fight['result'] | undefined
+    return {
+      ...pair,
+      seed,
+      get result() {
+        return (result ??= simulate({ units: me.units }, { units: foe }, seed, me.human))
+      },
+    }
   })
   return { ...state, rng: rng.seed, phase: 'battle', players, fights }
 }

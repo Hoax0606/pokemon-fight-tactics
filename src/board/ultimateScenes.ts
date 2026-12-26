@@ -176,53 +176,6 @@ export const ULTIMATE_SCENES: Record<string, Scene> = {
       }
     },
   },
-  marshadow: {
-    color: 'ghost',
-    shake: 0.14,
-    flash: 'ghost',
-    wind: gather('ghost'),
-    hit({ fx, me, foes }) {
-      // 그림자가 판을 덮고 적의 발밑으로 스며든다.
-      fx.add('pool', 'ghost', floor(MID), { life: 1.5, w: WIDE })
-      fx.add('pool', 'dark', floor(me), { life: 1.1, w: 4 })
-      for (const foe of foes) {
-        fx.add('lance', 'ghost', p(me, 0.1), { delay: 0.2, life: 0.6, w: 0.4, h: 2, to: p(foe, 0.1) })
-        fx.add('pool', 'dark', floor(foe), { delay: 0.5, life: 1, w: 2 })
-      }
-    },
-    again({ fx, me, foes, after }) {
-      for (const foe of foes) {
-        fx.add('palm', 'ghost', p(foe, 0.1), { life: 0.45, w: 2.4, to: p(foe, 2) })
-        impact(fx, foe, 'ghost', 2.4, 0.08)
-        drain(fx, foe, me, 'ghost', 5, 0.25)
-        after(0.4, () => weaken(fx, foe, 'ghost'))
-      }
-      after(0.7, () => {
-        guard(fx, me, 'ghost', 2.8)
-        rise(fx, me, 'arrow', 'ghost', 5)
-      })
-    },
-  },
-  salazzle: {
-    color: 'poison',
-    shake: 0.08,
-    flash: 'poison',
-    wind: gather('poison'),
-    hit({ fx, me }) {
-      fx.add('pool', 'poison', floor(MID), { life: 1.6, w: WIDE })
-      times(3, (i) => fx.add('ring', 'poison', floor(me), { delay: i * 0.2, life: 0.8, w: 6 + i * 4 }))
-      times(12, (i) => fx.add('bubble', 'poison', near(MID, 5, 0.05), { delay: i * 0.06, life: 0.8, w: 1, h: 1.3 }))
-    },
-    again({ fx, foes, after }) {
-      for (const foe of foes) {
-        fx.add('web', 'poison', floor(foe), { life: 1.1, w: 2.8 })
-        fx.add('flame', 'poison', p(foe, 0.02), { life: 0.9, w: 1.6, h: 3 })
-        times(2, (i) => fx.add('cloud', 'poison', near(foe, 0.5, 0.6), { delay: 0.05 + i * 0.12, life: 0.8, w: 2, h: 1.2 }))
-        fx.add('bubble', 'poison', p(foe, 0.1), { delay: 0.2, life: 1, w: 1.6, h: 2 })
-        after(0.4, () => weaken(fx, foe, 'poison'))
-      }
-    },
-  },
   pangoro: {
     color: 'fighting',
     shake: 0.22,
@@ -247,6 +200,49 @@ export const ULTIMATE_SCENES: Record<string, Scene> = {
           rocks(fx, foe, 'ground', 3)
         }
       })
+    },
+  },
+  salazzle: {
+    color: 'poison',
+    shake: 0.08,
+    flash: 'poison',
+    wind: gather('poison'),
+    hit({ fx, me }) {
+      fx.add('pool', 'poison', floor(MID), { life: 1.6, w: WIDE })
+      times(3, (i) => fx.add('ring', 'poison', floor(me), { delay: i * 0.2, life: 0.8, w: 6 + i * 4 }))
+      times(12, (i) => fx.add('bubble', 'poison', near(MID, 5, 0.05), { delay: i * 0.06, life: 0.8, w: 1, h: 1.3 }))
+    },
+    again({ fx, foes, after }) {
+      for (const foe of foes) {
+        fx.add('web', 'poison', floor(foe), { life: 1.1, w: 2.8 })
+        fx.add('flame', 'poison', p(foe, 0.02), { life: 0.9, w: 1.6, h: 3 })
+        times(2, (i) => fx.add('cloud', 'poison', near(foe, 0.5, 0.6), { delay: 0.05 + i * 0.12, life: 0.8, w: 2, h: 1.2 }))
+        fx.add('bubble', 'poison', p(foe, 0.1), { delay: 0.2, life: 1, w: 1.6, h: 2 })
+        after(0.4, () => weaken(fx, foe, 'poison'))
+      }
+    },
+  },
+  mimikyu: {
+    color: 'fairy',
+    shake: 0.14,
+    flash: 'ghost',
+    wind: gather('ghost'),
+    hit({ fx, me, foes }) {
+      // 탈 밑에서 그림자가 새어 나와 적마다 손을 뻗는다.
+      fx.add('pool', 'ghost', floor(MID), { life: 1.5, w: WIDE })
+      fx.add('pool', 'dark', floor(me), { life: 1.1, w: 3.4 })
+      guard(fx, me, 'fairy', 2)
+      for (const foe of foes) fx.add('whip', 'ghost', p(me, 0.2), { delay: 0.35, life: 0.65, w: 0.18, to: p(foe, 0.2) })
+    },
+    again({ fx, me, foes }) {
+      // 적마다 뒤엉켜 구르며 별과 하트가 튄다.
+      for (const foe of foes) {
+        fx.add('palm', 'ghost', p(foe, 0.1), { life: 0.4, w: 2.2, to: p(foe, 1.6) })
+        fx.add('cloud', 'fairy', p(foe, 0.6), { delay: 0.05, life: 0.6, w: 2.2, h: 1.6 })
+        times(4, (i) => fx.add(i % 2 ? 'star' : 'heart', i % 2 ? 'electric' : 'fairy', p(foe, 0.6), { delay: 0.05 + i * 0.05, life: 0.5, w: 1, to: round(foe, i, 4, 1.5, 1), spin: 2 }))
+        fx.add('burst', 'fairy', p(foe), { delay: 0.3, life: 0.3, w: 2.2 })
+      }
+      guard(fx, me, 'ghost', 2)
     },
   },
 }

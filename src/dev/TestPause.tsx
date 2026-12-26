@@ -1,5 +1,5 @@
 /**
- * 시험용 일시정지와 메모. `npm run dev` 에서만 보이고 배포용 빌드에는 들어가지 않는다.
+ * 시험용 일시정지와 메모. `npm run dev` 와 자동 검사에서만 보이고 배포용 빌드에는 들어가지 않는다.
  * 지울 때: 이 폴더와 e2e/pause.mjs 를 지우고, 타입 검사가 알려 주는 곳(TopBar, Board)에서 testPause 와 TestPause 를 뺀다.
  */
 import { useEffect, useState } from 'react'

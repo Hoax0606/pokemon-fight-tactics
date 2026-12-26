@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 import { UNITS } from '../data/units'
 import type { MatchState } from '../game/types'
 import { proceed, startMatch } from '../session'
+import { DEFAULT_KEYS } from '../ui/keys'
 import { clearMatch, loadMatch, loadPlans, loadSettings, saveMatch, savePlans, saveSettings } from './save'
 
 const memory = (init: Record<string, string> = {}) => {
@@ -60,11 +61,11 @@ test('깨졌거나 버전이 다른 저장은 broken이다', () => {
 
 test('설정을 저장하고 잘못된 값은 기본값으로 바꾼다', () => {
   const store = memory()
-  expect(loadSettings(store)).toEqual({ quality: 'auto', battleSpeed: 1 })
-  expect(saveSettings({ quality: 'low', battleSpeed: 2 }, store)).toBe(true)
-  expect(loadSettings(store)).toEqual({ quality: 'low', battleSpeed: 2 })
+  expect(loadSettings(store)).toEqual({ quality: 'auto', battleSpeed: 1, keys: DEFAULT_KEYS })
+  expect(saveSettings({ quality: 'low', battleSpeed: 2, keys: DEFAULT_KEYS }, store)).toBe(true)
+  expect(loadSettings(store)).toEqual({ quality: 'low', battleSpeed: 2, keys: DEFAULT_KEYS })
   expect(loadSettings(memory({ 'pft:settings': '{"quality":"초고화질","battleSpeed":2}' }))).toEqual({
-    quality: 'auto', battleSpeed: 2,
+    quality: 'auto', battleSpeed: 2, keys: DEFAULT_KEYS,
   })
 })
 
@@ -72,8 +73,8 @@ test('저장소가 막혀 있어도 멈추지 않는다', () => {
   expect(saveMatch(startMatch(7), blocked)).toBe(false)
   expect(loadMatch(blocked)).toBe('none')
   expect(() => clearMatch(blocked)).not.toThrow()
-  expect(saveSettings({ quality: 'high', battleSpeed: 1 }, blocked)).toBe(false)
-  expect(loadSettings(blocked)).toEqual({ quality: 'auto', battleSpeed: 1 })
+  expect(saveSettings({ quality: 'high', battleSpeed: 1, keys: DEFAULT_KEYS }, blocked)).toBe(false)
+  expect(loadSettings(blocked)).toEqual({ quality: 'auto', battleSpeed: 1, keys: DEFAULT_KEYS })
   // node에는 localStorage가 없거나 막혀 있을 수 있다. 저장소를 넘기지 않아도 안전해야 한다.
   expect(() => loadSettings()).not.toThrow()
 })

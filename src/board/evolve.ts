@@ -5,6 +5,8 @@ import type { SkillFxApi } from './SkillFx'
 
 /** 빛이 터지는 때와 끝나는 때(초) */
 export const EVOLVE = { burst: 0.7, end: 1.1 }
+/** 2성은 자주 나오므로 빠르게 지나간다. */
+export const evolveSpeed = (star: Star): number => (star === 2 ? 1.6 : 1)
 
 /** 지난번보다 별이 오른 유닛. seen 에 이번 별을 적어 둔다. */
 export function risen(seen: Map<number, Star>, units: Unit[]): number[] {
@@ -36,7 +38,7 @@ export function evolveLook(t: number, out = {} as Look): Look {
 export function evolveScene(fx: Pick<SkillFxApi, 'add'>, v: UnitView): void {
   const top = v.star === 3
   const color = top ? 'electric' : 'steel'
-  const delay = EVOLVE.burst
+  const delay = EVOLVE.burst / evolveSpeed(v.star)
   const [size, count] = top ? [1.5, 12] : [1, 7]
   fx.add('charge', color, { x: v.x, y: 0.5, z: v.z }, { life: delay, w: 2 * size, h: 2 * size })
   fx.add('burst', color, { x: v.x, y: 0.5, z: v.z }, { delay, life: 0.4, w: 2.2 * size, h: 2.2 * size })
@@ -65,11 +67,7 @@ export function synergyScene(fx: Pick<SkillFxApi, 'add'>, team: UnitView[], type
 /** 내 진영의 가운데 */
 const MINE = 2.6
 
-/** 레벨이 오르면 내 진영 전체에 금빛 고리가 퍼지고 별이 솟는다. */
+/** 레벨이 오르면 내 진영에 옅은 금빛 고리가 한 번 퍼진다. */
 export function levelScene(fx: Pick<SkillFxApi, 'add'>): void {
-  times(2, (i) => fx.add('ring', 'electric', { x: 0, y: 0.02, z: MINE }, { delay: i * 0.2, life: 0.8, w: 9 + i * 4 }))
-  times(16, (i) => {
-    const from = { x: -5.6 + i * 0.75, y: 0.2, z: MINE + (i % 3) * 1.4 - 1.4 }
-    fx.add('star', 'electric', from, { delay: (i % 5) * 0.09, life: 0.9, w: 0.7, to: { ...from, y: 2.6 } })
-  })
+  fx.add('ring', 'electric', { x: 0, y: 0.02, z: MINE }, { life: 0.6, w: 7 })
 }

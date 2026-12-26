@@ -60,8 +60,9 @@ test.runIf(GAMES)('밸런스 표', { timeout: 600_000 }, () => {
   }
 })
 
-// 롤토체스처럼 4코스트 3성은 불리한 판도 자주 뒤집고, 5코스트 3성은 거의 언제나 이긴다.
-test.runIf(GAMES).each([[4, 45, 80], [5, 90, 100]])('%i코스트 3성이 낀 다섯은 2성 여덟을 %i~%i% 이긴다', { timeout: 600_000 }, (cost, low, high) => {
+// 롤토체스처럼 4코스트 3성은 세 마리가 모자라도 거의 이기지만 가끔 지고, 5코스트 3성은 언제나 이긴다.
+// low, high 는 평균, each 는 한 마리도 이보다 약하면 안 되는 값이다.
+test.runIf(GAMES).each([[4, 80, 97, 65], [5, 99, 100, 97]])('%i코스트 3성이 낀 다섯은 2성 여덟을 %i~%i% 이긴다', { timeout: 600_000 }, (cost, low, high, each) => {
   const rows = UNITS.filter((u) => u.cost === cost).map((u) => {
     const fights = Array.from({ length: GAMES }, (_, k) => {
       const rng = new Rng(k * 31 + 7)
@@ -88,6 +89,24 @@ test.runIf(GAMES).each([[4, 45, 80], [5, 90, 100]])('%i코스트 3성이 낀 다
   const total = mean(rows.map((r) => r.rate))
   expect(total).toBeGreaterThanOrEqual(low)
   expect(total).toBeLessThanOrEqual(high)
+  expect(Math.min(...rows.map((r) => r.rate))).toBeGreaterThanOrEqual(each)
+})
+
+test.runIf(GAMES)('5코스트 3성은 4코스트 3성을 언제나 이긴다', { timeout: 600_000 }, () => {
+  const [four, five] = [4, 5].map((cost) => UNITS.filter((u) => u.cost === cost))
+  const lost: string[] = []
+  for (const a of five) for (const b of four) for (let k = 0; k < 6; k++) {
+    const rng = new Rng(k * 97 + 5)
+    const pool = UNITS.filter((u) => u !== a && u !== b).map((u) => u.id)
+    const side = (hero: string): BattleSetup => {
+      const cols = [0, 1, 2, 3, 4, 5, 6]
+      const draw = <T>(xs: T[]) => xs.splice(rng.int(xs.length), 1)[0]
+      return { units: [hero, ...Array.from({ length: 6 }, () => draw(pool))].map((defId, i): Unit => ({ uid: i + 1, defId, star: i ? 2 : 3, items: [], pos: { zone: 'board', row: unitDef(defId).stats.range === 1 ? 0 : 3, col: draw(cols) } })) }
+    }
+    if (simulate(side(a.id), side(b.id), k).winner !== 'a') lost.push(`${a.names[2]}<${b.names[2]}`)
+  }
+  console.log(`5코스트 3성이 4코스트 3성에게 진 판: ${lost.length}/${five.length * four.length * 6} ${lost.join(', ')}`)
+  expect(lost.length / (five.length * four.length * 6)).toBeLessThan(0.02)
 })
 
 // AI 는 4 · 5코스트를 잘 안 쓴다. 똑같은 두 팀에서 한 마리만 바꿔 같은 코스트끼리 모두 붙여 본다.

@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { CONFIG } from '../data/config'
 import { COLS, ROWS, distance } from '../game/hex'
 import type { Pos } from '../game/types'
-import { BENCH_STEP, HEX_RADIUS, hexToWorld, posToWorld, sameSpot, worldToHex, worldToPos } from './coords'
+import { BENCH_STEP, HEX_RADIUS, across, hexToWorld, posToWorld, sameSpot, worldToHex, worldToPos } from './coords'
 
 const cells = Array.from({ length: ROWS * COLS }, (_, i) => ({ r: Math.floor(i / COLS), c: i % COLS }))
 const spots: Pos[] = [
@@ -55,4 +55,7 @@ test('상대 진영에 서 있는 야생도 칸 어디를 가리켜도 같은 �
   const at = hexToWorld({ r: 1, c: 3 })
   expect(sameSpot(at, { x: at.x + 0.4, z: at.z })).toBe(true)
   expect(sameSpot(at, hexToWorld({ r: 1, c: 4 }))).toBe(false)
+  const slot = across(posToWorld({ zone: 'bench', slot: 2 }))
+  expect(sameSpot(slot, { x: slot.x + BENCH_STEP * 0.45, z: slot.z })).toBe(true)
+  expect(sameSpot(slot, { x: slot.x + BENCH_STEP * 0.55, z: slot.z })).toBe(false)
 })

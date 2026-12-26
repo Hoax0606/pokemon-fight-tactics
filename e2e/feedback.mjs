@@ -53,10 +53,12 @@ await step('승리 골드와 이자', async () => {
 })
 await load(`s=>{${HEAD}s.round=7;me.items=[];me.offer=['hp','mana','def'];me.units=[u(900,0,2,B(0,3))]}`)
 await step('아이템 고르기', async () => { await shot(p, 'fb-offer'); await p.locator('.offer button').nth(1).click(); await p.waitForTimeout(100); ok('하나를 고름', (await save()).players[0].items.join() === 'mana' && !(await p.locator('.offer').count())); await p.getByRole('button', { name: '다음', exact: true }).click(); await p.locator('.timer').waitFor({ timeout: 3000 }) })
-await load(`s=>{${HEAD}s.round=8;me.level=3;me.gold=30;me.shop=[ids[0],ids[0],null,null,null];const w=(i,o)=>({...u(o+i,2,3,B(3,i*2)),items:['def+def','hp+hp','spDef+spDef']});me.units=[0,1,2].map(i=>w(i,900));for(const q of s.players.slice(1)){q.level=3;q.units=[0,1,2].map(i=>w(i,1000+q.id*20))}}`)
+await load(`s=>{${HEAD}s.round=8;me.level=3;me.gold=30;me.shop=[ids[0],ids[0],null,null,null];const w=(i,o)=>({...u(o+i,2,3,B(3,i*2)),items:['def+def','hp+hp','spDef+spDef']});me.units=[0,1,2].map(i=>w(i,900));for(const q of s.players.slice(1)){q.level=3;q.units=[0,1,2].map(i=>w(i,1000+q.id*20)).concat({...u(1500+q.id,5,1,B(0,0)),pos:{zone:'bench',slot:1}})}}`)
 await step('관전과 연장전', async () => {
   await p.getByRole('button', { name: /^물결/ }).click(); await p.waitForTimeout(600); await shot(p, 'fb-visit'); await p.getByRole('button', { name: '전투 시작' }).click(); await p.waitForTimeout(700)
   ok('전투가 시작되면 내 전투', (await p.locator('.banner').innerText()).startsWith('나'))
+  const foe = p.locator('.unit-list button', { hasText: '상대 벤치' }); await foe.waitFor({ state: 'attached', timeout: 8000 }); ok('상대 벤치가 보임', (await foe.count()) === 1)
+  await foe.focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(150); ok('상대 유닛은 볼 수만 있고 팔 수 없음', (await p.locator('.info').isVisible()) && (await p.locator('.info .foe').count()) === 1 && !(await p.locator('.info .sell').count())); await p.keyboard.press('Escape')
   await p.locator('.players button:not([data-me="true"]):not([data-foe="true"])').first().click(); await p.waitForTimeout(500); await shot(p, 'fb-watch')
   ok('다른 사람의 전투를 봄: ' + (await p.locator('.banner').innerText()).replace(/\s+/g, ' '), !(await p.locator('.banner').innerText()).startsWith('나'))
   const other = p.locator('.players button:not([data-me="true"]):not([data-foe="true"])').first(), banner = () => p.locator('.banner').innerText()

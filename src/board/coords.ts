@@ -46,8 +46,13 @@ export function worldToPos(x: number, z: number): Pos | null {
   return h && h.r >= ROWS / 2 ? { zone: 'board', row: h.r - ROWS / 2, col: h.c } : null
 }
 
+/** 판을 사이에 둔 맞은편 자리 */
+export const across = ({ x, z }: Point): Point => ({ x: -x, z: -z })
+
 /** 두 점이 같은 칸(또는 같은 벤치 자리)에 있는가 */
 export function sameSpot(a: Point, b: Point): boolean {
+  // 상대 쪽은 맞은편의 내 자리로 옮겨 본다. 그래야 위쪽 벤치도 자리로 센다.
+  if (a.z < 0 && b.z < 0) [a, b] = [across(a), across(b)]
   const [p, q] = [worldToPos(a.x, a.z), worldToPos(b.x, b.z)]
   if (p || q) return !!p && !!q && samePos(p, q)
   const [g, h] = [worldToHex(a.x, a.z), worldToHex(b.x, b.z)]

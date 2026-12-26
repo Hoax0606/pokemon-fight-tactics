@@ -1,4 +1,4 @@
-import { type BufferGeometry, NearestFilter, PlaneGeometry, SRGBColorSpace, Sphere, Texture, Vector3 } from 'three'
+import { type BufferGeometry, NearestFilter, PlaneGeometry, SRGBColorSpace, Sphere, Texture, Vector3, type Vector4 } from 'three'
 import { type Cell, SHEET_URLS, type Sheet } from './sheets'
 
 const textures = new Map<string, Texture>()
@@ -31,6 +31,9 @@ export function textureOf(dex: string): Texture {
   return texture
 }
 
+/** 그림 둘레에 테두리를 그릴 자리(px). 옆 장까지 들어가므로 셰이더가 지금 장 밖을 지운다. */
+export const EDGE = 2
+
 /** 장마다 크기가 달라 꼭짓점을 직접 옮기는 판 */
 export function cellGeometry(): BufferGeometry {
   const geometry = new PlaneGeometry(1, 1)
@@ -40,25 +43,25 @@ export function cellGeometry(): BufferGeometry {
 
 export function setCell(geometry: BufferGeometry, c: Cell, { size: [w, h] }: Sheet, dot: number) {
   const { position, uv } = geometry.attributes
-  const [near, far] = c.flip ? [c.x + c.w, c.x] : [c.x, c.x + c.w]
+  const [near, far] = c.flip ? [c.x + c.w + EDGE, c.x - EDGE] : [c.x - EDGE, c.x + c.w + EDGE]
   // 왼위, 오른위, 왼아래, 오른아래
   for (let i = 0; i < 4; i++) {
     const right = i % 2 === 1
     const low = i > 1
-    position.setXY(i, (c.left + (right ? c.w : 0)) * dot, (c.top - (low ? c.h : 0)) * dot)
-    uv.setXY(i, (right ? far : near) / w, (c.y + (low ? c.h : 0)) / h)
+    position.setXY(i, (c.left + (right ? c.w + EDGE : -EDGE)) * dot, (c.top - (low ? c.h + EDGE : -EDGE)) * dot)
+    uv.setXY(i, (right ? far : near) / w, (c.y + (low ? c.h + EDGE : -EDGE)) / h)
   }
   position.needsUpdate = uv.needsUpdate = true
 }
 
 let probe: CanvasRenderingContext2D | null = null
 
-/** 누른 점의 도트 2개 안에 그림이 있는지. 빈 곳을 눌러 앞 유닛이 잡히지 않게 한다. */
-export function isOpaque(texture: Texture, u: number, v: number): boolean {
+/** 누른 점의 도트 2개 안에 지금 장(cell)의 그림이 있는지. 빈 곳을 눌러 앞 유닛이 잡히지 않게 한다. */
+export function isOpaque(texture: Texture, u: number, v: number, { x, y, z: w, w: h }: Vector4): boolean {
   const image = texture.image as ImageBitmap | null
   if (!image) return true // 그림을 못 받아도 고르고 옮길 수 있어야 한다.
   probe ??= new OffscreenCanvas(5, 5).getContext('2d', { willReadFrequently: true }) as unknown as CanvasRenderingContext2D
   probe.clearRect(0, 0, 5, 5)
-  probe.drawImage(image, 2 - Math.floor(u * image.width), 2 - Math.floor(v * image.height))
+  probe.drawImage(image, x, y, w, h, x + 2 - Math.floor(u * image.width), y + 2 - Math.floor(v * image.height), w, h)
   return probe.getImageData(0, 0, 5, 5).data.some((value, i) => i % 4 === 3 && value > 128)
 }

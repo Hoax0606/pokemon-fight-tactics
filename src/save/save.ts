@@ -1,10 +1,12 @@
 import { CONFIG } from '../data/config'
 import { UNITS } from '../data/units'
 import type { MatchState } from '../game/types'
+import { type Keys, loadKeys } from '../ui/keys'
 
 export interface Settings {
   quality: 'auto' | 'high' | 'low'
   battleSpeed: 1 | 2
+  keys: Keys
 }
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
@@ -105,5 +107,6 @@ export function loadSettings(store?: Store): Settings {
   return {
     quality: s?.quality === 'high' || s?.quality === 'low' ? s.quality : 'auto',
     battleSpeed: s?.battleSpeed === 2 ? 2 : 1,
+    keys: loadKeys(s?.keys),
   }
 }

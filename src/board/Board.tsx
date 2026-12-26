@@ -2,7 +2,7 @@ import { Canvas, type ThreeEvent, useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { CONFIG } from '../data/config'
-import type { Fight, Pos, Side, Star, Unit } from '../game/types'
+import type { Fight, Pos, Side, Star, StartStats, Stats, Unit } from '../game/types'
 import { countTypes, tiersUp } from '../game/synergy'
 import { samePos, unitStats } from '../game/units'
 import { unitDef } from '../data/units'
@@ -13,12 +13,12 @@ import { testPause } from '../dev/TestPause'
 import type { BattleLog } from '../game/battleLog'
 import type { Settings } from '../save/save'
 import type { Target } from '../ui/UnitInfo'
-import { BENCH_Z, hexToWorld, posToWorld, worldToPos } from './coords'
+import { BENCH_Z, across, hexToWorld, posToWorld, worldToPos } from './coords'
 import { Balls } from './Balls'
 import { type EntranceKind, type Stage, comeOutAll, outTime } from './entrance'
 import { BattlePlayer, STANDING, type UnitView } from './player'
 import { Effects, type EffectsApi } from './Effects'
-import { EVOLVE, risen } from './evolve'
+import { EVOLVE, evolveSpeed, risen } from './evolve'
 import { Field } from './Field'
 import { Interest, type InterestProps } from './Interest'
 import { AutoScale, QUALITY, pixelRatio } from './quality'
@@ -56,7 +56,8 @@ export interface BoardProps {
   onSelect: (target: Target | null) => void
   onHover?: (target: Target, on: boolean) => void
   /** 유닛을 우클릭했다. */
-  onInspect?: (target: Target) => void
+  /** at 은 누른 때. 같은 누름으로 닫힌 창을 다시 열지 않게 한다. */
+  onInspect?: (target: Target, at?: number) => void
   /** 끌기 시작하면 유닛, 놓으면 null */
   onDrag?: (uid: number | null) => void
   /** 끌던 유닛을 놓을 때마다 부른다. 보드 위에 뜬 상점에 놓아 처리했으면 true */
@@ -126,14 +127,14 @@ function FitCamera({ side, pad }: { side: number; pad: Pad }) {
   return null
 }
 
-/** hp 는 시너지까지 받은 체력. 벤치에 있으면 유닛의 체력 그대로다. */
-const viewOfUnit = (u: Unit, hp = unitStats(u).hp): UnitView => ({
+/** s 는 시너지까지 받은 능력치. 벤치에 있으면 유닛의 능력치 그대로다. */
+const viewOfUnit = (u: Unit, s: Pick<Stats, 'hp' | 'manaStart'> = unitStats(u)): UnitView => ({
   id: u.uid, side: 'a', defId: u.defId, star: u.star, clone: false, items: u.items, scale: 1, ...posToWorld(u.pos),
-  hp, maxHp: hp, shield: 0, mana: unitStats(u).manaStart, statuses: new Set(), anim: 'idle', animFrom: 0, dir: 0, alive: true, ...STANDING,
+  hp: s.hp, maxHp: s.hp, shield: 0, mana: s.manaStart, statuses: new Set(), anim: 'idle', animFrom: 0, dir: 0, alive: true, ...STANDING,
 })
-/** 상대 진영에 미리 서 있는 야생 포켓몬 */
-const viewOfFoe = (u: Unit, hp?: number): UnitView => ({
-  ...viewOfUnit(u, hp), side: 'b', ...(u.pos.zone === 'board' ? hexToWorld(toBattleHex(u.pos, 'b')) : {}),
+/** 상대 진영에 미리 서 있는 야생 포켓몬이나, 위쪽 벤치에 있는 상대의 유닛 */
+const viewOfFoe = (u: Unit, s?: StartStats): UnitView => ({
+  ...viewOfUnit(u, s), side: 'b', ...(u.pos.zone === 'board' ? hexToWorld(toBattleHex(u.pos, 'b')) : across(posToWorld(u.pos))),
 })
 const NONE: Unit[] = []
 
@@ -146,12 +147,12 @@ function inspects(e: ThreeEvent<PointerEvent>): boolean {
 
 type IdleProps = Omit<BoardProps, 'speed' | 'quality' | 'onDone' | 'onLog' | 'onResult' | 'onStage' | 'entrance' | 'abroad' | 'interest' | 'side' | 'own' | 'pad'> & { effects: React.RefObject<EffectsApi | null> }
 
-function Idle({ effects, units, foes = NONE, room, level, lit, fight, selected, onMove, onSelect, onHover, onDrag, onDropOut, onInspect, pointed, returned }: IdleProps) {
+function Idle({ effects, units, foes = NONE, room, level, lit, litSide = 'a', fight, selected, onMove, onSelect, onHover, onDrag, onDropOut, onInspect, pointed, returned }: IdleProps) {
   const { camera, gl } = useThree()
   const shown = useMemo(() => units.filter((u) => !fight || u.pos.zone === 'bench'), [units, fight])
   const views = useMemo(() => {
     const [ours, theirs] = [startStats(shown), startStats(foes)]
-    return new Map([...shown.map((u) => [u.uid, viewOfUnit(u, ours.get(u.uid)?.hp)] as const), ...foes.map((u) => [u.uid, viewOfFoe(u, theirs.get(u.uid)?.hp)] as const)])
+    return new Map([...shown.map((u) => [u.uid, viewOfUnit(u, ours.get(u.uid))] as const), ...foes.map((u) => [u.uid, viewOfFoe(u, theirs.get(u.uid))] as const)])
   }, [shown, foes])
   const release = useRef<(() => void) | null>(null)
   const placement = useRef<PlacementApi>(null)
@@ -189,7 +190,7 @@ function Idle({ effects, units, foes = NONE, room, level, lit, fight, selected, 
       const v = views.get(uid)
       if (v && v.out < 1) continue
       if (v && t === 0) effects.current?.evolve(v)
-      const next = t + Math.min(dt, 0.1)
+      const next = t + Math.min(dt, 0.1) * (v ? evolveSpeed(v.star) : 1)
       const over = !v || calm.matches || next >= EVOLVE.end
       if (over) evolving.current.delete(uid)
       else evolving.current.set(uid, next)
@@ -200,7 +201,7 @@ function Idle({ effects, units, foes = NONE, room, level, lit, fight, selected, 
   useEffect(() => () => release.current?.(), [])
   // 누르는 순간에 바로 듣는다. 그린 뒤에 들으면 그 사이에 뗀 것을 놓쳐 유닛이 마우스에 붙는다.
   const grab = (uid: number) => (e: ThreeEvent<PointerEvent>) => {
-    if (inspects(e)) return onInspect?.({ on: 'unit', id: uid })
+    if (inspects(e)) return onInspect?.({ on: 'unit', id: uid }, e.timeStamp)
     if (e.button !== 0) return
     e.stopPropagation()
     release.current?.()
@@ -270,9 +271,10 @@ function Idle({ effects, units, foes = NONE, room, level, lit, fight, selected, 
         <UnitSprite
           key={u.uid}
           view={views.get(u.uid)!}
-          selected
+          selected={u.pos.zone === 'board'}
+          lit={(litSide === 'b' && lit?.has(u.defId)) || (pointed?.on === 'unit' && pointed.id === u.uid)}
           onPointerDown={(e) => {
-            if (inspects(e)) return onInspect?.({ on: 'unit', id: u.uid })
+            if (inspects(e)) return onInspect?.({ on: 'unit', id: u.uid }, e.timeStamp)
             if (e.button !== 0) return
             e.stopPropagation()
             onSelect({ on: 'unit', id: u.uid })
@@ -285,7 +287,7 @@ function Idle({ effects, units, foes = NONE, room, level, lit, fight, selected, 
           key={u.uid}
           view={views.get(u.uid)!}
           selected={selected?.on === 'unit' && selected.id === u.uid}
-          lit={lit?.has(u.defId) || (pointed?.on === 'unit' && pointed.id === u.uid)}
+          lit={(litSide === 'a' && lit?.has(u.defId)) || (pointed?.on === 'unit' && pointed.id === u.uid)}
           onPointerDown={grab(u.uid)}
           onHover={(on) => onHover?.({ on: 'unit', id: u.uid }, on)}
         />
@@ -349,7 +351,7 @@ function Battle({ fight, own, speed, paused, effects, onDone, onResult, entrance
       lit={(v.side === litSide && lit?.has(v.defId)) || (pointed?.on === 'fighter' && pointed.id === v.id)}
       onPointerDown={(e) => {
         if (!v.alive || v.out < 1) return
-        if (inspects(e)) return onInspect?.({ on: 'fighter', id: v.id })
+        if (inspects(e)) return onInspect?.({ on: 'fighter', id: v.id }, e.timeStamp)
         if (e.button !== 0) return
         e.stopPropagation()
         onSelect({ on: 'fighter', id: v.id })

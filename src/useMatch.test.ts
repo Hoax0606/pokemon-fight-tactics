@@ -71,3 +71,13 @@ test('골드와 이자는 알리지 않고 들어오기만 한다', () => {
   expect(next).toMatchObject({ notice: '승리', match: { round: 5 } })
   expect(next.match!.players[0].gold).toBeGreaterThanOrEqual(60)
 })
+
+test('미리 계산한 전투 시작은 그 사이에 판이 바뀌었으면 버린다', () => {
+  const s = matchReducer({ match: null, error: null, notice: null }, { t: 'new', seed: 7 })
+  const ready = { from: s.match!, view: matchReducer(s, { t: 'begin' }) }
+  expect(matchReducer(s, { t: 'begin', ready })).toBe(ready.view)
+  const changed = matchReducer(s, { t: 'cmd', cmd: { t: 'toggleLock' } })
+  const begun = matchReducer(changed, { t: 'begin', ready })
+  expect(begun.match).toMatchObject({ phase: 'battle' })
+  expect(begun.match!.players[0].locked).toBe(!s.match!.players[0].locked)
+})

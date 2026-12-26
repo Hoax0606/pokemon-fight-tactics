@@ -1,5 +1,6 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { type Stage, entranceOf } from './board/entrance'
+import { TOOLS } from './dev/tools'
 import type { Owner } from './board/Interest'
 import { CONFIG, roundKind } from './data/config'
 import { UNITS, unitDef, wildTeam } from './data/units'
@@ -10,6 +11,8 @@ import { freeSpot } from './game/units'
 import { nextFoes, replay } from './game/match'
 import type { Player, Fight, Command, MatchState, Side, Star, TypeId, Unit } from './game/types'
 import { type Plans, type Settings, clearMatch, loadMatch, loadPlans, loadSettings, savePlans, saveSettings } from './save/save'
+import { Kbd, KeysContext } from './ui/Kbd'
+import { actionOf } from './ui/keys'
 import { Items, Offer, REMOVER } from './ui/Items'
 import { LevelUp, TopSynergy } from './ui/LevelUp'
 import { Loading } from './ui/Loading'
@@ -113,7 +116,7 @@ export function App() {
       />
     )
   return (
-    <>
+    <KeysContext value={settings.keys}>
       {screen}
       {boot !== 'gone' && <Loading leaving={boot === 'leaving'} onReady={ready} />}
       {open && (
@@ -125,7 +128,7 @@ export function App() {
           onQuit={match && match.phase !== 'over' ? quit : undefined}
         />
       )}
-    </>
+    </KeysContext>
   )
 }
 
@@ -225,6 +228,8 @@ function Game({ rejoined, match, view, saveFailed, dispatch, settings, onSetting
   /** 고른 유닛의 상세 창을 열어 두었다. 우클릭이나 유닛 목록으로 연다. */
   const [inspecting, setInspecting] = useState(false)
   const panel = useRef<HTMLElement>(null)
+  /** 방금 누른 것으로 닫힌 창. 같은 유닛을 다시 우클릭한 것이면 또 열지 않는다. */
+  const closed = useRef<{ at: number; target: Target | null }>({ at: -1, target: null })
   const [planning, setPlanning] = useState(false)
   const [plans, setPlans] = useState(() => loadPlans())
   const plan = (p: Plans) => {
@@ -238,11 +243,15 @@ function Game({ rejoined, match, view, saveFailed, dispatch, settings, onSetting
   }
   useEffect(() => {
     if (!inspecting) return
-    const away = (e: PointerEvent) => !panel.current?.contains(e.target as Node) && dismiss()
+    const away = (e: PointerEvent) => {
+      if (panel.current?.contains(e.target as Node)) return
+      closed.current = { at: e.timeStamp, target: selected }
+      dismiss()
+    }
     // 다른 유닛을 우클릭하면 닫힌 뒤에 다시 열리도록 먼저 받는다.
     window.addEventListener('pointerdown', away, true)
     return () => window.removeEventListener('pointerdown', away, true)
-  }, [inspecting])
+  }, [inspecting, selected])
   const low = useSyncExternalStore(onLow, () => lowWindow.matches)
   useLog(log, aliveIn)
   const [picked, setPicked] = useState<number | null>(null)
@@ -311,7 +320,7 @@ function Game({ rejoined, match, view, saveFailed, dispatch, settings, onSetting
   }
   const mine = viewing === 0 || match.players[viewing].place !== null
   const shown = mine ? me : match.players[viewing]
-  const units = mine ? me.units : shown.units.filter((u) => u.pos.zone === 'board')
+  const units = shown.units
   const send = (cmd: Command) => dispatch({ t: 'cmd', cmd })
   // 상점 카드나 시너지를 가리키면 보드에 있는 그 포켓몬의 발밑이 빛난다.
   const [card, setCard] = useState<number | null>(null)
@@ -324,8 +333,14 @@ function Game({ rejoined, match, view, saveFailed, dispatch, settings, onSetting
   const [below, above] = seen ? [match.players[seen.a], seen === own && entrance === 'away' && !visiting ? null : seen.b === null ? null : match.players[seen.b]] : [shown, null]
   const [saving, setSaving] = useState<{ owner: Owner; x: number; y: number } | null>(null)
   const saver = saving && (saving.owner === 'mine' ? below : above)
-  const foes = useMemo(() => (mine && match.phase === 'prep' && roundKind(match.round) === 'wild' ? wildTeam(match.round) : NO_UNITS), [mine, match.phase, match.round])
-  const unitOf = (t: Target | null) => (t?.on === 'unit' && [...units, ...foes].find((u) => u.uid === t.id && !(fight && u.pos.zone === 'board'))) || null
+  // 다른 사람의 전투를 위쪽 사람으로 볼 수도 있으므로 벤치에는 아래쪽 플레이어의 것을 놓는다.
+  const standing = below.units
+  /** 위쪽에 서 있는 유닛: 곧 싸울 야생이나, 싸우는 상대의 벤치 */
+  const foes = useMemo(
+    () => (mine && match.phase === 'prep' && roundKind(match.round) === 'wild' ? wildTeam(match.round) : (above?.units.filter((u) => u.pos.zone === 'bench') ?? NO_UNITS)),
+    [mine, match.phase, match.round, above],
+  )
+  const unitOf = (t: Target | null) => (t?.on === 'unit' && [...standing, ...foes].find((u) => u.uid === t.id && !(fight && u.pos.zone === 'board'))) || null
   const fighterOf = (t: Target | null) => {
     const f = fight && t?.on === 'fighter' ? log?.units.get(t.id) : null
     return f?.alive ? f : null
@@ -336,7 +351,7 @@ function Game({ rejoined, match, view, saveFailed, dispatch, settings, onSetting
   const fighting = inspecting ? fighterOf(selected) : null
   const about = chosen ?? fighting
   const sell = (u: Unit | null) => {
-    if (!mine || !u || u.uid < 0) return
+    if (!u || !me.units.includes(u)) return
     send({ t: 'sell', uid: u.uid })
     setSelected(null)
     setHovered(null)
@@ -345,7 +360,7 @@ function Game({ rejoined, match, view, saveFailed, dispatch, settings, onSetting
     // 싸우는 우리 편에 놓으면 보드 유닛으로 보내 거절 이유를 알린다.
     const fighting = own && fight === own && t?.on === 'fighter' && log?.units.get(t.id)?.side === 'a'
     const u = fighting ? me.units.find((x) => x.pos.zone === 'board') : unitOf(t)
-    if (!mine || !u || u.uid < 0) return
+    if (!u || !me.units.includes(u)) return
     send(index === REMOVER ? { t: 'unequip', uid: u.uid } : { t: 'equip', item: index, uid: u.uid })
     setPicked(null)
   }
@@ -353,14 +368,15 @@ function Game({ rejoined, match, view, saveFailed, dispatch, settings, onSetting
     if (picked !== null) give(picked, t)
     setSelected(t)
   }
-  const inspect = (t: Target) => {
+  const inspect = (t: Target, at?: number) => {
+    if (at === closed.current.at && same(closed.current.target, t)) return
     setHovered(null)
     setSelected(t)
     setInspecting(true)
   }
   /** 보드와 벤치를 오간다. */
   const swap = (u: Unit | null) => {
-    if (!mine || !u || u.uid < 0) return
+    if (!u || !me.units.includes(u)) return
     // 자리가 없으면 벤치 밖으로 보내 거절 알림을 띄운다.
     send({ t: 'move', uid: u.uid, to: freeSpot(me.units, u) ?? { zone: 'bench', slot: CONFIG.benchSize } })
     // 유닛이 마우스 밑을 떠났으므로 가리키던 것을 놓는다.
@@ -378,28 +394,28 @@ function Game({ rejoined, match, view, saveFailed, dispatch, settings, onSetting
       target: { on: 'fighter' as const, id: f.id },
       label: `${nameAt(f.defId, f.star)}, ${f.side === 'a' ? (mine ? '우리 편' : `${names.a} 편`) : '상대 편'}`,
     })),
-    ...units
+    ...standing
       .filter((u) => !fight || u.pos.zone === 'bench')
       .map((u) => ({
         target: { on: 'unit' as const, id: u.uid },
         label: `${nameAt(u.defId, u.star)}, ${u.pos.zone === 'board' ? '보드' : '벤치'}`,
       })),
-    ...foes.map((u) => ({ target: { on: 'unit' as const, id: u.uid }, label: `${nameAt(u.defId, u.star)}, 야생` })),
+    ...foes.map((u) => ({ target: { on: 'unit' as const, id: u.uid }, label: `${nameAt(u.defId, u.star)}, ${u.uid < 0 ? '야생' : '상대 벤치'}` })),
   ]
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (waiting || e.repeat || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('dialog[open]')) return
       // 한글 입력 상태에서도 되도록 글자가 아니라 자판 위치로 본다.
-      if (e.code === 'KeyD') send({ t: 'reroll' })
-      else if (e.code === 'KeyF') send({ t: 'buyXp' })
-      else if (e.code === 'KeyE') sell(dragging === null ? unit : held)
-      else if (e.code === 'KeyW') dragging === null && swap(unit)
-      else if (e.code === 'KeyT') setPlanning(true)
-      else if (e.code === 'KeyQ' || e.code === 'KeyR') tour(e.code === 'KeyR' ? 1 : -1)
-      else if (e.code === 'Space' && (viewing !== 0 || cloudy)) {
-        // 방금 누른 플레이어 단추가 다시 눌리지 않게 한다.
-        e.preventDefault()
+      const act = actionOf(settings.keys, e.code)
+      // Space 로 정한 기능을 쓸 때 초점이 있는 단추까지 눌리지 않게 한다. 돌아올 곳이 없으면 단추에 맡긴다.
+      if (act && (act !== 'home' || viewing !== 0 || cloudy)) e.preventDefault()
+      if (act === 'reroll' || act === 'buyXp') send({ t: act })
+      else if (act === 'sell') sell(dragging === null ? unit : held)
+      else if (act === 'swap') dragging === null && swap(unit)
+      else if (act === 'plan') setPlanning(true)
+      else if (act === 'prev' || act === 'next') tour(act === 'next' ? 1 : -1)
+      else if (act === 'home' && (viewing !== 0 || cloudy)) {
         visit(0)
       } else if (e.code === 'Escape') {
         setPicked(null)
@@ -414,11 +430,6 @@ function Game({ rejoined, match, view, saveFailed, dispatch, settings, onSetting
   const deployed = me.units.filter((u) => u.pos.zone === 'board').length
   const item = match.phase === 'prep' && roundKind(match.round) === 'item'
   const versus = fight && (fight.b === null ? '야생 포켓몬' : `${nameOf(match.players[fight.b])}${fight.ghost ? '의 복제' : ''}`)
-  const back = (
-    <button className="btn" onClick={() => visit(0)}>
-      내 보드로 <kbd>Space</kbd>
-    </button>
-  )
   return (
     <>
     {curtain !== 'gone' && <MatchLoading rejoined={rejoined} match={match} ready={drawn} leaving={curtain === 'leaving'} />}
@@ -438,7 +449,7 @@ function Game({ rejoined, match, view, saveFailed, dispatch, settings, onSetting
       <div className="stage" onContextMenu={(e) => e.preventDefault()}>
         <Suspense fallback={<p className="loading">경기장을 준비하고 있습니다</p>}>
           <Board
-            units={units}
+            units={standing}
             foes={foes}
             room={mine && match.phase === 'prep' ? me.level : undefined}
             level={mine ? me.level : undefined}
@@ -446,7 +457,7 @@ function Game({ rejoined, match, view, saveFailed, dispatch, settings, onSetting
             litSide={fight && fight.a !== viewing && fight.b === viewing ? 'b' : 'a'}
             fight={fight}
             own={own}
-            speed={settings.battleSpeed}
+            speed={TOOLS ? settings.battleSpeed : 1}
             quality={settings.quality}
             selected={selected}
             onMove={mine ? (uid, to) => send({ t: 'move', uid, to }) : undefined}
@@ -478,7 +489,7 @@ function Game({ rejoined, match, view, saveFailed, dispatch, settings, onSetting
           />
         </Suspense>
         <Clouds shut={cloudy} />
-        <Trip stage={seen === own ? stage : null} foe={own ? (own.b === null ? '야생 포켓몬' : nameOf(match.players[own.b])) : ''} />
+        <Trip stage={seen === own ? stage : null} />
         <aside className="left">
           <Synergies units={units} onPoint={setType} />
           <Items
@@ -520,34 +531,29 @@ function Game({ rejoined, match, view, saveFailed, dispatch, settings, onSetting
               unit={about}
               fighter={fighting ?? undefined}
               log={log}
-              onSell={mine && chosen && chosen.uid >= 0 ? () => sell(chosen) : undefined}
+              onSell={chosen && me.units.includes(chosen) ? () => sell(chosen) : undefined}
               onClose={dismiss}
-              foe={!!chosen && chosen.uid < 0}
-              stats={chosen ? startStats(chosen.uid < 0 ? foes : units).get(chosen.uid) : undefined}
+              foe={!!chosen && foes.includes(chosen)}
+              stats={chosen ? startStats(chosen.uid < 0 ? foes : standing).get(chosen.uid) : undefined}
             />
           )}
         </section>
         {saving && saver && dragging === null && <InterestTip name={nameOf(saver)} gold={saver.gold} x={saving.x} y={saving.y} left={saving.owner === 'foe'} />}
+        {/* 누구와 싸우는지는 오른쪽 목록에 보인다. 글자는 화면 읽는 도구에만 알린다. */}
         <div className="banner">
-          {fight ? (
-            <p>
-              <b>{names.a}</b> 대 <b>{versus}</b>
-              {above && <span className="sr">, {nameOf(above)}의 이자 {interest(above.gold)}골드</span>}
-              {!mine && back}
-            </p>
-          ) : !mine ? (
-            <p>
-              <b>{nameOf(shown)}</b>의 보드
-              <span className="sr">, 이자 {interest(shown.gold)}골드</span>
-              {back}
-            </p>
-          ) : item ? (
-            <p>아이템 라운드입니다. 준비가 끝나면 다음을 누르세요.</p>
-          ) : (
-            // 눈에는 보드 위의 큰 숫자로 보인다.
-            <p className="sr">
-              배치 {deployed}/{me.level}
-            </p>
+          <p className="sr">
+            {fight
+              ? `${names.a} 대 ${versus}${above ? `, ${nameOf(above)}의 이자 ${interest(above.gold)}골드` : ''}`
+              : !mine
+                ? `${nameOf(shown)}의 보드, 이자 ${interest(shown.gold)}골드`
+                : item
+                  ? '아이템 라운드입니다. 준비가 끝나면 다음을 누르세요.'
+                  : `배치 ${deployed}/${me.level}`}
+          </p>
+          {(!mine || viewing !== 0) && (
+            <button className="btn" onClick={() => visit(0)}>
+              내 보드로 <Kbd of="home" />
+            </button>
           )}
         </div>
         {item && me.offer && <Offer offer={me.offer} onPick={(index) => send({ t: 'pick', index })} />}

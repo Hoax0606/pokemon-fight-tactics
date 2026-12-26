@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { Kbd } from './Kbd'
+import { Fragment, useEffect, useState } from 'react'
 import { itemName } from '../data/items'
 import { SYNERGIES } from '../data/synergies'
 import { UNITS, unitDef } from '../data/units'
@@ -42,32 +43,29 @@ function Gauge({ name, now, max, extra = 0 }: { name: string; now: number; max: 
   )
 }
 
-/** 설명 속의 숫자를 도드라지게 한다. */
-const marked = (text: string) => text.split(/(\d[\d.]*(?:%|초|칸|마리|번)?)/).map((part, i) => (i % 2 ? <b key={i} className="num">{part}</b> : part))
+/** 설명 속의 숫자를 도드라지게 한다. 별마다 다른 "a/b/c" 는 지금 별의 것만 밝게 한다. */
+const marked = (text: string, star = 0) =>
+  text.split(/(\d[\d.]*%?(?:\/\d[\d.]*%?){2}|\d[\d.]*(?:%|초|칸|마리|번)?)/).map((part, i) =>
+    i % 2 === 0 ? part
+    : !part.includes('/') ? <b key={i} className="num">{part}</b>
+    : <span key={i} className="by-star">{part.split('/').map((n, k) => <Fragment key={k}>{k > 0 && '/'}{k === star - 1 ? <b className="num">{n}</b> : n}</Fragment>)}</span>,
+  )
 
 /** 기술 이름, 기력, 설명 */
 export function SkillBox({ unit, by, stats }: { unit: Pick<Unit, 'defId' | 'star' | 'items'>; by?: string; stats?: StartStats }) {
   const def = unitDef(unit.defId)
   const whole: Unit = { uid: -1, pos: { zone: 'bench', slot: 0 }, ...unit }
-  const plain = unitStats(whole)
-  const s = stats ?? { ...plain, skillPower: 1 }
-  // 시너지는 공격을 몇 배로만 늘리므로, 3성이 됐을 때도 같은 배수를 곱하면 된다.
-  const best = { ...s, atk: (unitStats({ ...whole, star: 3 }).atk * s.atk) / plain.atk }
+  const s = stats ?? { ...unitStats(whole), skillPower: 1 }
   return (
     <div className="skill">
       <h3>
         <i className="skill-icon"><TypeIcon type={def.types[0]} /></i>
         <span>
-          {def.skill.name} {def.ultimate && unit.star === 3 && <em>강화</em>}
+          {def.skill.name}
           <small>{by && `${by} · `}기력 {s.manaMax}</small>
         </span>
       </h3>
-      <p>{marked(skillText(whole, s))}</p>
-      {def.ultimate && unit.star < 3 && (
-        <p className="ultimate">
-          <b>3성이 되면</b> (기력 {def.ultimate.mana}) {marked(skillText({ ...whole, star: 3 }, best))}
-        </p>
-      )}
+      <p>{marked(skillText(whole, s), unit.star)}</p>
     </div>
   )
 }
@@ -100,7 +98,7 @@ interface Props {
   /** 팔 수 없으면 없다. */
   onSell?: () => void
   onClose: () => void
-  /** 곧 싸울 야생 포켓몬 */
+  /** 상대의 유닛이나 곧 싸울 야생 포켓몬 */
   foe?: boolean
   /** 시너지까지 받은 능력치. 벤치에 있으면 없다. */
   stats?: StartStats
@@ -113,7 +111,7 @@ export function UnitInfo({ unit, fighter, log, onSell, onClose, foe = false, sta
   const toggle = (what: TypeId | number) => setOpen(open === what ? null : what)
   const def = unitDef(unit.defId)
   const item = typeof open === 'number' ? unit.items[open] : undefined
-  const wild = foe || !UNITS.includes(def)
+  const wild = !UNITS.includes(def)
   const whole: Unit = { uid: -1, pos: { zone: 'bench', slot: 0 }, ...unit }
   const s = fighter?.stats ?? boosted ?? { ...unitStats(whole), skillPower: 1 }
   const full = fighter?.maxHp ?? s.hp
@@ -198,7 +196,7 @@ export function UnitInfo({ unit, fighter, log, onSell, onClose, foe = false, sta
         </ul>
         {onSell && (
           <button className="sell" onClick={onSell}>
-            판매 <Coin /> {sellPrice(whole)} <kbd>E</kbd>
+            판매 <Coin /> {sellPrice(whole)} <Kbd of="sell" />
           </button>
         )}
       </footer>

@@ -60,8 +60,10 @@ test('모든 타입은 마지막 시너지 단계를 딱 채울 만큼 있다', 
     expect(UNITS.filter((u) => u.types.includes(type as TypeId)).length, type).toBe(s.tiers.at(-1))
 })
 
-test('드래곤과 페어리는 3코스트부터 나온다', () => {
-  for (const u of UNITS) if (u.types.includes('dragon') || u.types.includes('fairy')) expect(u.cost, u.id).toBeGreaterThanOrEqual(3)
+test('드래곤은 3코스트부터 나오고, 한 코스트에 같은 타입이 셋을 넘지 않는다', () => {
+  for (const u of UNITS) if (u.types.includes('dragon')) expect(u.cost, u.id).toBeGreaterThanOrEqual(3)
+  for (const type of Object.keys(SYNERGIES) as TypeId[])
+    for (const cost of [1, 2, 3, 4, 5]) expect(UNITS.filter((u) => u.cost === cost && u.types.includes(type)).length, `${cost}코스트 ${type}`).toBeLessThanOrEqual(3)
 })
 
 test('별이 오르면 진화하고, 더 진화할 수 없으면 그대로다', () => {

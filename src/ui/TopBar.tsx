@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { CONFIG, roundKind, stageOf } from '../data/config'
 import { TestPause, testPause } from '../dev/TestPause'
+import { TOOLS } from '../dev/tools'
 import type { BattleLog } from '../game/battleLog'
 import type { MatchState, RoundKind } from '../game/types'
 import { Icon } from './bits'
+import { Kbd } from './Kbd'
 import { PixelIcon } from './PixelIcon'
 import { nameOf } from './Players'
 import { useLog } from './UnitInfo'
@@ -90,7 +92,11 @@ function Track({ match }: { match: MatchState }) {
                 setOver(null)
                 setPinned(null)
               }}
-              onClick={() => setPinned(pinned === at ? null : at)}
+              onClick={() => {
+                setPinned(pinned === at ? null : at)
+                // 마우스가 위에 있어도 다시 누르면 닫힌다.
+                setOver(pinned === at ? null : at)
+              }}
             >
               <PixelIcon name={kind.icon} />
             </button>
@@ -136,7 +142,7 @@ export function TopBar({ match, waiting, log, speed, onSpeed, onBegin, onNext, o
         {phase === 'battle' ? <BattleClock log={log} /> : kind !== 'item' && !waiting && <Countdown key={round} onZero={onBegin} />}
       </div>
       <div className="action">
-        {phase === 'battle' ? (
+        {phase === 'battle' ? TOOLS && (
           <button key="speed" className="btn" onClick={onSpeed} aria-label={`전투 속도 ${speed}배, 바꾸기`}>
             속도 {speed}배
           </button>
@@ -144,15 +150,15 @@ export function TopBar({ match, waiting, log, speed, onSpeed, onBegin, onNext, o
           <button className="btn primary" onClick={onNext}>
             다음
           </button>
-        ) : (
+        ) : TOOLS && (
           <button key="begin" className="btn primary" onClick={onBegin}>
             전투 시작
           </button>
         )}
       </div>
-      {import.meta.env.DEV && <TestPause round={`${stage}-${step}`} />}
+      {TOOLS && <TestPause round={`${stage}-${step}`} />}
       <button className="btn" onClick={onPlan}>
-        팀 짜기 <kbd>T</kbd>
+        팀 짜기 <Kbd of="plan" />
       </button>
       <button className="btn square" onClick={onSettings} aria-label="설정">
         <Icon name="gear" />

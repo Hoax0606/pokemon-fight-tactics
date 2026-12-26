@@ -40,16 +40,21 @@ function stressFight(): Fight {
   return { a: 0, b: 1, ghost: false, seed: 0, result: { winner: 'draw', survivors: { a: 15, b: 15 }, ticks: end, events } }
 }
 
-/** AI 8명 판의 20라운드부터 한 단계 진행에 걸린 가장 긴 시간(ms) */
+/** AI 8명 판의 20라운드부터 한 번에 걸린 가장 긴 시간(ms). 전투는 게임처럼 하나씩 나눠 계산한다 (useMatch.ts). */
 function worstProceed(): number {
   const names = PERSONALITIES.map((p) => p.name)
   let s = playAiTurns(createMatch(1, [...names, names[0]]))
   let worst = 0
   while (s.phase !== 'over') {
-    const from = performance.now()
-    const next = proceed(s)
-    if (s.round >= 20) worst = Math.max(worst, performance.now() - from)
-    s = next
+    const { round } = s
+    const time = <T,>(run: () => T): T => {
+      const from = performance.now()
+      const made = run()
+      if (round >= 20) worst = Math.max(worst, performance.now() - from)
+      return made
+    }
+    s = time(() => proceed(s))
+    for (const f of s.fights) time(() => f.result)
   }
   return worst
 }

@@ -30,7 +30,7 @@ const SEASON: [string, Cost, string, string, Role][] = [
   ['swampert', 2, 'water/ground', '물짱이:0258 늪짱이:0259 대짱이:0260', 'tank'],
   ['sawsbuck', 1, 'normal/grass', '사철록:0585 바라철록:0586', 'fighter'],
   ['scrafty', 2, 'dark/fighting', '곤율랭:0559 곤율거니:0560', 'tank'],
-  ['abomasnow', 2, 'grass/ice', '눈쓰개:0459 눈설왕:0460', 'fighter'],
+  ['abomasnow', 4, 'grass/ice', '눈쓰개:0459 눈설왕:0460', 'fighter'],
   ['lapras', 2, 'water/ice', '라프라스:0131', 'ranged'],
   ['kingdra', 3, 'water/dragon', '쏘드라:0116 시드라:0117 킹드라:0230', 'ranged'],
   ['charizard', 3, 'fire/flying', '파이리:0004 리자드:0005 리자몽:0006', 'ranged'],
@@ -41,10 +41,10 @@ const SEASON: [string, Cost, string, string, Role][] = [
   ['golisopod', 3, 'bug/water', '꼬시레:0767 갑주무사:0768', 'tank'],
   ['galvantula', 3, 'bug/electric', '파쪼옥:0595 전툴라:0596', 'ranged'],
   ['dhelmise', 3, 'ghost/grass', '타타륜:0781', 'tank'],
-  ['golurk', 3, 'ground/ghost', '골비람:0622 골루그:0623', 'tank'],
+  ['golurk', 4, 'ground/ghost', '골비람:0622 골루그:0623', 'tank'],
   ['lucario', 3, 'fighting/steel', '리오르:0447 루카리오:0448', 'fighter'],
   ['magearna', 3, 'steel/fairy', '마기아나:0801', 'ranged'],
-  ['mimikyu', 4, 'ghost/fairy', '따라큐:0778', 'fighter'],
+  ['mimikyu', 5, 'ghost/fairy', '따라큐:0778', 'fighter'],
   ['hydrapple', 4, 'grass/dragon', '과사삭벌레:0840 과미르:1011 과미드라:1019', 'ranged'],
   ['turtonator', 4, 'fire/dragon', '폭거북스:0776', 'tank'],
   ['volcarona', 4, 'bug/fire', '활화르바:0636 불카모스:0637', 'ranged'],
@@ -53,9 +53,9 @@ const SEASON: [string, Cost, string, string, Role][] = [
   ['medicham', 4, 'fighting/psychic', '요가랑:0307 요가램:0308', 'fighter'],
   ['scovillain', 4, 'grass/fire', '캡싸이:0951 스코빌런:0952', 'ranged'],
   ['clodsire', 4, 'poison/ground', '우파:0194-0002 토오:0980', 'tank'],
-  ['sylveon', 4, 'fairy', '이브이:0133 님피아:0700', 'ranged'],
+  ['sylveon', 2, 'fairy', '이브이:0133 님피아:0700', 'ranged'],
   ['diancie', 4, 'rock/fairy', '디안시:0719', 'tank'],
-  ['tinkaton', 4, 'fairy/steel', '어리짱:0957 벼리짱:0958 두드리짱:0959', 'fighter'],
+  ['tinkaton', 3, 'fairy/steel', '어리짱:0957 벼리짱:0958 두드리짱:0959', 'fighter'],
   ['genesect', 4, 'bug/steel', '게노세크트:0649', 'ranged'],
   ['dragonite', 5, 'dragon/flying', '미뇽:0147 신뇽:0148 망나뇽:0149', 'fighter'],
   ['palkia', 5, 'water/dragon', '펄기아:0484', 'ranged'],
@@ -64,7 +64,7 @@ const SEASON: [string, Cost, string, string, Role][] = [
   ['lopunny', 5, 'normal', '이어롤:0427 이어롭:0428', 'fighter'],
   ['jynx', 5, 'ice/psychic', '뽀뽀라:0238 루주라:0124', 'ranged'],
   ['incineroar', 5, 'fire/dark', '냐오불:0725 냐오히트:0726 어흥염:0727', 'tank'],
-  ['marshadow', 5, 'fighting/ghost', '마샤도:0802', 'fighter'],
+  ['marshadow', 4, 'fighting/ghost', '마샤도:0802', 'fighter'],
   ['salazzle', 5, 'poison/fire', '야도뇽:0757 염뉴트:0758', 'ranged'],
   ['pangoro', 5, 'fighting/dark', '판짱:0674 부란다:0675', 'tank'],
 ]
@@ -111,7 +111,7 @@ export const UNITS: UnitDef[] = SEASON.map(([id, cost, types, line, role]) => {
     role,
     stats: statsOf(cost, role, skill.mana),
     skill,
-    ultimate: ULTIMATES[id],
+    ultimate: ULTIMATES[id] && { ...skill, ...ULTIMATES[id] },
   }
 })
 
@@ -119,8 +119,8 @@ export const UNITS: UnitDef[] = SEASON.map(([id, cost, types, line, role]) => {
 const wild = (id: string, name: string, dex: string, types: TypeId[], stats: Stats, skill: Skill): UnitDef => ({
   id, names: [name, name, name], dex: [dex, dex, dex], types, cost: 1, role: 'fighter', stats, skill,
 })
-const tackle = (name: string, physical: number): Skill => ({ name, mana: 60, text: `대상에게 물리 피해 {p${physical}}`, steps: [{ aim: 'target', physical }] })
-const swipe = (name: string, physical: number): Skill => ({ name, mana: 80, text: `대상과 주변 1칸의 적에게 물리 피해 {p${physical}}`, steps: [{ aim: 'splash', physical }] })
+const tackle = (name: string, physical: number): Skill => ({ name, mana: 60, text: `공격하던 적에게 {p${physical}}만큼 물리 피해를 줍니다.`, steps: [{ aim: 'target', physical }] })
+const swipe = (name: string, physical: number): Skill => ({ name, mana: 80, text: `공격하던 적과 그 바로 옆의 적들에게 {p${physical}}만큼 물리 피해를 줍니다.`, steps: [{ aim: 'splash', physical }] })
 
 /** 처음 세 라운드의 야생. 누구나 이기도록 약하다. */
 const RATTATA = wild('rattata', '꼬렛', '0019', ['normal'], { ...statsOf(1, 'fighter', 60), hp: 300, atk: 12, def: 0, spDef: 0, atkSpeed: 0.6 }, tackle('몸통박치기', 20))

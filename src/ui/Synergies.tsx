@@ -18,7 +18,6 @@ export function Synergies({ units, onPoint }: { units: Unit[]; onPoint: (type: T
   const detail = rows.find((r) => r.type === open)
   return (
     <section className="synergies" aria-label="시너지" onMouseLeave={() => setOpen(null)} onKeyDown={(e) => e.key === 'Escape' && setOpen(null)}>
-      {rows.length === 0 && <p className="hint">유닛을 보드에 올리면 같은 타입끼리 효과가 켜집니다.</p>}
       <ul>
         {rows.map(({ type, count, tier }) => {
           const { name, tiers } = SYNERGIES[type]

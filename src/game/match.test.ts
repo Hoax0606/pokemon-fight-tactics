@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { CONFIG } from '../data/config'
 import { UNITS, unitDef } from '../data/units'
-import { apply, createMatch } from './match'
+import { advance, apply, createMatch } from './match'
 import { Rng } from './rng'
 import type { Command, MatchState, Player, Pos, Unit } from './types'
 import { newPool } from './shop'
@@ -156,4 +156,13 @@ test('구매로 승급할 때 넘친 아이템은 가방으로 돌아온다', ()
   const { me } = ok(s, { t: 'buy', slot: 0 })
   expect(me.units).toMatchObject([{ star: 2, items: ['hp+hp', 'atk+atk', 'def+def'] }])
   expect(me.items).toEqual(['hp+atk'])
+})
+
+test('전투를 시작할 때는 아무 전투도 계산하지 않고, 결과를 처음 볼 때 한 번만 계산한다', () => {
+  const s = advance(createMatch(3, ['불씨', '물결', '새싹', '번개', '바위', '달빛', '이빨']))
+  expect(s.fights).toHaveLength(8)
+  for (const f of s.fights) {
+    expect(Object.getOwnPropertyDescriptor(f, 'result')?.get).toBeTypeOf('function')
+    expect(f.result).toBe(f.result)
+  }
 })
