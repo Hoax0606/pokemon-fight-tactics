@@ -216,6 +216,8 @@ export function UnitSprite({ view, now, selected = false, lit = false, onPointer
   const dot = unitSize(sheet, sizeOf(def, star))
   const cell = useRef({} as Cell)
   const air = useRef(0)
+  /** 체력바의 자리(그림의 px). 몸을 돌리면 새 자리로 미끄러진다. */
+  const spotOfBar = useRef<{ x: number; y: number } | null>(null)
   const looks = useRef({} as Look)
 
   // 진화하는 동안 번갈아 보일 옛 모습
@@ -285,9 +287,15 @@ export function UnitSprite({ view, now, selected = false, lit = false, onPointer
       spotMaterial.opacity = calm.matches ? 0.9 : 0.75 + 0.25 * Math.sin(clock.elapsedTime * 6)
     }
     // 몸과 같은 거리에, 서 있는 그림의 한가운데 위에 둔다. 공격하는 동안에도 흔들리지 않는다.
-    const above = barTop(sheet, view.dir) * dot * s
+    const barX = view.dir > 4 ? -sheet.mid[8 - view.dir] : sheet.mid[view.dir]
+    const barY = barTop(sheet, view.dir)
+    const at = (spotOfBar.current ??= { x: barX, y: barY })
+    const slide = calm.matches ? 1 : Math.min(1, dt * 12)
+    at.x += (barX - at.x) * slide
+    at.y += (barY - at.y) * slide
+    const above = at.y * dot * s
     b.position.set(
-      (view.dir > 4 ? -sheet.mid[8 - view.dir] : sheet.mid[view.dir]) * dot * s,
+      at.x * dot * s,
       air.current + 0.06 + FLOAT * Math.sin(CAMERA_TILT) + above * Math.cos(CAMERA_TILT),
       0.3 + FLOAT * Math.cos(CAMERA_TILT) - above * Math.sin(CAMERA_TILT),
     )
