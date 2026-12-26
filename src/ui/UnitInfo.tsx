@@ -4,7 +4,7 @@ import { SYNERGIES } from '../data/synergies'
 import { UNITS, unitDef } from '../data/units'
 import type { BattleLog, LogUnit } from '../game/battleLog'
 import { skillText } from '../game/skillText'
-import type { TypeId, Unit } from '../game/types'
+import type { StartStats, TypeId, Unit } from '../game/types'
 import { sellPrice, unitStats } from '../game/units'
 import { ItemTile, itemText } from './Items'
 import { StatIcon, type StatName } from './StatIcon'
@@ -46,22 +46,26 @@ function Gauge({ name, now, max, extra = 0 }: { name: string; now: number; max: 
 const marked = (text: string) => text.split(/(\d[\d.]*(?:%|초|칸|마리|번)?)/).map((part, i) => (i % 2 ? <b key={i} className="num">{part}</b> : part))
 
 /** 기술 이름, 기력, 설명 */
-export function SkillBox({ unit, by }: { unit: Pick<Unit, 'defId' | 'star' | 'items'>; by?: string }) {
+export function SkillBox({ unit, by, stats }: { unit: Pick<Unit, 'defId' | 'star' | 'items'>; by?: string; stats?: StartStats }) {
   const def = unitDef(unit.defId)
   const whole: Unit = { uid: -1, pos: { zone: 'bench', slot: 0 }, ...unit }
+  const plain = unitStats(whole)
+  const s = stats ?? { ...plain, skillPower: 1 }
+  // 시너지는 공격을 몇 배로만 늘리므로, 3성이 됐을 때도 같은 배수를 곱하면 된다.
+  const best = { ...s, atk: (unitStats({ ...whole, star: 3 }).atk * s.atk) / plain.atk }
   return (
     <div className="skill">
       <h3>
         <i className="skill-icon"><TypeIcon type={def.types[0]} /></i>
         <span>
           {def.skill.name} {def.ultimate && unit.star === 3 && <em>강화</em>}
-          <small>{by && `${by} · `}기력 {unitStats(whole).manaMax}</small>
+          <small>{by && `${by} · `}기력 {s.manaMax}</small>
         </span>
       </h3>
-      <p>{marked(skillText(whole))}</p>
+      <p>{marked(skillText(whole, s))}</p>
       {def.ultimate && unit.star < 3 && (
         <p className="ultimate">
-          <b>3성이 되면</b> (기력 {def.ultimate.mana}) {marked(skillText({ ...whole, star: 3 }))}
+          <b>3성이 되면</b> (기력 {def.ultimate.mana}) {marked(skillText({ ...whole, star: 3 }, best))}
         </p>
       )}
     </div>
@@ -98,11 +102,11 @@ interface Props {
   onClose: () => void
   /** 곧 싸울 야생 포켓몬 */
   foe?: boolean
-  /** 시너지까지 받은 체력. 벤치에 있으면 없다. */
-  hp?: number
+  /** 시너지까지 받은 능력치. 벤치에 있으면 없다. */
+  stats?: StartStats
 }
 
-export function UnitInfo({ unit, fighter, log, onSell, onClose, foe = false, hp }: Props) {
+export function UnitInfo({ unit, fighter, log, onSell, onClose, foe = false, stats: boosted }: Props) {
   useLog(fighter ? log : null)
   /** 기술 자리에 대신 보여 줄 것. 타입이거나 아이템 칸 번호다. */
   const [open, setOpen] = useState<TypeId | number | null>(null)
@@ -111,14 +115,14 @@ export function UnitInfo({ unit, fighter, log, onSell, onClose, foe = false, hp 
   const item = typeof open === 'number' ? unit.items[open] : undefined
   const wild = foe || !UNITS.includes(def)
   const whole: Unit = { uid: -1, pos: { zone: 'bench', slot: 0 }, ...unit }
-  const s = unitStats(whole)
-  const full = fighter?.maxHp ?? hp ?? s.hp
+  const s = fighter?.stats ?? boosted ?? { ...unitStats(whole), skillPower: 1 }
+  const full = fighter?.maxHp ?? s.hp
   const stats: [StatName, string, string | number, string][] = [
     ['atk', '공격', Math.round(s.atk), '기본 공격과 물리 기술의 피해'],
     ['spd', '공속', s.atkSpeed.toFixed(2), '1초에 기본 공격을 하는 횟수'],
-    ['def', '방어', s.def, '물리 피해를 줄인다'],
-    ['spAtk', '특공', s.spAtk, '특수 기술의 위력(%)'],
-    ['spDef', '특방', s.spDef, '특수 피해를 줄인다'],
+    ['def', '방어', Math.round(s.def), '물리 피해를 줄인다'],
+    ['spAtk', '특공', Math.round(s.spAtk), '특수 기술의 위력(%)'],
+    ['spDef', '특방', Math.round(s.spDef), '특수 피해를 줄인다'],
     ['range', '사거리', `${s.range}칸`, '기본 공격이 닿는 거리'],
   ]
   return (
@@ -175,7 +179,7 @@ export function UnitInfo({ unit, fighter, log, onSell, onClose, foe = false, hp 
             <p>{marked(itemText(item))}</p>
           </div>
         ) : (
-          <SkillBox unit={unit} />
+          <SkillBox unit={unit} stats={s} />
         )}
       </div>
       <footer>

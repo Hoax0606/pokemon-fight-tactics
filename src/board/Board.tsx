@@ -7,7 +7,7 @@ import { countTypes, tiersUp } from '../game/synergy'
 import { samePos, unitStats } from '../game/units'
 import { unitDef } from '../data/units'
 import { ROWS, toBattleHex } from '../game/hex'
-import { startHp } from '../game/battle/sim'
+import { startStats } from '../game/battle/sim'
 import { FloorCount, Placement, type PlacementApi } from './Placement'
 import { testPause } from '../dev/TestPause'
 import type { BattleLog } from '../game/battleLog'
@@ -150,8 +150,8 @@ function Idle({ effects, units, foes = NONE, room, level, lit, fight, selected, 
   const { camera, gl } = useThree()
   const shown = useMemo(() => units.filter((u) => !fight || u.pos.zone === 'bench'), [units, fight])
   const views = useMemo(() => {
-    const [ours, theirs] = [startHp(shown), startHp(foes)]
-    return new Map([...shown.map((u) => [u.uid, viewOfUnit(u, ours.get(u.uid))] as const), ...foes.map((u) => [u.uid, viewOfFoe(u, theirs.get(u.uid))] as const)])
+    const [ours, theirs] = [startStats(shown), startStats(foes)]
+    return new Map([...shown.map((u) => [u.uid, viewOfUnit(u, ours.get(u.uid)?.hp)] as const), ...foes.map((u) => [u.uid, viewOfFoe(u, theirs.get(u.uid)?.hp)] as const)])
   }, [shown, foes])
   const release = useRef<(() => void) | null>(null)
   const placement = useRef<PlacementApi>(null)

@@ -3,7 +3,7 @@ import { EFFECT } from '../../data/synergies'
 import { unitDef } from '../../data/units'
 import { COLS, ROWS, distance, neighbors, toBattleHex } from '../hex'
 import { Rng } from '../rng'
-import type { BattleEvent, BattleResult, BattleSetup, Hex, HpKind, ItemId, ModStat, Side, Source, Star, StatMod, Stats, Status, TypeId, Unit } from '../types'
+import type { BattleEvent, BattleResult, BattleSetup, Hex, HpKind, ItemId, ModStat, Side, Source, Star, StartStats, StatMod, Stats, Status, TypeId, Unit } from '../types'
 import { unitStats } from '../units'
 import { countTypes, tierOf } from '../synergy'
 import { castSkill } from './skills'
@@ -66,6 +66,11 @@ function tiersOf(setup: BattleSetup): Partial<Record<TypeId, number>> {
   return Object.fromEntries(counts.map(([type, n]) => [type, tierOf(type, n)]))
 }
 
+const skillPower = (f: Fighter) => 1 + (f.stacks.skillBonus ?? 0)
+
+/** 지금 최대 체력과 기력까지 담은 능력치 */
+const statsOf = (f: Fighter): StartStats => ({ ...f.stats, hp: f.maxHp, manaStart: f.mana, skillPower: skillPower(f) })
+
 export class Sim {
   tick = 0
   readonly rng: Rng
@@ -113,7 +118,7 @@ export class Sim {
   private emitSpawn(f: Fighter): void {
     this.emit({
       k: 'spawn', id: f.id, side: f.side, defId: f.defId, star: f.star, at: f.at,
-      hp: f.maxHp, scale: f.scale, clone: f.clone, items: f.items,
+      hp: f.maxHp, scale: f.scale, clone: f.clone, items: f.items, stats: statsOf(f),
     })
     if (f.mana > 0) this.emit({ k: 'mana', id: f.id, mana: f.mana })
   }
@@ -416,7 +421,7 @@ export class Sim {
   }
 
   useSkill(src: Fighter, scale: number): void {
-    castSkill(this, src, scale * (1 + (src.stacks.skillBonus ?? 0)), src.stacks.skillRadius ?? 0)
+    castSkill(this, src, scale * skillPower(src), src.stacks.skillRadius ?? 0)
   }
 
   /** 화상과 독은 1초마다 피해를 준다. */
@@ -519,9 +524,9 @@ export function simulate(a: BattleSetup, b: BattleSetup, seed: number, record = 
   return s.result()
 }
 
-/** 보드에 선 유닛이 시너지까지 받아 전투를 시작할 때의 최대 체력. 유닛의 uid 로 찾는다. */
-export function startHp(units: Unit[]): Map<number, number> {
+/** 보드에 선 유닛이 시너지까지 받아 전투를 시작할 때의 능력치. 유닛의 uid 로 찾는다. */
+export function startStats(units: Unit[]): Map<number, StartStats> {
   const board = units.filter((u) => u.pos.zone === 'board')
   const { fighters } = new Sim({ units: board }, { units: [] }, 0, false)
-  return new Map(board.map((u, i) => [u.uid, fighters[i].maxHp]))
+  return new Map(board.map((u, i) => [u.uid, statsOf(fighters[i])]))
 }

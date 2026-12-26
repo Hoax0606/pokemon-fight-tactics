@@ -45,11 +45,16 @@ await step('툴팁', async () => {
   await load(team)
 })
 await step('시너지 체력', async () => {
-  // 땅 2계열이면 땅 포켓몬의 체력이 150 늘어난다. 두더류는 650.
-  await load(`s=>{const u=(uid,defId,row,col)=>({uid,defId,star:1,items:[],pos:{zone:'board',row,col}});s.players[0].units=[u(900,'excadrill',0,3),u(901,'swampert',1,2)]}`)
-  await p.mouse.click(622, 300, { button: 'right' }); await p.waitForTimeout(150)
-  const hp = (await p.locator('.info .gauge').first().innerText()).replace(/\s+/g, ' ')
-  ok('정보 창의 체력에 시너지가 더해짐: ' + hp, hp.includes('800 / 800')); await shot(p, 'regress-synergy-hp')
+  // 두더류는 땅 · 강철이다. 땅 2계열이면 체력 650 에 150, 강철 2계열이면 방어와 특방이 는다.
+  const stats = async () => { const [hp, , ...rest] = (await p.locator('.info .gauge, .info dl > div').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim()); return [hp, ...rest].join(' | ') }
+  const pick = async () => { await p.keyboard.press('Escape'); await p.mouse.click(622, 300, { button: 'right' }); await p.waitForTimeout(150); return stats() }
+  const field = (more) => `s=>{const u=(uid,defId,row,col)=>({uid,defId,star:1,items:[],pos:{zone:'board',row,col}});s.players[0].units=[u(900,'excadrill',0,3),${more}]}`
+  await load(field("u(901,'swampert',1,2)"))
+  const ground = await pick()
+  ok('정보 창의 체력에 시너지가 더해짐: ' + ground, ground.includes('800 / 800')); await shot(p, 'regress-synergy-hp')
+  await load(field("u(901,'swampert',1,2),u(902,'lucario',1,3)"))
+  const steel = await pick(), def = (t) => +t.match(/방어 (\d+)/)[1]
+  ok('정보 창의 방어에도 시너지가 더해짐: ' + steel, def(steel) > def(ground)); await shot(p, 'regress-synergy-stats')
 })
 await load(team)
 await step('키보드 선택', async () => { await p.keyboard.press('Escape'); await p.getByRole('button', { name: /꼬부기.*보드/ }).focus({ timeout: 800 }); await p.keyboard.press('Enter'); await p.waitForTimeout(100); ok('키보드로 유닛 선택', (await p.locator('.info h2').innerText()).startsWith('꼬부기')) })

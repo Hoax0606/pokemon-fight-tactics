@@ -1,4 +1,4 @@
-import type { BattleEvent, HpKind, ItemId, Side, Star } from './types'
+import type { BattleEvent, HpKind, ItemId, Side, Star, StartStats } from './types'
 
 export interface LogUnit {
   id: number
@@ -12,6 +12,8 @@ export interface LogUnit {
   shield: number
   mana: number
   alive: boolean
+  /** 시너지까지 받은 시작 능력치 */
+  stats?: StartStats
 }
 
 export type Tab = 'dealt' | 'taken' | 'healed'
@@ -35,8 +37,8 @@ export class BattleLog {
   add(e: BattleEvent): void {
     this.version++
     if (e.k === 'spawn') {
-      const { id, side, defId, star, clone, items, hp } = e
-      this.units.set(id, { id, side, defId, star, clone, items, hp, maxHp: hp, shield: 0, mana: 0, alive: true })
+      const { id, side, defId, star, clone, items, hp, stats } = e
+      this.units.set(id, { id, side, defId, star, clone, items, hp, maxHp: hp, shield: 0, mana: 0, alive: true, stats })
       for (const tab of ['dealt', 'taken', 'healed'] as const) this.row(side, tab, id)
       return
     }

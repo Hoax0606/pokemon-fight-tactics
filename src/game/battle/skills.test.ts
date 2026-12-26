@@ -4,7 +4,7 @@ import { EFFECT, SYNERGIES } from '../../data/synergies'
 import { UNITS, unitDef } from '../../data/units'
 import { distance } from '../hex'
 import { skillText } from '../skillText'
-import { skillOf } from '../units'
+import { skillOf, unitStats } from '../units'
 import type { Aim, SkillStep, Unit } from '../types'
 import { Sim, seconds } from './sim'
 import { castSkill, runSkill } from './skills'
@@ -101,6 +101,14 @@ test('설명은 별과 아이템을 반영한 값을 보여 준다', () => {
   expect(plain).not.toMatch(/[{}]/)
   expect(plain).toContain(unitDef(MELEE).skill.text.match(/\d+/)![0])
   expect(skillText(unit)).not.toBe(plain)
+  // 시너지로 오른 공격과 특공도 설명에 나온다.
+  const s = unitStats(unit)
+  const first = (text: string) => +text.match(/\d+/)![0]
+  const magic: Unit = { ...unit, defId: UNITS.find((u) => /^\D*\{s/.test(u.skill.text))!.id }
+  const m = unitStats(magic)
+  expect(Math.abs(first(skillText(unit, { ...s, atk: s.atk * 2 })) - first(skillText(unit)) * 2)).toBeLessThanOrEqual(1)
+  expect(Math.abs(first(skillText(magic, { ...m, spAtk: m.spAtk * 2 })) - first(skillText(magic)) * 2)).toBeLessThanOrEqual(1)
+  expect(Math.abs(first(skillText(unit, { ...s, skillPower: 2 })) - first(skillText(unit)) * 2)).toBeLessThanOrEqual(1)
 })
 
 test('트리플악셀은 세 번 나눠 때리고 점점 세진다', () => {

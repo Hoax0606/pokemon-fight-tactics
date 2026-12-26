@@ -19,6 +19,11 @@ export interface Stats {
   range: number
 }
 
+/** 전투를 시작할 때의 능력치. skillPower 는 시너지가 기술 위력에 곱하는 수다. */
+export interface StartStats extends Stats {
+  skillPower: number
+}
+
 /** 기술 한 단계가 닿는 유닛 */
 export type Aim =
   | 'target' // 지금 싸우는 적
@@ -208,7 +213,7 @@ export interface Source {
 
 /** t는 전투 시작부터 센 틱이다. */
 export type BattleEvent = { t: number } & (
-  | { k: 'spawn'; id: number; side: Side; defId: string; star: Star; at: Hex; hp: number; scale: number; clone: boolean; items: ItemId[] }
+  | { k: 'spawn'; id: number; side: Side; defId: string; star: Star; at: Hex; hp: number; scale: number; clone: boolean; items: ItemId[]; /** 시너지까지 받은 시작 능력치 */ stats?: StartStats }
   | { k: 'move'; id: number; to: Hex; ticks: number }
   | { k: 'attack'; id: number; target: number; miss: boolean }
   /** again 은 한 기술의 뒤이은 타격이다. */

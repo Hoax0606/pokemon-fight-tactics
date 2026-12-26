@@ -4,7 +4,9 @@ import { EFFECT, SYNERGIES, TYPES } from '../../data/synergies'
 import { distance } from '../hex'
 import { Rng } from '../rng'
 import type { TypeId, UnitDef } from '../types'
-import { type Fighter, Sim, seconds, simulate, startHp } from './sim'
+import { type Fighter, Sim, seconds, simulate, startStats } from './sim'
+import { BattleLog } from '../battleLog'
+import { unitStats } from '../units'
 import { team, violations } from './testkit'
 
 // 임시 유닛이 바뀌어도 흔들리지 않게 시험용 유닛을 쓴다: 타입마다 10계열, 타입 없는 dummy, 모든 타입을 가진 all
@@ -344,15 +346,26 @@ test('모든 타입이 최고 단계여도 200판이 규칙을 지키고 끝난�
   expect(max('grass')).toBe(10)
 })
 
-test('싸우기 전에 보여 줄 체력은 전투가 시작될 때의 체력과 같다', () => {
-  for (const [type, n] of [['ground', 6], ['normal', 4], ['bug', 6], ['all', 10]] as const) {
+test('싸우기 전에 보여 줄 능력치는 전투가 시작될 때와 같다', () => {
+  for (const [type, n] of [['ground', 6], ['normal', 4], ['bug', 6], ['steel', 4], ['psychic', 4], ['fairy', 5], ['all', 10]] as const) {
     const a = of(type, n)
     const s = new Sim(a, of('dummy', 1), 1)
-    expect(startHp(a.units)).toEqual(new Map(a.units.map((u, i) => [u.uid, s.fighters[i].maxHp])))
+    const shown = startStats(a.units)
+    const log = new BattleLog()
+    s.events.forEach((e) => log.add(e))
+    a.units.forEach((u, i) => {
+      const f = s.fighters[i]
+      expect(shown.get(u.uid)).toEqual({ ...f.stats, hp: f.maxHp, manaStart: f.mana, skillPower: 1 + (f.stacks.skillBonus ?? 0) })
+      // 전투 중의 정보 창은 기록에서 읽는다.
+      expect(log.units.get(f.id)!.stats).toEqual(shown.get(u.uid))
+    })
   }
-  expect([...startHp(of('ground', 2).units).values()]).toEqual([1150, 1150])
+  expect([...startStats(of('ground', 2).units).values()].map((s) => s.hp)).toEqual([1150, 1150])
+  expect([...startStats(of('fairy', 5).units).values()][0].skillPower).toBeCloseTo(1.3)
+  const [steel] = of('steel', 2).units
+  expect(startStats(of('steel', 2).units).get(steel.uid)!.def).toBeGreaterThan(unitStats(steel).def)
   // 벤치 유닛이 앞에 섞여 있어도 보드 유닛의 체력이 밀리지 않고, 시너지에도 세지 않는다.
   const [bench, ...board] = of('ground', 3).units
-  const hp = startHp([{ ...bench, pos: { zone: 'bench', slot: 0 } }, ...board])
-  expect([...hp]).toEqual(board.map((u) => [u.uid, 1150]))
+  const some = startStats([{ ...bench, pos: { zone: 'bench', slot: 0 } }, ...board])
+  expect([...some].map(([uid, s]) => [uid, s.hp])).toEqual(board.map((u) => [u.uid, 1150]))
 })
