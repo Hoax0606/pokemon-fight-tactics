@@ -9,7 +9,7 @@ import { sameSpot } from './coords'
 import { ART_SIZE, barArt, barScale, INK, LARGE, SMALL } from './healthBar'
 import { EVOLVE, type Look, evolveLook } from './evolve'
 import { type UnitView, sizeOf } from './player'
-import { type Cell, frameAt, sheetOf, unitSize } from './sheets'
+import { barTop, type Cell, frameAt, sheetOf, unitSize } from './sheets'
 import { cellGeometry, isOpaque, setCell, textureOf } from './sprites'
 import { STATUS_ORDER, statusMaterial } from './statusIcons'
 import { sceneOf } from './ultimateScenes'
@@ -68,8 +68,6 @@ function fitBars(gl: THREE.WebGLRenderer) {
 }
 /** 체력바의 세로줄 하나가 뜻하는 체력 */
 const HP_PER_LINE = 300
-/** 서 있는 그림의 머리와 체력바 사이. 그림의 점 개수. 날개나 귀를 들어도 덜 가린다. */
-const BAR_GAP = 6
 
 const iconGeometry = new THREE.PlaneGeometry(0.36, 0.36).translate(-0.84, 0.2, 0)
 
@@ -287,7 +285,7 @@ export function UnitSprite({ view, now, selected = false, lit = false, onPointer
       spotMaterial.opacity = calm.matches ? 0.9 : 0.75 + 0.25 * Math.sin(clock.elapsedTime * 6)
     }
     // 몸과 같은 거리에, 서 있는 그림의 한가운데 위에 둔다. 공격하는 동안에도 흔들리지 않는다.
-    const above = (sheet.tall + BAR_GAP) * dot * s
+    const above = barTop(sheet, view.dir) * dot * s
     b.position.set(
       (view.dir > 4 ? -sheet.mid[8 - view.dir] : sheet.mid[view.dir]) * dot * s,
       air.current + 0.06 + FLOAT * Math.sin(CAMERA_TILT) + above * Math.cos(CAMERA_TILT),

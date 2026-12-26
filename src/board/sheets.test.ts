@@ -2,7 +2,7 @@ import { existsSync, statSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { UNITS, WILDS } from '../data/units'
 import { sizeOf } from './player'
-import { dirOf, frameAt, sheetOf, unitSize } from './sheets'
+import { barTop, dirOf, frameAt, sheetOf, unitSize } from './sheets'
 
 const STARS = [1, 2, 3] as const
 
@@ -84,5 +84,20 @@ test('체력바를 맞출 그림 한가운데가 방향마다 있고, 서 있는
         expect(x).toBeGreaterThan(left)
         expect(x).toBeLessThan(left + w)
       })
+    }
+})
+
+test('체력바는 보고 있는 방향의 그림 바로 위에 온다', () => {
+  // 파치리스는 앞에서만 꼬리가 높이 올라온다.
+  const s = sheetOf('pachirisu', 1)
+  expect(barTop(s, 0) - barTop(s, 4)).toBe(10)
+  expect(barTop(s, 5)).toBe(barTop(s, 3))
+  for (const def of [...UNITS, ...WILDS])
+    for (const star of STARS) {
+      const sheet = sheetOf(def.id, star)
+      for (let dir = 0; dir < 8; dir++) {
+        const gap = barTop(sheet, dir) - sheet.idle.rows[dir > 4 ? 8 - dir : dir][5]
+        expect(gap, def.id).toBeLessThanOrEqual(3)
+      }
     }
 })
