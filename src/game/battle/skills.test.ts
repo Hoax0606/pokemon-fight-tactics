@@ -190,7 +190,7 @@ test('무릎차기는 못 쓰러뜨리면 체력을 잃되 쓰러지지 않는�
   const [src, dst] = s.fighters
   dst.hp = dst.maxHp = 1e5
   s.useSkill(src, 1)
-  expect(src.maxHp - src.hp).toBeCloseTo(src.maxHp * 0.1)
+  expect(src.maxHp - src.hp).toBeCloseTo(src.maxHp * 0.05)
   src.hp = 5
   s.useSkill(src, 1)
   expect(src).toMatchObject({ alive: true, hp: 1 })

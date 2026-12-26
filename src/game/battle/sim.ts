@@ -518,3 +518,10 @@ export function simulate(a: BattleSetup, b: BattleSetup, seed: number, record = 
   while (!s.winner) s.step()
   return s.result()
 }
+
+/** 보드에 선 유닛이 시너지까지 받아 전투를 시작할 때의 최대 체력. 유닛의 uid 로 찾는다. */
+export function startHp(units: Unit[]): Map<number, number> {
+  const board = units.filter((u) => u.pos.zone === 'board')
+  const { fighters } = new Sim({ units: board }, { units: [] }, 0, false)
+  return new Map(board.map((u, i) => [u.uid, fighters[i].maxHp]))
+}

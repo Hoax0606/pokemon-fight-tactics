@@ -3,10 +3,11 @@ import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { CONFIG } from '../data/config'
 import { unitDef } from '../data/units'
-import type { ItemId, VitaminId } from '../game/types'
+import type { ItemId, Star } from '../game/types'
 import { skillOf } from '../game/units'
-import { ITEM_COLORS } from './art'
 import { sameSpot } from './coords'
+import { ART_SIZE, barArt, barScale, INK, LARGE, SMALL } from './healthBar'
+import { EVOLVE, type Look, evolveLook } from './evolve'
 import { type UnitView, sizeOf } from './player'
 import { type Cell, frameAt, sheetOf, unitSize } from './sheets'
 import { cellGeometry, isOpaque, setCell, textureOf } from './sprites'
@@ -32,10 +33,43 @@ const ringMaterials = {
   a: new THREE.MeshBasicMaterial({ color: ALLY }),
   b: new THREE.MeshBasicMaterial({ color: ENEMY }),
 }
-const [BAR_W, BAR_H] = [1.1, 0.44]
-const barGeometry = new THREE.PlaneGeometry(BAR_W, BAR_H)
+/** 어디 있는지 알려 주는 발밑의 빛. 가장자리로 갈수록 옅어지는 도트 원이다. */
+const spotGeometry = new THREE.PlaneGeometry(1.9, 1.9).rotateX(-Math.PI / 2)
+const spotMaterial = (() => {
+  const s = document.createElement('canvas')
+  s.width = s.height = 30
+  const ctx = s.getContext('2d')!
+  for (let y = 0; y < 30; y++)
+    for (let x = 0; x < 30; x++) {
+      const r = Math.hypot(x - 14.5, y - 14.5) / 14.5
+      const a = r > 1 ? 0 : r > 0.86 ? 1 : r > 0.74 ? 0.35 : r > 0.5 ? 0.5 : 0.7
+      ctx.fillStyle = r > 0.86 ? `rgba(255,214,64,${a})` : `rgba(255,246,176,${a})`
+      ctx.fillRect(x, y, 1, 1)
+    }
+  const map = new THREE.CanvasTexture(s)
+  map.colorSpace = THREE.SRGBColorSpace
+  map.magFilter = map.minFilter = THREE.NearestFilter
+  map.generateMipmaps = false
+  return new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false })
+})()
+const barGeometry = new THREE.PlaneGeometry(1, 1)
+/** 화면의 크기(px)와 그에 맞는 체력바 그림. 모든 체력바가 함께 쓴다. */
+const screen = { value: new THREE.Vector2(1, 1) }
+const large = { value: false }
+const scale = { value: 1 }
+const drawing = new THREE.Vector2()
+function fitBars(gl: THREE.WebGLRenderer) {
+  gl.getDrawingBufferSize(drawing)
+  if (drawing.equals(screen.value)) return
+  screen.value.copy(drawing)
+  const fit = barScale(drawing.y)
+  large.value = fit.large
+  scale.value = fit.scale
+}
+/** 체력바의 세로줄 하나가 뜻하는 체력 */
+const HP_PER_LINE = 300
 
-const iconGeometry = new THREE.PlaneGeometry(0.36, 0.36).translate(-0.74, -0.08, 0)
+const iconGeometry = new THREE.PlaneGeometry(0.36, 0.36).translate(-0.84, 0.2, 0)
 
 /** 그림이 그려진 곳만 누를 수 있다. */
 function hitDrawn(this: THREE.Mesh, ray: THREE.Raycaster, hits: THREE.Intersection[]) {
@@ -62,107 +96,139 @@ function hitSpot(this: THREE.Mesh, ray: THREE.Raycaster, hits: THREE.Intersectio
 
 export const calm = window.matchMedia('(prefers-reduced-motion: reduce)')
 
-/** 볼에 드나드는 동안 몸 전체가 붉은 빛이 된다. */
-function glowing(material: THREE.MeshBasicMaterial, glow: { value: number }) {
+/** 볼에 드나드는 동안에는 몸 전체가 붉은 빛, 진화하는 동안에는 흰 빛이 된다. */
+function glowing(material: THREE.MeshBasicMaterial, glow: { value: number }, white: { value: number }) {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uGlow = glow
-    shader.fragmentShader = `uniform float uGlow;\n${shader.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.03, 0.02), uGlow);')}`
+    shader.uniforms.uWhite = white
+    shader.fragmentShader = `uniform float uGlow, uWhite;\n${shader.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.03, 0.02), uGlow);\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), uWhite);')}`
   }
   return material
 }
 
-const BLACK = new THREE.Color('#000000')
-/** 왼쪽 볼의 종류로 몇 성인지(몬스터볼, 슈퍼볼, 하이퍼볼), 위쪽 네모로 든 아이템을 보여 준다. */
-const barMaterial = (color: string, star: number, items: ItemId[]) => {
-  const pairs = items.map((i) => i.split('+') as VitaminId[]).map(([x, y = x]) => [ITEM_COLORS[x], ITEM_COLORS[y]])
-  const slots = (side: 0 | 1) => [0, 1, 2].map((i) => (pairs[i] ? new THREE.Color(pairs[i][side]) : BLACK))
-  return new THREE.ShaderMaterial({
+const arts = new Map<string, THREE.DataTexture>()
+/** 별과 아이템이 같으면 한 장을 함께 쓴다. */
+function artOf(star: Star, items: ItemId[]): THREE.DataTexture {
+  const key = `${star} ${items.join()}`
+  let art = arts.get(key)
+  if (!art) {
+    art = new THREE.DataTexture(barArt(star, items), ...ART_SIZE)
+    art.colorSpace = THREE.SRGBColorSpace
+    art.needsUpdate = true
+    arts.set(key, art)
+  }
+  return art
+}
+
+const rgb = (hex: string) => `vec3(${new THREE.Color(hex).toArray().map((v) => v.toFixed(5)).join()})`
+/** 두 크기의 값 가운데 화면에 맞는 것 */
+const pick = (of: (spec: typeof SMALL) => number) => `(uLarge ? ${of(LARGE).toFixed(1)} : ${of(SMALL).toFixed(1)})`
+const FILL = { a: ['#3fcf5a', '#9af5a6'], b: ['#ef4a3c', '#ff9a8e'] }
+
+/**
+ * 체력바. 카메라와 거리에 상관없이 화면 픽셀에 맞춰 그려 선이 번지지 않는다.
+ * 세로줄은 체력 300마다 하나라 체력이 많을수록 촘촘하다. 양 끝 마개가 별을 나타낸다: 동 1성, 은 2성, 금 3성.
+ */
+const barMaterial = (side: 'a' | 'b', star: Star, items: ItemId[]) =>
+  new THREE.ShaderMaterial({
     transparent: true,
     depthTest: false,
     depthWrite: false,
     uniforms: {
-      uHp: { value: 1 }, uShield: { value: 0 }, uMana: { value: 0 },
-      uStar: { value: star }, uColor: { value: new THREE.Color(color) },
-      uItems: { value: pairs.length }, uA: { value: slots(0) }, uB: { value: slots(1) },
+      uScreen: screen, uLarge: large, uScale: scale, uArt: { value: artOf(star, items) },
+      uHp: { value: 1 }, uShield: { value: 0 }, uMana: { value: 0 }, uMaxHp: { value: 1 },
     },
-    vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: `
-      varying vec2 vUv;
-      uniform float uHp, uShield, uMana, uStar, uItems;
-      uniform vec3 uColor, uA[3], uB[3];
-      const vec4 INK = vec4(0.01, 0.03, 0.02, 1.0);
+    vertexShader: `
+      uniform vec2 uScreen;
+      uniform bool uLarge;
+      uniform float uScale;
+      varying vec2 vPx;
       void main() {
-        vec2 p = vUv * vec2(${BAR_W}, ${BAR_H});
-        vec4 c = vec4(0.0);
-        vec2 b = (p - vec2(0.14, 0.145)) / 0.135;
-        float r = length(b);
-        if (r < 1.0) {
-          vec3 top = uStar < 1.5 ? vec3(0.78, 0.06, 0.04) : uStar < 2.5 ? vec3(0.04, 0.19, 0.68) : vec3(0.03, 0.03, 0.05);
-          if (uStar > 1.5 && uStar < 2.5 && abs(b.x) > 0.42 && b.y > 0.3) top = vec3(1.0, 0.12, 0.08);
-          if (uStar > 2.5 && abs(abs(b.x) - 0.4) < 0.17) top = vec3(1.0, 0.63, 0.04);
-          c = vec4(b.y > 0.0 ? top : vec3(1.0), 1.0);
-          if (r > 0.8 || abs(b.y) < 0.13 || r < 0.42) c = INK;
-          if (r < 0.27) c = vec4(1.0);
-        } else if (p.x > 0.24 && p.y > 0.035 && p.y < 0.255) {
-          c = vec4(INK.rgb, 0.92);
-          float x = (p.x - 0.285) / 0.79;
-          if (x > 0.0 && x < 1.0) {
-            float total = max(1.0, uHp + uShield);
-            if (p.y > 0.115 && p.y < 0.23) {
-              if (x * total < uHp) c = vec4(uColor, 1.0);
-              else if (x * total < uHp + uShield) c = vec4(0.8, 0.85, 0.85, 1.0);
-            } else if (p.y > 0.055 && p.y < 0.1 && x < uMana) c = vec4(0.12, 0.5, 0.95, 1.0);
-          }
-        } else if (p.y > 0.27 && p.x > 0.29) {
-          float i = floor((p.x - 0.29) / 0.19);
-          vec2 q = vec2(p.x - 0.29 - i * 0.19, p.y - 0.27) / 0.165;
-          if (i < uItems && q.x < 1.0 && q.y < 1.0) {
-            int n = int(i);
-            vec3 one = n == 0 ? uA[0] : n == 1 ? uA[1] : uA[2];
-            vec3 two = n == 0 ? uB[0] : n == 1 ? uB[1] : uB[2];
-            bool rim = min(min(q.x, q.y), min(1.0 - q.x, 1.0 - q.y)) < 0.14;
-            c = rim ? INK : vec4(q.y > q.x ? one : two, 1.0);
+        vec4 at = projectionMatrix * modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+        vec2 mid = floor((at.xy / at.w * 0.5 + 0.5) * uScreen + 0.5);
+        // 막대 몸통의 왼쪽 위가 (0, 0) 이고 아래로 갈수록 y 가 커진다.
+        vPx = vec2(${pick((s) => s.area[0])}, ${pick((s) => s.area[1])}) + vec2(position.x + 0.5, 0.5 - position.y) * vec2(${pick((s) => s.area[2])}, ${pick((s) => s.area[3])});
+        vec2 px = mid + vec2(vPx.x - ${pick((s) => Math.floor(s.w / 2))}, ${pick((s) => s.rise)} - vPx.y) * uScale;
+        gl_Position = vec4(px / uScreen * 2.0 - 1.0, 0.0, 1.0);
+      }`,
+    fragmentShader: `
+      varying vec2 vPx;
+      uniform bool uLarge;
+      uniform sampler2D uArt;
+      uniform float uHp, uShield, uMana, uMaxHp;
+      float near(float v) { return floor(v + 0.5); }
+      void main() {
+        vec2 p = floor(vPx);
+        vec2 cell = p - vec2(${pick((s) => s.area[0])}, ${pick((s) => s.area[1])});
+        vec4 c = texelFetch(uArt, ivec2(cell) + ivec2(0, uLarge ? ${SMALL.area[3]} : 0), 0);
+        if (c.a < 0.5) {
+          float line = ${pick((s) => s.line)}, hp = ${pick((s) => s.hp)};
+          vec2 size = vec2(${pick((s) => s.w)}, ${pick((s) => s.h)});
+          if (p.x < 0.0 || p.y < 0.0 || p.x >= size.x || p.y >= size.y) discard;
+          c = vec4(${rgb(INK)}, 1.0);
+          float wide = size.x - 2.0 * line;
+          vec2 q = p - line;
+          if (q.x >= 0.0 && q.x < wide && q.y >= 0.0) {
+            if (q.y < hp) {
+              float whole = max(1.0, uHp + uShield);
+              float filled = max(near(wide * uHp / whole), uHp > 0.0 ? 1.0 : 0.0), kept = filled + near(wide * uShield / whole);
+              bool top = q.y < ${pick((s) => s.shine)};
+              c.rgb = q.x < filled ? (top ? ${rgb(FILL[side][1])} : ${rgb(FILL[side][0])})
+                : q.x < kept ? (top ? vec3(1.0) : ${rgb('#d8dce6')})
+                : ${rgb('#2f3340')};
+              // shortcut: 줄 사이는 2px 보다 좁아지지 않는다. 체력 6000(1080p 는 8850)을 넘는 4·5코스트 3성은 줄 수가 실제보다 적다. 구분이 필요하면 큰 줄을 따로 둔다.
+              float total = uMaxHp * whole, gap = max(2.0, wide * ${HP_PER_LINE}.0 / total), k = near(q.x / gap);
+              if (k >= 1.0 && k * ${HP_PER_LINE}.0 < total && near(k * gap) == q.x) c.rgb = ${rgb(INK)};
+            } else if (q.y > hp && q.y <= hp + ${pick((s) => s.mana)}) c.rgb = q.x < near(wide * uMana) ? ${rgb('#3c9cff')} : ${rgb('#222a44')};
           }
         }
-        if (c.a < 0.01) discard;
-        gl_FragColor = c;
+        gl_FragColor = vec4(c.rgb, 1.0);
         #include <colorspace_fragment>
       }`,
   })
-}
 
 interface Props {
   view: UnitView
   /** 전투 시계(초). 없으면 준비 화면이다. */
   now?: () => number
   selected?: boolean
+  /** 발밑을 밝힌다. */
+  lit?: boolean
   onPointerDown?: (e: ThreeEvent<PointerEvent>) => void
   /** 마우스가 올라오면 true, 벗어나면 false */
   onHover?: (on: boolean) => void
 }
 
-export function UnitSprite({ view, now, selected = false, onPointerDown, onHover }: Props) {
+export function UnitSprite({ view, now, selected = false, lit = false, onPointerDown, onHover }: Props) {
   const root = useRef<THREE.Group>(null)
   const body = useRef<THREE.Mesh>(null)
   const bar = useRef<THREE.Mesh>(null)
   const icon = useRef<THREE.Mesh>(null)
   const ring = useRef<THREE.Mesh>(null)
+  const spot = useRef<THREE.Mesh>(null)
   const { defId, star, side, items } = view
   const def = unitDef(defId)
   const sheet = sheetOf(defId, star)
   const dot = unitSize(sheet, sizeOf(def, star))
   const cell = useRef({} as Cell)
   const air = useRef(0)
+  const looks = useRef({} as Look)
 
-  const { geometry, material, bars, glow } = useMemo(() => {
+  // 진화하는 동안 번갈아 보일 옛 모습
+  const past = Math.max(1, star - 1) as Star
+  const pastSheet = sheetOf(defId, past)
+  const pastDot = unitSize(pastSheet, sizeOf(def, past))
+
+  const { geometry, material, bars, glow, white } = useMemo(() => {
     const geometry = cellGeometry()
-    const glow = { value: 0 }
+    const [glow, white] = [{ value: 0 }, { value: 0 }]
     setCell(geometry, frameAt(sheet, 'idle', 0, 0), sheet, dot)
     return {
       geometry,
       glow,
-      material: glowing(new THREE.MeshBasicMaterial({ map: textureOf(def.dex[star - 1]), alphaTest: 0.5, alphaToCoverage: true }), glow),
-      bars: barMaterial(side === 'a' ? '#2fa84f' : ENEMY, star, items),
+      white,
+      material: glowing(new THREE.MeshBasicMaterial({ map: textureOf(def.dex[star - 1]), alphaTest: 0.5, alphaToCoverage: true }), glow, white),
+      bars: barMaterial(side, star, items),
     }
   }, [def, sheet, dot, star, side, items])
   useEffect(
@@ -174,17 +240,23 @@ export function UnitSprite({ view, now, selected = false, onPointerDown, onHover
     [geometry, material, bars],
   )
 
-  useFrame(({ clock }, dt) => {
+  useFrame(({ clock, gl }, dt) => {
     const [g, m, b, i] = [root.current, body.current, bar.current, icon.current]
     if (!g || !m || !b || !i) return
     const time = now?.() ?? clock.elapsedTime
     const t = time - view.animFrom / CONFIG.tickRate
     const c = cell.current
     const [x, y, flip] = [c.x, c.y, c.flip]
-    if (calm.matches) frameAt(sheet, 'idle', view.dir, 0, c)
+    const look = view.evolving === undefined ? null : evolveLook(view.evolving, looks.current)
+    const old = !!look?.old
+    const form = old ? pastSheet : sheet
+    const map = textureOf(def.dex[(old ? past : star) - 1])
+    if (calm.matches) frameAt(form, 'idle', view.dir, 0, c)
     // 되풀이되는 동작은 전체 시계를 따른다. 칸마다 걸음이 처음으로 돌아가지 않고, 나란히 선 유닛이 똑같이 숨 쉬지 않는다.
-    else frameAt(sheet, view.anim, view.dir, view.anim === 'idle' || view.anim === 'walk' ? time + 60 + view.id * 0.37 : t, c)
-    if (c.x !== x || c.y !== y || c.flip !== flip) setCell(geometry, c, sheet, dot)
+    else frameAt(form, view.anim, view.dir, view.anim === 'idle' || view.anim === 'walk' ? time + 60 + view.id * 0.37 : t, c)
+    if (c.x !== x || c.y !== y || c.flip !== flip || material.map !== map) setCell(geometry, c, form, old ? pastDot : dot)
+    material.map = map
+    white.value = look?.white ?? 0
     const fade = view.anim === 'faint' ? Math.max(0, 1 - t / 0.45) : 1
     // 볼에 가까울수록 가늘고 길게 빨려 들어간다.
     const drawn = Math.min(1, view.out / 0.75)
@@ -192,7 +264,7 @@ export function UnitSprite({ view, now, selected = false, onPointerDown, onHover
     glow.value = Math.min(1, (1 - view.out) * 4)
     g.visible = fade > 0 && drawn > 0
     g.position.set(view.x, 0, view.z)
-    const s = view.scale * fade
+    const s = view.scale * fade * (look?.grow ?? 1)
     const lift = sceneOf(view)?.jump && view.statuses.has('invuln') ? JUMP : 0
     air.current += (lift - air.current) * (calm.matches ? 1 : Math.min(1, dt * 9))
     m.scale.set(s * drawn * drawn, s * Math.sqrt(drawn), s)
@@ -204,13 +276,24 @@ export function UnitSprite({ view, now, selected = false, onPointerDown, onHover
     )
     // 뛰어들어 때리는 동안에는 몸이 떠나므로 발밑 표시를 감춘다. 빈 땅에 표시만 남지 않게.
     if (ring.current) ring.current.visible = view.anim !== 'attack' && view.alive && whole
-    const above = sheet.tall * dot * s + 0.22
-    b.position.set(0, air.current + 0.06 + above * Math.cos(CAMERA_TILT), 0.3 - above * Math.sin(CAMERA_TILT))
-    b.visible = view.alive && whole
+    if (spot.current) {
+      spot.current.visible = view.alive && whole
+      spotMaterial.opacity = calm.matches ? 0.9 : 0.75 + 0.25 * Math.sin(clock.elapsedTime * 6)
+    }
+    // 몸과 같은 거리에, 서 있는 그림의 한가운데 위에 둔다. 공격하는 동안에도 흔들리지 않는다.
+    const above = sheet.tall * dot * s
+    b.position.set(
+      (view.dir > 4 ? -sheet.mid[8 - view.dir] : sheet.mid[view.dir]) * dot * s,
+      air.current + 0.06 + FLOAT * Math.sin(CAMERA_TILT) + above * Math.cos(CAMERA_TILT),
+      0.3 + FLOAT * Math.cos(CAMERA_TILT) - above * Math.sin(CAMERA_TILT),
+    )
+    fitBars(gl)
+    b.visible = view.alive && whole && (view.evolving ?? EVOLVE.burst) >= EVOLVE.burst
     const status = STATUS_ORDER.find((s) => view.statuses.has(s))
     i.visible = !!status
     if (status) i.material = statusMaterial(status)
     const u = bars.uniforms
+    u.uMaxHp.value = view.maxHp
     u.uHp.value = view.hp / view.maxHp
     u.uShield.value = view.shield / view.maxHp
     u.uMana.value = view.mana / skillOf(view).mana
@@ -229,6 +312,7 @@ export function UnitSprite({ view, now, selected = false, onPointerDown, onHover
   return (
     <group ref={root}>
       <mesh geometry={shadow} material={shadowMaterial} position-y={0.03} />
+      {lit && <mesh ref={spot} geometry={spotGeometry} material={spotMaterial} position-y={0.035} />}
       {/* 작은 포켓몬도 쉽게 잡히게 칸 전체를 누를 수 있다. */}
       <mesh geometry={grip} position-y={0.02} visible={false} raycast={now ? hitRing : hitSpot} {...pointer} />
       {(now || selected) && (

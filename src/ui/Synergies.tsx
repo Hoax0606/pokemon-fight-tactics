@@ -6,8 +6,12 @@ import { countTypes, tierOf } from '../game/synergy'
 import type { TypeId, Unit } from '../game/types'
 import { Portrait, TypeIcon } from './bits'
 
-export function Synergies({ units }: { units: Unit[] }) {
-  const [open, setOpen] = useState<TypeId | null>(null)
+export function Synergies({ units, onPoint }: { units: Unit[]; onPoint: (type: TypeId | null) => void }) {
+  const [open, setShown] = useState<TypeId | null>(null)
+  const setOpen = (type: TypeId | null) => {
+    setShown(type)
+    onPoint(type)
+  }
   const rows = (Object.entries(countTypes(units)) as [TypeId, number][])
     .map(([type, count]) => ({ type, count, tier: tierOf(type, count) }))
     .sort((a, b) => b.tier - a.tier || b.count - a.count)

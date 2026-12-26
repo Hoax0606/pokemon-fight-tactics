@@ -15,6 +15,8 @@ export interface Sheet {
   size: [number, number]
   /** 앞을 보고 선 키(px) */
   tall: number
+  /** 방향마다 몸 가운데에서 그림 한가운데까지(px). 꼬리나 날개로 치우친 만큼이다. */
+  mid: number[]
   idle: Clip
   walk: Clip
   attack: Clip

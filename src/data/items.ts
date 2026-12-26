@@ -8,7 +8,7 @@ export const VITAMIN_STATS: Record<VitaminId, number> = {
   atk: 10,
   def: 12,
   spAtk: 20,
-  spDef: 65,
+  spDef: 80,
   atkSpeed: 0.08,
   mana: 20,
 }

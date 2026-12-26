@@ -70,14 +70,14 @@ export const CONFIG = {
 }
 
 const OPENING: RoundKind[] = ['wild', 'wild', 'wild']
-const CYCLE: RoundKind[] = ['pvp', 'pvp', 'item', 'pvp', 'pvp', 'wild']
+const CYCLE: RoundKind[] = ['pvp', 'pvp', 'pvp', 'item', 'pvp', 'pvp', 'wild']
 
 /** round는 1부터 센다. */
 export function roundKind(round: number): RoundKind {
   return OPENING[round - 1] ?? CYCLE[(round - 1 - OPENING.length) % CYCLE.length]
 }
 
-/** 처음 야생 3라운드는 0, 이후 6라운드마다 1씩 는다. */
+/** 처음 야생 3라운드는 0, 이후 7라운드마다 1씩 는다. */
 export function cycle(round: number): number {
   return round <= OPENING.length ? 0 : Math.floor((round - 1 - OPENING.length) / CYCLE.length) + 1
 }

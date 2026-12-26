@@ -129,6 +129,9 @@ export interface Skill {
   steps: SkillStep[]
 }
 
+/** 방어형, 근접 공격형, 원거리 */
+export type Role = 'tank' | 'fighter' | 'ranged'
+
 export interface UnitDef {
   /** 3성일 때 skill 대신 쓰는 강화된 기술. 5코스트에만 있다 */
   ultimate?: Skill
@@ -139,6 +142,7 @@ export interface UnitDef {
   dex: [string, string, string]
   types: TypeId[]
   cost: Cost
+  role: Role
   stats: Stats
   skill: Skill
 }
@@ -175,7 +179,8 @@ export interface Player {
   removers?: number
   /** 사람의 지난 결과. foe가 null이면 야생 */
   history?: { round: number; foe: number | null; won: boolean }[]
-  lastOpponent: number | null
+  /** 싸운 상대. 마지막이 가장 최근이다. */
+  met?: number[]
   place: number | null
 }
 

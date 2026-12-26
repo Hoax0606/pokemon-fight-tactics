@@ -14,12 +14,12 @@ test('등장 확률은 레벨마다 합이 100이다', () => {
   expect(CONFIG.xpToNext).toHaveLength(CONFIG.maxLevel - 1)
 })
 
-test('라운드 순서는 야생 3번 뒤 대전 2, 아이템, 대전 2, 야생을 반복한다', () => {
-  expect(Array.from({ length: 9 }, (_, i) => roundKind(i + 1))).toEqual([
-    'wild', 'wild', 'wild', 'pvp', 'pvp', 'item', 'pvp', 'pvp', 'wild',
+test('라운드 순서는 야생 3번 뒤 대전 3, 아이템, 대전 2, 야생을 반복한다', () => {
+  expect(Array.from({ length: 10 }, (_, i) => roundKind(i + 1))).toEqual([
+    'wild', 'wild', 'wild', 'pvp', 'pvp', 'pvp', 'item', 'pvp', 'pvp', 'wild',
   ])
-  expect(roundKind(15)).toBe('wild')
-  expect([1, 3, 4, 9, 10, 16].map(cycle)).toEqual([0, 0, 1, 1, 2, 3])
+  expect(roundKind(17)).toBe('wild')
+  expect([1, 3, 4, 10, 11, 18].map(cycle)).toEqual([0, 0, 1, 1, 2, 3])
 })
 
 test('시너지는 18종이고 단계가 기획과 같다', () => {
@@ -102,14 +102,14 @@ test('야생 팀은 겹치지 않는 칸에 서고 점점 강해진다', () => {
 
 test('야생은 라운드마다 한 가지만 나오고, 시즌 1에 없는 포켓몬이다', () => {
   const season = new Set(UNITS.flatMap((u) => u.dex))
-  const seen = [1, 9, 15, 21, 27, 33, 39, 45].map((round) => {
+  const seen = [1, 10, 17, 24, 31, 38, 45, 52].map((round) => {
     const ids = new Set(wildTeam(round).map((u) => u.defId))
     expect(ids.size, `${round}`).toBe(1)
     return [...ids][0]
   })
   expect(new Set(seen).size).toBe(8)
   for (const u of WILDS) for (const dex of u.dex) expect(season.has(dex), u.names[0]).toBe(false)
-  expect(wildTeam(51)).toEqual(wildTeam(45))
+  expect(wildTeam(59)).toEqual(wildTeam(52))
 })
 
 test('초상화가 있는 포켓몬은 모두 그림판에서 서로 다른 칸을 쓴다', () => {
@@ -122,4 +122,16 @@ test('초상화 제작자도 적는다', () => {
   const rattata = CREDITS.find((c) => c.defId === 'rattata')!
   expect(rattata.authors.length).toBeGreaterThan(1)
   expect(rattata.license).toContain('원작 게임 그림')
+})
+
+test('방어형은 같은 코스트의 근접 공격형보다, 근접 공격형은 원거리보다 단단하다', () => {
+  for (const cost of [1, 2, 3, 4, 5]) {
+    const of = (role: string) => UNITS.filter((u) => u.cost === cost && u.role === role).map((u) => u.stats)
+    const [tank, fighter, ranged] = [of('tank'), of('fighter'), of('ranged')]
+    for (const xs of [tank, fighter, ranged]) expect(xs.length, `${cost}코스트`).toBeGreaterThan(0)
+    for (const [hard, soft] of [[tank, fighter], [fighter, ranged]])
+      for (const key of ['hp', 'def', 'spDef'] as const)
+        expect(Math.min(...hard.map((x) => x[key])), `${cost} ${key}`).toBeGreaterThan(Math.max(...soft.map((x) => x[key])))
+  }
+  expect(UNITS.every((u) => (u.role === 'ranged') === (u.stats.range > 1))).toBe(true)
 })

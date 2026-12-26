@@ -10,17 +10,39 @@ await load(team)
 await step('뒤 유닛', async () => {
   // 화면을 훑으며 고른 유닛이 바뀌는 지점을 찾는다: 뒤 유닛의 배 부분
   const picks = []
-  for (const y of [302, 288, 272]) { await p.keyboard.press('Escape'); await p.mouse.click(622, y); await p.waitForTimeout(90); picks.push(await p.locator('.info').innerText()) }
+  for (const y of [302, 288, 272]) { await p.keyboard.press('Escape'); await p.mouse.click(622, y, { button: 'right' }); await p.waitForTimeout(90); picks.push(await p.locator('.info').innerText()) }
   ok('뒤 유닛 선택 ' + picks.map((t) => t.split('\n')[0]).join('/'), picks.filter((t) => t.startsWith('불꽃숭이')).length >= 2)
   await shot(p, 'regress-units')
 })
 const inStage = () => p.evaluate(() => { const r = document.querySelector('.info').getBoundingClientRect(), s = document.querySelector('.stage').getBoundingClientRect(); return r.height > 0 && r.top >= s.top && r.bottom <= s.bottom && r.left >= 0 && r.right <= innerWidth })
 await step('툴팁', async () => {
   await p.keyboard.press('Escape'); await p.mouse.move(640, 80); await p.waitForTimeout(150)
-  ok('빈 땅에서는 툴팁 없음', !(await p.locator('.info').isVisible()))
   await p.mouse.move(622, 300); await p.waitForTimeout(150)
+  ok('올리기만 하면 창이 안 열림', !(await p.locator('.info').isVisible()))
+  await p.mouse.click(622, 300, { button: 'right' }); await p.waitForTimeout(150)
   const text = await p.locator('.info').innerText()
-  ok('올리기만 해도 기술과 아이템이 보인다', text.includes('플레어드라이브') && /물리 피해 \d+/.test(text) && !/[{}]/.test(text) && text.includes('맥스업') && (await inStage()))
+  ok('우클릭하면 기술과 아이템 아이콘이 보인다', text.includes('플레어드라이브') && /물리 피해 \d+/.test(text) && !/[{}]/.test(text) && !text.includes('맥스업') && (await p.locator('.info footer li button').count()) > 0 && (await inStage()))
+  await p.locator('.info footer li button').first().click({ timeout: 800 })
+  ok('아이템 아이콘을 누르면 설명이 보인다', (await p.locator('.info .detail').innerText()).includes('맥스업') && (await inStage()))
+  await p.locator('.info .types button').first().click(); ok('타입을 누르면 시너지 설명, 아이템 줄은 안 잘림', (await p.locator('.info .detail').innerText()).includes('불꽃') && (await p.evaluate(() => document.querySelector('.info footer').getBoundingClientRect().bottom <= document.querySelector('.info').getBoundingClientRect().bottom)))
+  await p.mouse.click(640, 80); await p.waitForTimeout(100); ok('바깥을 누르면 닫힘', !(await p.locator('.info').isVisible()))
+  const count = async () => (await save()).players[0].units.length, had = await count()
+  await p.mouse.click(622, 300, { button: 'right' }); await p.locator('.info .close').click(); await p.mouse.move(640, 80); await p.waitForTimeout(100); await p.keyboard.press('KeyE'); await p.waitForTimeout(200); ok('창을 닫은 뒤 E 를 눌러도 안 팔림', (await count()) === had)
+  const where = async () => (await save()).players[0].units.find((u) => u.uid === 900).pos.zone
+  await p.mouse.move(622, 300); await p.waitForTimeout(150); await p.keyboard.press('KeyW'); await p.waitForTimeout(250); ok('W 로 벤치에 내림', (await where()) === 'bench')
+  await p.mouse.move(382, 540); await p.waitForTimeout(150); await p.keyboard.press('KeyW'); await p.waitForTimeout(250); ok('W 로 보드에 올림', (await where()) === 'board')
+  ok('다음 상대 후보가 표시됨', (await p.locator('.next-mark').count()) > 0)
+  await p.locator('.items [data-item="0"]').click({ button: 'right' }); await p.waitForTimeout(120)
+  ok('아이템 우클릭은 화면 안에 조합표 7줄을 띄움', (await p.locator('.recipes li').count()) === 7 && (await p.evaluate(() => { const r = document.querySelector('.recipes').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight })))
+  await p.keyboard.press('Escape'); await p.waitForTimeout(100); ok('Esc 로 조합표 닫힘', (await p.locator('.recipes').count()) === 0)
+  await p.keyboard.press('KeyT'); await p.waitForTimeout(150); const pool = p.locator('.plan-pool button')
+  ok('T 로 팀 짜기, 63마리', (await pool.count()) === 63)
+  for (let i = 0; i < 11; i++) await pool.nth(i).click({ force: true })
+  ok('팀은 열 마리까지', (await p.locator('.plan-team button').count()) === 10)
+  await p.keyboard.press('Escape'); await p.waitForTimeout(150)
+  ok('짜 둔 팀이 저장되고 상점 카드에 표시됨', await p.evaluate(() => { const team = JSON.parse(localStorage['pft:plans']).teams[0]; const shop = JSON.parse(localStorage['pft:match']).players[0].shop; return team.length === 10 && document.querySelectorAll('.plan-mark').length === shop.filter((id) => team.includes(id)).length }))
+  await p.keyboard.press('KeyR'); await p.waitForTimeout(1200); ok('R 로 다음 사람', (await p.locator('.banner').innerText()).includes('의 보드')); await p.keyboard.press('KeyQ'); await p.waitForTimeout(1200)
+  await load(team)
 })
 await step('키보드 선택', async () => { await p.keyboard.press('Escape'); await p.getByRole('button', { name: /꼬부기.*보드/ }).focus({ timeout: 800 }); await p.keyboard.press('Enter'); await p.waitForTimeout(100); ok('키보드로 유닛 선택', (await p.locator('.info h2').innerText()).startsWith('꼬부기')) })
 await step('끌어서 판매', async () => {
@@ -52,11 +74,11 @@ await step('두 번 Enter', async () => {
   // 유닛이 움직여 빗나갈 수 있으므로 몇 번 되풀이한다.
   for (let n = 0; n < 4; n++) {
     let hit = false
-    for (let y = 230; y < 420 && !hit; y += 18) for (let x = 460; x < 820 && !hit; x += 24) { await p.mouse.move(x, y); hit = await p.locator('.info').isVisible() }
-    await p.mouse.down(); await p.mouse.up(); await p.mouse.move(640, 60); await p.waitForTimeout(100)
+    for (let y = 230; y < 420 && !hit; y += 18) for (let x = 460; x < 820 && !hit; x += 24) { await p.mouse.click(x, y, { button: 'right' }); hit = await p.locator('.info').isVisible() }
+    await p.mouse.move(640, 60); await p.waitForTimeout(100)
     if (await p.locator('.info').isVisible()) break
   }
-  ok('전투 중 누른 유닛의 툴팁이 고정됨', (await p.locator('.info').isVisible()) && (await p.locator('.topbar').innerText()).includes('전투 중'))
+  ok('전투 중 우클릭한 유닛의 창이 열려 있음', (await p.locator('.info').isVisible()) && (await p.locator('.topbar').innerText()).includes('전투 중'))
   await p.locator('.timer').waitFor({ timeout: 50000 }); await p.waitForTimeout(150); ok('구경 뒤 내 보드로 복귀', (await p.locator('.banner').innerText()).includes('배치'))
   ok('전투가 끝나도 기록이 남음', await p.locator('.meter li').count())
   ok('알림 영역 항상 있음', await p.evaluate(() => getComputedStyle(document.querySelector('.toast')).display !== 'none'))
@@ -105,7 +127,7 @@ await step('판에 들어가는 화면', async () => {
   ok('여덟 명이 나옴', (await q.locator('.versus li').count()) === 8 && (await q.locator('.versus .portrait').count()) === 8)
   await q.waitForTimeout(1500); await q.keyboard.press('d'); await q.keyboard.press('f')
   ok('로딩 중에는 단축키가 안 먹음', (await me()) === before && (await q.locator('.versus[data-leaving=false]').count()) === 1)
-  ok('내 준비가 끝남', (await q.locator('.versus [data-set=true]').count()) === 8)
+  ok('로딩 바가 차고, 보드가 준비되면 알림', (await q.locator('.fill i').evaluate((e) => e.getBoundingClientRect().width / e.parentElement.clientWidth)) > 0.3 && (await q.locator('.versus [role=status]').innerText()) === '곧 시작합니다')
   await q.waitForSelector('.versus', { state: 'detached' }); const left = await q.locator('.progress').innerText()
   ok(`준비 시간은 로딩이 끝난 뒤부터 (${left.replace(/\s+/g, ' ')})`, /\b(30|29)\b/.test(left)); await q.close()
 })

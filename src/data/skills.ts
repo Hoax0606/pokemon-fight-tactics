@@ -32,8 +32,8 @@ export const SKILLS: Record<string, Skill> = {
   },
   bellossom: {
     name: '기가드레인', mana: 70,
-    text: '가까운 적 2마리에게 특수 피해 {s110}. 입힌 피해의 절반만큼 자신 회복',
-    steps: [{ aim: 'near', n: 2, special: 110, drain: 0.5 }],
+    text: '가까운 적 2마리에게 특수 피해 {s95}. 입힌 피해의 절반만큼 자신 회복',
+    steps: [{ aim: 'near', n: 2, special: 95, drain: 0.5 }],
   },
   nihilego: {
     name: '베놈쇼크', mana: 60,
@@ -62,8 +62,8 @@ export const SKILLS: Record<string, Skill> = {
   },
   golurk: {
     name: '헤비봄버', mana: 80,
-    text: '대상에게 자신의 최대 체력 18%만큼 물리 피해. 자신에게 {s110} 보호막',
-    steps: [{ aim: 'target', ofMaxHp: 0.18 }, { aim: 'self', shield: 110 }],
+    text: '대상에게 자신의 최대 체력 16%만큼 물리 피해. 자신에게 {s110} 보호막',
+    steps: [{ aim: 'target', ofMaxHp: 0.16 }, { aim: 'self', shield: 110 }],
   },
   lucario: {
     name: '파동탄', mana: 60,
@@ -77,8 +77,8 @@ export const SKILLS: Record<string, Skill> = {
   },
   medicham: {
     name: '무릎차기', mana: 70,
-    text: '대상에게 물리 피해 {p480}. 쓰러뜨리지 못하면 자신도 최대 체력 10%를 잃음',
-    steps: [{ aim: 'target', physical: 480, recoilOnFail: 0.1 }],
+    text: '대상에게 물리 피해 {p540}. 쓰러뜨리지 못하면 자신도 최대 체력 5%를 잃음',
+    steps: [{ aim: 'target', physical: 540, recoilOnFail: 0.05 }],
   },
   tinkaton: {
     name: '거대해머', mana: 100,
@@ -107,8 +107,8 @@ export const SKILLS: Record<string, Skill> = {
   },
   chatot: {
     name: '수다', mana: 80,
-    text: '대상과 주변 1칸의 적에게 특수 피해 {s110}, 1초 기절',
-    steps: [{ aim: 'splash', special: 110, status: { name: 'stun', secs: 1 } }],
+    text: '대상과 주변 1칸의 적에게 특수 피해 {s100}, 1초 기절',
+    steps: [{ aim: 'splash', special: 100, status: { name: 'stun', secs: 1 } }],
   },
   'porygon-z': {
     name: '트라이어택', mana: 70,
@@ -120,8 +120,8 @@ export const SKILLS: Record<string, Skill> = {
   },
   sableye: {
     name: '속이기', mana: 60,
-    text: '대상에게 물리 피해 {p150}, 1.5초 기절',
-    steps: [{ aim: 'target', physical: 150, status: { name: 'stun', secs: 1.5 } }],
+    text: '대상에게 물리 피해 {p180}, 1.5초 기절',
+    steps: [{ aim: 'target', physical: 180, status: { name: 'stun', secs: 1.5 } }],
   },
   aurorus: {
     name: '얼어붙은바람', mana: 80,
@@ -180,13 +180,13 @@ export const SKILLS: Record<string, Skill> = {
   },
   blastoise: {
     name: '껍질에숨기', mana: 80,
-    text: '자신에게 {s270} 보호막, 4초간 방어 +30',
-    steps: [{ aim: 'self', shield: 270, mods: [{ stat: 'def', add: 30, secs: 4 }] }],
+    text: '자신에게 {s320} 보호막, 4초간 방어 +30',
+    steps: [{ aim: 'self', shield: 320, mods: [{ stat: 'def', add: 30, secs: 4 }] }],
   },
   pelipper: {
     name: '순풍', mana: 60,
-    text: '4초간 아군 전체의 공격 속도 +30%',
-    steps: [{ aim: 'allies', mods: [{ stat: 'atkSpeed', mult: 0.3, secs: 4 }] }],
+    text: '4초간 아군 전체의 공격 속도 +25%',
+    steps: [{ aim: 'allies', mods: [{ stat: 'atkSpeed', mult: 0.25, secs: 4 }] }],
   },
   centiskorch: {
     name: '불꽃채찍', mana: 60,
@@ -213,10 +213,10 @@ export const SKILLS: Record<string, Skill> = {
   },
   magearna: {
     name: '도우미', mana: 60,
-    text: '가장 센 아군 2마리의 공격 · 특수공격 +50%, 5초',
+    text: '가장 센 아군 2마리의 공격 · 특수공격 +60%, 5초',
     steps: [{
       aim: 'strongAllies', n: 2,
-      mods: [{ stat: 'atk', mult: 0.5, secs: 5 }, { stat: 'spAtk', mult: 0.5, secs: 5 }],
+      mods: [{ stat: 'atk', mult: 0.6, secs: 5 }, { stat: 'spAtk', mult: 0.6, secs: 5 }],
     }],
   },
   volcarona: {
@@ -255,8 +255,8 @@ export const SKILLS: Record<string, Skill> = {
   },
   slowbro: {
     name: '게으름피우기', mana: 70,
-    text: '3초에 걸쳐 자신의 체력 {s300} 회복',
-    steps: [{ aim: 'self', heal: 300 / 3, repeat: { times: 3, secs: 1 } }],
+    text: '3초에 걸쳐 자신의 체력 {s390} 회복',
+    steps: [{ aim: 'self', heal: 390 / 3, repeat: { times: 3, secs: 1 } }],
   },
   venusaur: {
     name: '씨뿌리기', mana: 70,
@@ -274,8 +274,8 @@ export const SKILLS: Record<string, Skill> = {
   },
   sylveon: {
     name: '희망사항', mana: 80,
-    text: '2초 뒤 가장 다친 아군 3마리의 체력 {s150} 회복, {s70} 보호막',
-    steps: [{ aim: 'lowAllies', n: 3, heal: 150, shield: 70, delay: 2, late: true }],
+    text: '2초 뒤 가장 다친 아군 3마리의 체력 {s135} 회복, {s60} 보호막',
+    steps: [{ aim: 'lowAllies', n: 3, heal: 135, shield: 60, delay: 2, late: true }],
   },
   mimikyu: {
     name: '치근거리기', mana: 70,

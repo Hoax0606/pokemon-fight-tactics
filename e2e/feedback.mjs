@@ -8,7 +8,7 @@ const HEAD = `const me=s.players[0];s.nextUid=5000;const ids=Object.keys(s.pool)
 await menu(p, 'AI 대전'); await p.waitForSelector('canvas'); await p.waitForTimeout(800)
 await step('야생', async () => {
   ok('시작할 때 한 마리', (await save()).players[0].units.length === 1)
-  await p.mouse.move(656, 258); await p.waitForTimeout(150); const t = await p.locator('.info').innerText()
+  await p.mouse.click(656, 258, { button: 'right' }); await p.waitForTimeout(150); const t = await p.locator('.info').innerText()
   ok('싸우기 전에 꼬렛이 서 있고 설명이 뜸', t.includes('꼬렛') && t.includes('상대')); await p.keyboard.press('KeyE'); await p.mouse.move(640, 90)
 })
 await load(`s=>{${HEAD}s.round=4;me.level=4;me.xp=0;me.gold=44;me.streak=-5;me.removers=1;me.items=['hp','atk'];me.units=[u(900,0,2,B(0,3)),u(901,4,2,S(0)),u(902,4,1,S(1)),u(903,4,1,S(2)),u(904,9,3,S(3))];me.shop=[ids[4],ids[2],ids[20],ids[30],ids[50]]}`)
@@ -17,7 +17,7 @@ await step('상점', async () => {
   ok('카드가 상점 안에 들어가고 화면이 안 밀림', await p.evaluate(() => { const end = document.querySelector('.shop').getBoundingClientRect().bottom; return end === innerHeight && document.querySelector('.game').scrollTop === 0 && [...document.querySelectorAll('.card, .shop-side .btn')].every((e) => e.getBoundingClientRect().bottom <= end - 3) })); await shot(p, 'fb-shop')
   const says = await card.getAttribute('aria-label'); ok(`2성 하나와 1성 둘은 보유 5: ${says}`, says.includes('보유 5') && says.includes('사면 2성')); ok('사면 2성이라 별 두 개', (await card.locator('.stars svg').count()) === 2)
   ok('타입 그림이 다 나옴', await p.evaluate(() => { const all = [...document.querySelectorAll('.type-icon')]; return all.length > 5 && all.every((i) => i.naturalWidth > 0) }))
-  const tip = await p.locator('.card-tip').innerText(); ok('살 포켓몬의 설명', tip.includes('갈모매') && tip.includes('공속') && !/[{}]/.test(tip))
+  const tip = await p.locator('.card-tip').innerText(); ok('살 포켓몬의 설명', tip.includes('갈모매') && tip.includes('기력') && !/[{}]/.test(tip))
   await p.locator('.gold').hover(); ok('골드에 이자 설명', (await p.locator('.gold .tip').innerText()).includes('이자 +4') && (await p.locator('.gold .tip').isVisible()))
   await p.mouse.move(349, 345); await p.waitForTimeout(300); await shot(p, 'fb-interest'); ok('받침대에 이자 설명', (await p.locator('.interest-tip').innerText().catch(() => '')).includes('나 · 이자 +4')); await p.mouse.move(640, 60); await p.waitForTimeout(80); ok('벗어나면 닫힘', !(await p.locator('.interest-tip').count()))
   await p.locator('.streak').hover(); ok('연패 설명', (await p.locator('.streak .tip').innerText()).includes('5연패 +2'))
@@ -37,10 +37,10 @@ await step('레벨 업', async () => { for (let i = 0; i < 3; i++) await p.keybo
 await step('상대 맵으로 가기', async () => {
   let away = false
   for (let rng = 1; rng < 9 && !away; rng++) {
-    await load(`s=>{${HEAD}s.round=10;s.rng=${rng};me.level=3;me.units=[0,1,2].map(i=>u(900+i,60,1,B(0,i*2)))}`)
+    await load(`s=>{${HEAD}s.round=11;s.rng=${rng};me.level=3;me.units=[0,1,2].map(i=>u(900+i,60,1,B(0,i*2)))}`)
     await p.getByRole('button', { name: '전투 시작' }).click(); away = await p.waitForSelector('.trip[data-shut=true]', { timeout: 1800 }).then(() => true, () => false)
   }
-  ok('볼이 화면을 덮고 옮겨 감', away); await p.locator('.fight-sign').waitFor({ timeout: 4000 }); ok('도착하면 배틀 시작과 누구 맵인지', /의 맵/.test(await p.locator('.banner').innerText()) && (await p.locator('.trip').getAttribute('data-shut')) === 'false'); await shot(p, 'fb-away')
+  ok('볼이 화면을 덮고 옮겨 감', away); await p.locator('.fight-sign').waitFor({ timeout: 4000 }); ok('도착하면 배틀 시작, 누구 맵인지는 적지 않음', !(await p.locator('.stage').innerText()).includes('맵') && (await p.locator('.trip').getAttribute('data-shut')) === 'false'); await shot(p, 'fb-away')
   ok('싸우기 전에는 30초', (await p.locator('.battle-timer').innerText()).startsWith('30')); await p.waitForTimeout(2500); ok('그다음 시계가 흐름', !(await p.locator('.battle-timer').innerText()).startsWith('30'))
 })
 await load(`s=>{${HEAD}s.round=4;me.level=3;me.gold=49;me.streak=0;me.items=[];me.units=[0,1,2].map(i=>u(900+i,60,3,B(0,i*2)))}`)
@@ -51,9 +51,9 @@ await step('승리 골드와 이자', async () => {
   await p.locator('.timer').waitFor({ timeout: 6000 }); const seen = await p.locator('.toast').innerText()
   ok(`${Date.now() - t}ms 뒤 이자가 들어오고 골드 알림은 없음`, seen === '' && (await gold()) > 55 && Date.now() - t > 1200)
 })
-await load(`s=>{${HEAD}s.round=6;me.items=[];me.offer=['hp','mana','def'];me.units=[u(900,0,2,B(0,3))]}`)
-await step('아이템 고르기', async () => { await shot(p, 'fb-offer'); await p.locator('.offer button').nth(1).click(); await p.waitForTimeout(100); ok('하나를 고름', (await save()).players[0].items.join() === 'mana' && !(await p.locator('.offer').count())); await p.getByRole('button', { name: '다음' }).click(); await p.locator('.timer').waitFor({ timeout: 3000 }) })
-await load(`s=>{${HEAD}s.round=7;me.level=3;me.gold=30;me.shop=[ids[0],ids[0],null,null,null];const w=(i,o)=>({...u(o+i,2,3,B(3,i*2)),items:['def+def','hp+hp','spDef+spDef']});me.units=[0,1,2].map(i=>w(i,900));for(const q of s.players.slice(1)){q.level=3;q.units=[0,1,2].map(i=>w(i,1000+q.id*20))}}`)
+await load(`s=>{${HEAD}s.round=7;me.items=[];me.offer=['hp','mana','def'];me.units=[u(900,0,2,B(0,3))]}`)
+await step('아이템 고르기', async () => { await shot(p, 'fb-offer'); await p.locator('.offer button').nth(1).click(); await p.waitForTimeout(100); ok('하나를 고름', (await save()).players[0].items.join() === 'mana' && !(await p.locator('.offer').count())); await p.getByRole('button', { name: '다음', exact: true }).click(); await p.locator('.timer').waitFor({ timeout: 3000 }) })
+await load(`s=>{${HEAD}s.round=8;me.level=3;me.gold=30;me.shop=[ids[0],ids[0],null,null,null];const w=(i,o)=>({...u(o+i,2,3,B(3,i*2)),items:['def+def','hp+hp','spDef+spDef']});me.units=[0,1,2].map(i=>w(i,900));for(const q of s.players.slice(1)){q.level=3;q.units=[0,1,2].map(i=>w(i,1000+q.id*20))}}`)
 await step('관전과 연장전', async () => {
   await p.getByRole('button', { name: /^물결/ }).click(); await p.waitForTimeout(600); await shot(p, 'fb-visit'); await p.getByRole('button', { name: '전투 시작' }).click(); await p.waitForTimeout(700)
   ok('전투가 시작되면 내 전투', (await p.locator('.banner').innerText()).startsWith('나'))

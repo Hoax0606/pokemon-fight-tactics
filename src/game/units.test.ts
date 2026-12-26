@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { CONFIG } from '../data/config'
 import { UNITS } from '../data/units'
 import type { Pos, Star, Unit } from './types'
-import { addUnit, moveUnit, sellPrice } from './units'
+import { addUnit, freeSpot, moveUnit, sellPrice } from './units'
 
 const [A, B] = UNITS.map((u) => u.id)
 const bench = (slot: number): Pos => ({ zone: 'bench', slot })
@@ -72,7 +72,18 @@ test('레벨보다 많이 배치하거나 범위 밖으로 옮길 수 없다', (
   expect(typeof moveUnit(units, 77, bench(3), 5)).toBe('string')
 })
 
-test('판매가는 코스트에 합쳐진 마릿수를 곱한다', () => {
-  const c3 = UNITS.find((u) => u.cost === 3)!.id
-  expect(([1, 2, 3] as Star[]).map((s) => sellPrice(unit(1, c3, bench(0), s)))).toEqual([3, 9, 27])
+test('판매가는 산 값 그대로이고, 2코스트부터는 별을 올리면 1골드가 깎인다', () => {
+  const prices = ([1, 2, 3, 4, 5] as const).map((c) => ([1, 2, 3] as Star[]).map((s) => sellPrice(unit(1, UNITS.find((u) => u.cost === c)!.id, bench(0), s))))
+  expect(prices).toEqual([[1, 3, 9], [2, 5, 17], [3, 8, 26], [4, 11, 35], [5, 14, 44]])
+})
+
+test('W: 벤치에서는 근거리는 앞줄, 원거리는 뒷줄의 첫 빈칸으로, 보드에서는 첫 빈 벤치 칸으로 간다', () => {
+  const near = UNITS.find((u) => u.stats.range === 1)!.id
+  const far = UNITS.find((u) => u.stats.range > 1)!.id
+  const units = [unit(1, near, bench(0)), unit(2, far, bench(1)), unit(3, A, board(0, 0)), unit(4, A, board(2, 2))]
+  expect(freeSpot(units, units[0])).toEqual(board(0, 1))
+  expect(freeSpot(units, units[1])).toEqual(board(CONFIG.boardRows - 1, 0))
+  expect(freeSpot(units, units[3])).toEqual(bench(2))
+  const full = Array.from({ length: CONFIG.benchSize }, (_, i) => unit(10 + i, A, bench(i)))
+  expect(freeSpot([...full, units[3]], units[3])).toBeUndefined()
 })

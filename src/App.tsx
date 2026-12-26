@@ -1,23 +1,25 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { type Stage, entranceOf } from './board/entrance'
 import type { Owner } from './board/Interest'
-import { roundKind } from './data/config'
+import { CONFIG, roundKind } from './data/config'
 import { UNITS, unitDef, wildTeam } from './data/units'
 import type { BattleLog } from './game/battleLog'
 import { interest } from './game/economy'
-import { replay } from './game/match'
-import type { Player, Fight, Command, MatchState, Side, Star, Unit } from './game/types'
-import { type Settings, clearMatch, loadMatch, loadSettings, saveSettings } from './save/save'
+import { freeSpot } from './game/units'
+import { nextFoes, replay } from './game/match'
+import type { Player, Fight, Command, MatchState, Side, Star, TypeId, Unit } from './game/types'
+import { type Plans, type Settings, clearMatch, loadMatch, loadPlans, loadSettings, savePlans, saveSettings } from './save/save'
 import { Items, Offer, REMOVER } from './ui/Items'
-import { LevelUp } from './ui/LevelUp'
+import { LevelUp, TopSynergy } from './ui/LevelUp'
 import { Loading } from './ui/Loading'
 import { MatchLoading } from './ui/MatchLoading'
 import { Meter } from './ui/Meter'
-import { Players, nameOf } from './ui/Players'
+import { Players, nameOf, ranked } from './ui/Players'
 import { InterestTip } from './ui/InterestTip'
 import { ResultScreen, SettingsDialog } from './ui/Screens'
 import { Shop } from './ui/Shop'
 import { Synergies } from './ui/Synergies'
+import { Planner } from './ui/Planner'
 import { Title } from './ui/Title'
 import { Trip } from './ui/Trip'
 import { Clouds } from './ui/Clouds'
@@ -219,7 +221,27 @@ function Game({ rejoined, match, view, saveFailed, dispatch, settings, onSetting
   const [dragging, setDragging] = useState<number | null>(null)
   /** 마지막으로 본 전투의 기록. 다음 전투가 시작될 때까지 남는다. */
   const [log, setLog] = useState<BattleLog | null>(null)
-  const tip = useRef<HTMLElement>(null)
+  /** 고른 유닛의 상세 창을 열어 두었다. 우클릭이나 유닛 목록으로 연다. */
+  const [inspecting, setInspecting] = useState(false)
+  const panel = useRef<HTMLElement>(null)
+  const [planning, setPlanning] = useState(false)
+  const [plans, setPlans] = useState(() => loadPlans())
+  const plan = (p: Plans) => {
+    setPlans(p)
+    savePlans(p)
+  }
+  /** 창을 닫으면 고른 것도 놓는다. 남겨 두면 보이지 않는 유닛이 E 로 팔린다. */
+  const dismiss = () => {
+    setInspecting(false)
+    setSelected(null)
+  }
+  useEffect(() => {
+    if (!inspecting) return
+    const away = (e: PointerEvent) => !panel.current?.contains(e.target as Node) && dismiss()
+    // 다른 유닛을 우클릭하면 닫힌 뒤에 다시 열리도록 먼저 받는다.
+    window.addEventListener('pointerdown', away, true)
+    return () => window.removeEventListener('pointerdown', away, true)
+  }, [inspecting])
   const low = useSyncExternalStore(onLow, () => lowWindow.matches)
   useLog(log, aliveIn)
   const [picked, setPicked] = useState<number | null>(null)
@@ -290,6 +312,11 @@ function Game({ rejoined, match, view, saveFailed, dispatch, settings, onSetting
   const shown = mine ? me : match.players[viewing]
   const units = mine ? me.units : shown.units.filter((u) => u.pos.zone === 'board')
   const send = (cmd: Command) => dispatch({ t: 'cmd', cmd })
+  // 상점 카드나 시너지를 가리키면 보드에 있는 그 포켓몬의 발밑이 빛난다.
+  const [card, setCard] = useState<number | null>(null)
+  const [type, setType] = useState<TypeId | null>(null)
+  const cardId = card === null || !mine ? null : me.shop[card]
+  const lit = useMemo(() => new Set(type ? UNITS.filter((u) => u.types.includes(type)).map((u) => u.id) : cardId ? [cardId] : []), [type, cardId])
   /** 내 전투를 상대의 맵에서 하는 중 */
   const visiting = entrance === 'away' && stage !== 'leave' && stage !== 'go'
   // 보이는 전투의 아래쪽과 위쪽 플레이어. 상대 맵으로 옮겨 가기 전에는 상대가 없다.
@@ -304,8 +331,9 @@ function Game({ rejoined, match, view, saveFailed, dispatch, settings, onSetting
   }
   const pointed = [hovered, selected].find((t) => unitOf(t) || fighterOf(t)) ?? null
   const unit = unitOf(pointed)
-  const fighter = fighterOf(pointed)
-  const about = unit ?? fighter
+  const chosen = inspecting ? unitOf(selected) : null
+  const fighting = inspecting ? fighterOf(selected) : null
+  const about = chosen ?? fighting
   const sell = (u: Unit | null) => {
     if (!mine || !u || u.uid < 0) return
     send({ t: 'sell', uid: u.uid })
@@ -323,6 +351,24 @@ function Game({ rejoined, match, view, saveFailed, dispatch, settings, onSetting
   const select = (t: Target | null) => {
     if (picked !== null) give(picked, t)
     setSelected(t)
+  }
+  const inspect = (t: Target) => {
+    setHovered(null)
+    setSelected(t)
+    setInspecting(true)
+  }
+  /** 보드와 벤치를 오간다. */
+  const swap = (u: Unit | null) => {
+    if (!mine || !u || u.uid < 0) return
+    // 자리가 없으면 벤치 밖으로 보내 거절 알림을 띄운다.
+    send({ t: 'move', uid: u.uid, to: freeSpot(me.units, u) ?? { zone: 'bench', slot: CONFIG.benchSize } })
+    // 유닛이 마우스 밑을 떠났으므로 가리키던 것을 놓는다.
+    setHovered(null)
+  }
+  /** 목록에서 살아 있는 다음 사람의 보드를 본다. */
+  const tour = (step: 1 | -1) => {
+    const alive = ranked(match.players).filter((p) => p.place === null || p.id === 0).map((p) => p.id)
+    visit(alive[(alive.indexOf(viewing) + step + alive.length) % alive.length])
   }
   const held = dragging === null || !mine ? null : unitOf({ on: 'unit', id: dragging })
   const nameAt = (defId: string, star: Star) => `${unitDef(defId).names[star - 1]} ${star}성`
@@ -347,6 +393,9 @@ function Game({ rejoined, match, view, saveFailed, dispatch, settings, onSetting
       if (e.code === 'KeyD') send({ t: 'reroll' })
       else if (e.code === 'KeyF') send({ t: 'buyXp' })
       else if (e.code === 'KeyE') sell(dragging === null ? unit : held)
+      else if (e.code === 'KeyW') dragging === null && swap(unit)
+      else if (e.code === 'KeyT') setPlanning(true)
+      else if (e.code === 'KeyQ' || e.code === 'KeyR') tour(e.code === 'KeyR' ? 1 : -1)
       else if (e.code === 'Space' && (viewing !== 0 || cloudy)) {
         // 방금 누른 플레이어 단추가 다시 눌리지 않게 한다.
         e.preventDefault()
@@ -360,6 +409,7 @@ function Game({ rejoined, match, view, saveFailed, dispatch, settings, onSetting
     return () => window.removeEventListener('keydown', onKey)
   })
 
+  const rivals = useMemo(() => nextFoes(match.players, 0), [match.players])
   const deployed = me.units.filter((u) => u.pos.zone === 'board').length
   const item = match.phase === 'prep' && roundKind(match.round) === 'item'
   const versus = fight && (fight.b === null ? '야생 포켓몬' : `${nameOf(match.players[fight.b])}${fight.ghost ? '의 복제' : ''}`)
@@ -380,14 +430,19 @@ function Game({ rejoined, match, view, saveFailed, dispatch, settings, onSetting
         onSpeed={() => onSettings({ ...settings, battleSpeed: settings.battleSpeed === 1 ? 2 : 1 })}
         onBegin={() => dispatch({ t: 'begin' })}
         onNext={() => dispatch({ t: 'nextItemRound' })}
+        onPlan={() => setPlanning(true)}
         onSettings={openSettings}
       />
-      <div className="stage">
+      {planning && <Planner plans={plans} onChange={plan} onClose={() => setPlanning(false)} />}
+      <div className="stage" onContextMenu={(e) => e.preventDefault()}>
         <Suspense fallback={<p className="loading">경기장을 준비하고 있습니다</p>}>
           <Board
             units={units}
             foes={foes}
             room={mine && match.phase === 'prep' ? me.level : undefined}
+            level={mine ? me.level : undefined}
+            lit={lit}
+            litSide={fight && fight.a !== viewing && fight.b === viewing ? 'b' : 'a'}
             fight={fight}
             own={own}
             speed={settings.battleSpeed}
@@ -403,7 +458,7 @@ function Game({ rejoined, match, view, saveFailed, dispatch, settings, onSetting
               return true
             }}
             onLog={setLog}
-            tip={tip}
+            onInspect={inspect}
             pointed={pointed}
             pad={low ? LOW : BARS}
             entrance={entrance}
@@ -424,7 +479,7 @@ function Game({ rejoined, match, view, saveFailed, dispatch, settings, onSetting
         <Clouds shut={cloudy} />
         <Trip stage={seen === own ? stage : null} foe={own ? (own.b === null ? '야생 포켓몬' : nameOf(match.players[own.b])) : ''} />
         <aside className="left">
-          <Synergies units={units} />
+          <Synergies units={units} onPoint={setType} />
           <Items
             items={me.items}
             removers={me.removers ?? 0}
@@ -442,6 +497,8 @@ function Game({ rejoined, match, view, saveFailed, dispatch, settings, onSetting
             players={match.players}
             viewing={shown.id}
             foe={own?.b ?? null}
+            ghost={!!own?.ghost}
+            next={rivals}
             onView={visit}
           />
           <UnitList
@@ -449,14 +506,24 @@ function Game({ rejoined, match, view, saveFailed, dispatch, settings, onSetting
             selected={selected}
             onSelect={(t) => {
               // 마우스가 다른 유닛 위에 있어도 방금 고른 유닛을 보여 준다.
-              setHovered(null)
               select(t)
+              inspect(t)
             }}
           />
           {log && <Meter log={log} names={names} />}
         </aside>
-        <section ref={tip} className="info" id="unit-info" aria-label="유닛 정보" hidden={!about || dragging !== null}>
-          {about && <UnitInfo unit={about} fighter={fighter ?? undefined} log={log} canSell={mine && !!unit && unit.uid >= 0} foe={!!unit && unit.uid < 0} />}
+        <section ref={panel} className="info" id="unit-info" aria-label="유닛 정보" hidden={!about || dragging !== null}>
+          {about && (
+            <UnitInfo
+              key={`${selected!.on}${selected!.id}`}
+              unit={about}
+              fighter={fighting ?? undefined}
+              log={log}
+              onSell={mine && chosen && chosen.uid >= 0 ? () => sell(chosen) : undefined}
+              onClose={dismiss}
+              foe={!!chosen && chosen.uid < 0}
+            />
+          )}
         </section>
         {saving && saver && dragging === null && <InterestTip name={nameOf(saver)} gold={saver.gold} x={saving.x} y={saving.y} left={saving.owner === 'foe'} />}
         <div className="banner">
@@ -464,7 +531,6 @@ function Game({ rejoined, match, view, saveFailed, dispatch, settings, onSetting
             <p>
               <b>{names.a}</b> 대 <b>{versus}</b>
               {above && <span className="sr">, {nameOf(above)}의 이자 {interest(above.gold)}골드</span>}
-              {seen === own && visiting && own?.b != null && <small>{nameOf(match.players[own.b])}의 맵</small>}
               {!mine && back}
             </p>
           ) : !mine ? (
@@ -476,17 +542,19 @@ function Game({ rejoined, match, view, saveFailed, dispatch, settings, onSetting
           ) : item ? (
             <p>아이템 라운드입니다. 준비가 끝나면 다음을 누르세요.</p>
           ) : (
-            <p>
-              배치 <b>{deployed}/{me.level}</b>
+            // 눈에는 보드 위의 큰 숫자로 보인다.
+            <p className="sr">
+              배치 {deployed}/{me.level}
             </p>
           )}
         </div>
         {item && me.offer && <Offer offer={me.offer} onPick={(index) => send({ t: 'pick', index })} />}
         <LevelUp level={me.level} />
+        <TopSynergy units={me.units} />
         <Toast view={view} />
         {saveFailed && <p className="save-failed">브라우저가 저장을 막아 이 판은 이어할 수 없습니다.</p>}
       </div>
-      <Shop me={me} send={send} selling={held && held.uid >= 0 ? held : null} />
+      <Shop me={me} send={send} selling={held && held.uid >= 0 ? held : null} round={match.round} plan={plans.teams[plans.active]} onPoint={setCard} />
     </div>
     </>
   )

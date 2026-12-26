@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { CONFIG, roundKind } from '../data/config'
 import { UNITS } from '../data/units'
 import { income } from './economy'
-import { advance, apply, createMatch } from './match'
+import { advance, apply, createMatch, nextFoes } from './match'
 import { newPool } from './shop'
 import type { MatchState, Player, Pos, Star, Unit } from './types'
 import { copies } from './units'
@@ -51,9 +51,9 @@ test('야생과 대전은 전투를 거치고 아이템 라운드는 바로 넘�
 })
 
 test('다음 준비 단계에서 수입, 경험치, 새 상점을 받는다', () => {
-  const s = at(6, (p) => ({ gold: 23, level: 5, xp: 0, locked: p.id === 1, streak: -4 }))
+  const s = at(7, (p) => ({ gold: 23, level: 5, xp: 0, locked: p.id === 1, streak: -4 }))
   const next = advance(s)
-  expect(next.players[0].gold).toBe(23 + income(7, 23, -4))
+  expect(next.players[0].gold).toBe(23 + income(8, 23, -4))
   expect(next.players[0].xp).toBe(CONFIG.autoXp)
   expect(next.players[0].shop).not.toEqual(s.players[0].shop)
   expect(next.players[1].shop).toEqual(s.players[1].shop)
@@ -81,7 +81,7 @@ test('대전에서 지면 피해를 받고 이기면 1골드와 연승을 얻는
       expect(q.streak).toBe(winner === side ? 1 : -1)
       const bonus = winner === side ? CONFIG.winGold : 0
       expect(q.gold).toBe(p.gold + bonus + income(5, p.gold + bonus, q.streak))
-      expect(q.lastOpponent).toBe(id === f.a ? f.b : f.a)
+      expect(q.met).toEqual([id === f.a ? f.b : f.a])
     }
   }
 })
@@ -120,7 +120,7 @@ test('사람은 항상 a쪽이고 사람의 전투만 사건을 기록한다', (
 
 test('직전 상대와는 다시 만나지 않는다', () => {
   for (let seed = 0; seed < 50; seed++) {
-    const s = { ...at(4, (p) => ({ lastOpponent: p.id ^ 1 })), rng: seed }
+    const s = { ...at(4, (p) => ({ met: [p.id ^ 1] })), rng: seed }
     for (const f of advance(s).fights) expect(f.b).not.toBe(f.a ^ 1)
   }
 })
@@ -145,8 +145,36 @@ test('홀수면 한 명이 복제와 싸우고 복제의 주인은 영향을 받
   }
 })
 
+test('여덟 명이면 최근 다섯 명과는 만나지 않고, 실제 상대는 늘 미리 보인 후보 가운데 있다', () => {
+  for (let seed = 0; seed < 12; seed++) {
+    let s: MatchState = { ...at(4, () => ({ hp: 1e6 })), rng: seed }
+    for (let n = 0; n < 12; n++) {
+      s = { ...s, round: 4, phase: 'prep' }
+      const before = s.players
+      const maybe = before.map((p) => nextFoes(before, p.id))
+      s = advance(s)
+      for (const { a, b } of s.fights) {
+        expect(maybe[a]).toContain(b)
+        expect(maybe[b!]).toContain(a)
+      }
+      if (n < 5) for (const { a, b } of s.fights) expect(before[a].met ?? []).not.toContain(b)
+      s = advance(s)
+    }
+  }
+})
+
+test('홀수일 때도 후보에 복제가 되는 상대가 들어가고, 탈락한 사람은 후보가 아니다', () => {
+  for (let seed = 0; seed < 20; seed++) {
+    const s = { ...at(4, (p) => (p.id === 7 ? { hp: 0, place: 8 } : { met: [(p.id + 1) % 7] })), rng: seed }
+    const mine = nextFoes(s.players, 0)
+    expect(mine).not.toContain(7)
+    expect(mine).not.toContain(0)
+    expect(mine).toContain(advance(s).fights.find((f) => f.a === 0)!.b)
+  }
+})
+
 test('두 명만 남으면 직전 상대라도 다시 싸운다', () => {
-  const s = at(4, (p) => (p.id > 1 ? { hp: 0, place: p.id + 1 } : { lastOpponent: 1 - p.id }))
+  const s = at(4, (p) => (p.id > 1 ? { hp: 0, place: p.id + 1 } : { met: [1 - p.id] }))
   expect(advance(s).fights).toMatchObject([{ a: 0, b: 1, ghost: false }])
 })
 

@@ -3,9 +3,9 @@ import { SHEET_URLS, frameAt, sheetOf } from '../board/sheets'
 import { unitDef } from '../data/units'
 import type { Star } from '../game/types'
 
-type Runner = readonly [defId: string, star: Star, x: number]
+type Runner = readonly [defId: string, star: Star]
 /** 달리는 포켓몬. 원작 그림이라 공개하기 전에 바꾼다. */
-const TEAM: Runner[] = [['blastoise', 1, -72], ['venusaur', 1, 0], ['charizard', 1, 72]]
+const TEAM: Runner[] = [['blastoise', 1], ['venusaur', 1], ['charizard', 1]]
 const RIGHT = 2
 /** 주인공이라 배경보다 두 배 크게 그린다. */
 const SIZE = 2
@@ -69,16 +69,19 @@ const ground = () =>
     for (let row = 0; row < 9; row++) for (let i = 0; i < 64; i++) for (const [dx, dy, color] of TUFT) put(i * 12 + Math.floor(hash(i, row) * 8) + dx, ROAD[1] + 14 + row * 8 + Math.floor(hash(row, i) * 5) + dy, row ? color : color === LEAF[1] ? LEAF[2] : color)
   })
 
-/** 포켓몬들이 도로를 달리는 그림을 그린다. 돌려주는 함수를 부르면 멈춘다. */
-export function runScene(canvas: HTMLCanvasElement): () => void {
+/** 그림, 땅에서 잰 높이, 1초에 지나가는 도트 */
+const paintLayers = () => ([[clouds(), 214, 5], [ridges(FAR, 62, [[2, 16], [5, 9], [11, 4]]), 118, 9], [ridges(HILL, 74, [[3, 9], [7, 5]]), 100, 18], [forest(), 52, 42], [ground(), 0, 96]] as const)
+let painted: ReturnType<typeof paintLayers> | undefined
+
+/** 포켓몬들이 도로를 달리는 그림을 그린다. land 는 화면 아래에서 땅까지의 도트다. 돌려주는 함수를 부르면 멈춘다. */
+export function runScene(canvas: HTMLCanvasElement, runners = TEAM, land = 138): () => void {
   const ctx = canvas.getContext('2d')!
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
-  /** 그림, 땅에서 잰 높이, 1초에 지나가는 도트 */
-  const layers = ([[clouds(), 214, 5], [ridges(FAR, 62, [[2, 16], [5, 9], [11, 4]]), 118, 9], [ridges(HILL, 74, [[3, 9], [7, 5]]), 100, 18], [forest(), 52, 42], [ground(), 0, 96]] as const)
-  const team = TEAM.map(([id, star, x]) => {
+  const layers = (painted ??= paintLayers())
+  const team = runners.map(([id, star]) => {
     const image = new Image()
     image.src = SHEET_URLS[unitDef(id).dex[star - 1]] ?? ''
-    return { sheet: sheetOf(id, star), image, x }
+    return { sheet: sheetOf(id, star), image }
   })
   let frame = 0
   const draw = (now: number) => {
@@ -92,19 +95,21 @@ export function runScene(canvas: HTMLCanvasElement): () => void {
       canvas.style.width = `${w * dot}px`
     }
     ctx.imageSmoothingEnabled = false
-    const floor = h - 138
+    const floor = h - land
     SKY.forEach((_, i) => {
       ctx.fillStyle = ['#8fc7e8', '#a4d5ee', '#bce3f0', '#d6f0ee', '#ecf8e2'][i]
       ctx.fillRect(0, Math.floor((floor * i) / SKY.length), w, h)
     })
     for (const [image, up, speed] of layers) for (let x = -Math.floor((time * speed) % LOOP); x < w; x += LOOP) ctx.drawImage(image, x, floor - up)
-    for (const { sheet, image, x } of team) {
+    const gap = Math.min(72, Math.floor(w / (team.length + 0.5)))
+    for (const [i, { sheet, image }] of team.entries()) {
+      const x = Math.round((i - (team.length - 1) / 2) * gap)
       const [cx, foot] = [Math.round(w / 2) + x, floor + 48]
       ctx.fillStyle = '#4a2c2855'
       ctx.fillRect(cx - 18, foot - 3, 36, 6)
       ctx.fillRect(cx - 14, foot - 5, 28, 10)
       if (!image.naturalWidth) continue
-      const c = frameAt(sheet, 'walk', RIGHT, time * 1.4 + x)
+      const c = frameAt(sheet, 'walk', RIGHT, time * 1.4 + i * 0.37)
       ctx.drawImage(image, c.x, c.y, c.w, c.h, cx + Math.round(c.left) * SIZE, foot - Math.round(c.top) * SIZE, c.w * SIZE, c.h * SIZE)
     }
     frame = requestAnimationFrame(draw)

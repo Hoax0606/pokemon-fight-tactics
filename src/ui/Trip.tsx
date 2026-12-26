@@ -14,7 +14,6 @@ export function Trip({ stage, foe }: Props) {
         <i />
         <i />
         <b />
-        <p>{stage === 'back' || !foe ? '내 맵으로' : `${foe}의 맵으로`}</p>
       </div>
       {stage === 'fight' && (
         <p className="fight-sign" role="status">

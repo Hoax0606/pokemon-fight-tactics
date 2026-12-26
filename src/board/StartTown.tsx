@@ -1,5 +1,8 @@
 import { useEffect, useRef } from 'react'
+import { UNITS, unitDef } from '../data/units'
 import { LEAF, type Ramp, TUFT, crown, hash, ramp, tone } from './plants'
+import { SHEET_URLS, dirOf, frameAt, sheetOf } from './sheets'
+import { step, stray } from './wander'
 
 /**
  * 처음 화면의 도트 마을. 화면을 640×360 도트로 보고 창에 맞게 키운다.
@@ -261,6 +264,18 @@ const bendAt = (x: number, y: number, t: number) => {
 /** 연못에 반짝이는 물결: x, y, 박자 */
 const RIPPLES = Array.from({ length: 14 }, (_, i) => [Math.floor(hash(i, 3) * 84) + LEFT - 44, Math.floor(hash(i, 4) * 56) + 228, i % 4] as const)
 
+/** 따라큐는 늘 나오고, 나머지는 이번 시즌에서 무작위로 뽑는다. */
+function runners() {
+  const others = UNITS.filter((u) => u.id !== 'mimikyu')
+  const picked = [unitDef('mimikyu'), ...Array.from({ length: 5 }, () => others.splice(Math.floor(Math.random() * others.length), 1)[0])]
+  return picked.map(({ id, dex }) => {
+    const image = new Image()
+    image.src = SHEET_URLS[dex[0]] ?? ''
+    // 움직임을 시작하는 때가 겹치지 않게 저마다 다른 시각에서 센다.
+    return { ...stray(), image, sheet: sheetOf(id, 1), dir: dirOf(0, 1), age: Math.random() * 9, cell: {} as ReturnType<typeof frameAt> }
+  })
+}
+
 /** 게임을 하고 돌아올 때마다 다시 그리지 않게 남겨 둔다. */
 let drawn: { town: ReturnType<typeof drawTown>; plants: HTMLCanvasElement } | undefined
 
@@ -270,6 +285,7 @@ export default function StartTown() {
     const canvas = ref.current!
     const ctx = canvas.getContext('2d')!
     const { town, plants } = (drawn ??= { town: drawTown(), plants: drawPlants() })
+    const team = runners()
     const calm = matchMedia('(prefers-reduced-motion: reduce)')
     let [time, last, frame] = [0, 0, 0]
     const draw = () => {
@@ -294,6 +310,25 @@ export default function StartTown() {
       const [x, y] = [Math.round((w - 640) / 2), Math.round((h - 360) / 2)]
       ctx.clearRect(0, 0, w, h)
       ctx.drawImage(town.canvas, x - OX, y - OY)
+      for (const r of team) frameAt(r.sheet, r.rest > 0 ? 'idle' : 'walk', r.dir, r.age, r.cell)
+      // 아래쪽에 있는 포켓몬이 앞에 보이게 뒤부터 그린다.
+      team.sort((a, b) => a.y - b.y)
+      for (const { image, cell: c, x: left, y: foot } of team) {
+        const [rx, ry] = [Math.round(left), Math.round(foot)]
+        if (!image.naturalWidth) continue
+        ctx.fillStyle = '#1d4a2c66'
+        ctx.fillRect(x + rx - 8, y + ry - 2, 16, 4)
+        ctx.fillRect(x + rx - 6, y + ry - 3, 12, 6)
+        ctx.save()
+        ctx.translate(x + rx + Math.round(c.left), y + ry - Math.round(c.top))
+        // 왼쪽을 보는 그림은 오른쪽 그림을 뒤집어 쓴다.
+        if (c.flip) {
+          ctx.translate(c.w, 0)
+          ctx.scale(-1, 1)
+        }
+        ctx.drawImage(image, c.x, c.y, c.w, c.h, 0, 0, c.w, c.h)
+        ctx.restore()
+      }
       for (const [px, py, kind] of town.plants) {
         const [fx, fy] = FOOT(kind)
         const [dx, dy] = [px + x - fx, py + y - fy]
@@ -314,10 +349,17 @@ export default function StartTown() {
       last = now
       if (calm.matches) return
       time += passed
+      for (const r of team) {
+        step(r, passed)
+        r.age += passed * (r.rest > 0 ? 1 : r.pace / 34)
+        if (r.rest <= 0) r.dir = dirOf(r.toX - r.x, r.toY - r.y)
+      }
       draw()
     }
     frame = requestAnimationFrame(loop)
     window.addEventListener('resize', draw)
+    // 움직임을 줄이면 다시 그리지 않으므로 그림을 받는 대로 그린다.
+    for (const r of team) r.image.onload = () => calm.matches && draw()
     return () => {
       cancelAnimationFrame(frame)
       window.removeEventListener('resize', draw)

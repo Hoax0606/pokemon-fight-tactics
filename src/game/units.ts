@@ -4,7 +4,11 @@ import { itemStats } from './items'
 import type { Cost, ItemId, Pos, Skill, Star, Stats, Unit } from './types'
 
 export const copies = (u: Unit): number => CONFIG.starCopies[u.star - 1]
-export const sellPrice = (u: Unit): number => unitDef(u.defId).cost * copies(u)
+/** 롤토체스처럼 산 값을 돌려주되, 2코스트부터는 별을 올린 유닛에서 1골드를 뺀다 (2026-12-26 확인) */
+export function sellPrice(u: Unit): number {
+  const { cost } = unitDef(u.defId)
+  return cost * copies(u) - (cost > 1 && u.star > 1 ? 1 : 0)
+}
 
 /** 별에 따른 HP, 공격, 기술 위력 배율 */
 export const starScale = (star: Star, cost: Cost): number =>
@@ -107,4 +111,15 @@ export function moveUnit(units: Unit[], uid: number, to: Pos, level: number): Un
   if (to.zone === 'board' && unit.pos.zone === 'bench' && !other && onBoard >= level)
     return `레벨 ${level}에는 ${level}마리까지 배치할 수 있습니다`
   return units.map((u) => (u === unit ? { ...u, pos: to } : u === other ? { ...u, pos: unit.pos } : u))
+}
+
+/** 보드와 벤치를 오갈 때 갈 첫 빈칸. 보드에서는 근거리는 앞줄, 원거리는 뒷줄부터 찾는다. */
+export function freeSpot(units: Unit[], unit: Unit): Pos | undefined {
+  const rows = Array.from({ length: CONFIG.boardRows }, (_, row) => row)
+  if (unitDef(unit.defId).stats.range > 1) rows.reverse()
+  const spots: Pos[] =
+    unit.pos.zone === 'board'
+      ? Array.from({ length: CONFIG.benchSize }, (_, slot) => ({ zone: 'bench', slot }))
+      : rows.flatMap((row) => Array.from({ length: CONFIG.boardCols }, (_, col): Pos => ({ zone: 'board', row, col })))
+  return spots.find((to) => !units.some((u) => samePos(u.pos, to)))
 }

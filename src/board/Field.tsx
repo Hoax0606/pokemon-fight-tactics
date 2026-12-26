@@ -23,8 +23,9 @@ function Standing({ art, at }: { art: () => Sprite; at: Place[] }) {
     at.forEach((p, i) => ref.current!.setMatrixAt(i, m.makeTranslation(p.x, 0.02, p.z)))
     ref.current!.instanceMatrix.needsUpdate = true
     ref.current!.computeBoundingSphere()
-  }, [at])
-  return <instancedMesh ref={ref} args={[geometry, material, at.length]} raycast={() => null} />
+  }, [at, geometry])
+  // 그림이 다시 만들어지면 새로 붙인다. 그러지 않으면 자리를 잃고 모두 맵 가운데로 모인다.
+  return <instancedMesh key={geometry.uuid} ref={ref} args={[geometry, material, at.length]} raycast={() => null} />
 }
 
 /** 상점에서 맵을 살 수 있을 때까지 개발 화면에서만 주소로 고른다. */

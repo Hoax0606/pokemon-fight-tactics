@@ -65,6 +65,32 @@ export function clearMatch(store?: Store): void {
   guard(undefined, () => (store ?? localStorage).removeItem(MATCH))
 }
 
+/** 미리 짜 둔 팀 셋. active 는 상점에서 표시할 팀이다. */
+export interface Plans {
+  active: number
+  teams: string[][]
+}
+export const PLAN_SLOTS = 3
+const PLANS = 'pft:plans'
+
+export function savePlans(p: Plans, store?: Store): boolean {
+  return guard(false, () => {
+    ;(store ?? localStorage).setItem(PLANS, JSON.stringify(p))
+    return true
+  })
+}
+
+/** 없는 포켓몬이나 넘치는 수는 버린다. */
+export function loadPlans(store?: Store): Plans {
+  const p = guard<Partial<Plans> | null>(null, () => JSON.parse((store ?? localStorage).getItem(PLANS) ?? 'null'))
+  const known = new Set(UNITS.map((u) => u.id))
+  const teams = Array.from({ length: PLAN_SLOTS }, (_, i) => {
+    const team: unknown = Array.isArray(p?.teams) ? p.teams[i] : null
+    return Array.isArray(team) ? [...new Set(team.filter((id) => known.has(id)))].slice(0, CONFIG.maxLevel) : []
+  })
+  return { active: Math.max(0, [0, 1, 2].indexOf(p?.active ?? 0)), teams }
+}
+
 export function saveSettings(s: Settings, store?: Store): boolean {
   return guard(false, () => {
     ;(store ?? localStorage).setItem(SETTINGS, JSON.stringify(s))

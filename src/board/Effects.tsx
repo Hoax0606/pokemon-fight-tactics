@@ -6,6 +6,7 @@ import { unitDef } from '../data/units'
 import type { BattleEvent, TypeId } from '../game/types'
 import { TYPE_COLORS } from './art'
 import { type At, Particles, type ParticlesApi } from './Particles'
+import { evolveScene, levelScene, synergyScene } from './evolve'
 import type { UnitView } from './player'
 import { SkillFx, type SkillFxApi } from './SkillFx'
 import { windUp } from './skillScenes'
@@ -17,6 +18,11 @@ export interface EffectsApi {
   play: (events: BattleEvent[], views: Map<number, UnitView>, tick: number) => void
   /** seconds 초 뒤에 기술을 쓸 유닛이 힘을 모은다. */
   wind: (v: UnitView, seconds: number) => void
+  /** 별이 오른 유닛이 진화한다. */
+  evolve: (v: UnitView) => void
+  /** 시너지 단계가 오른 타입의 포켓몬들 */
+  synergy: (team: UnitView[], type: TypeId, top: boolean) => void
+  levelUp: () => void
 }
 
 const FIELD: Record<Extract<BattleEvent, { k: 'field' }>['effect'], TypeId> = {
@@ -44,6 +50,9 @@ export function Effects({ max, world, ref }: Props) {
     wind(v, seconds) {
       if (v.alive) windUp(skills.current!, sceneOf(v), v, seconds)
     },
+    evolve: (v) => evolveScene(skills.current!, v),
+    synergy: (team, type, top) => synergyScene(skills.current!, team, type, top),
+    levelUp: () => levelScene(skills.current!),
     play(events, views, tick) {
       // 보는 전투가 바뀌면 앞 전투의 장면은 버린다.
       if (queue.current.views !== views) {

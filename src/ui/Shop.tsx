@@ -2,18 +2,23 @@ import { type ReactNode, useState } from 'react'
 import { CONFIG } from '../data/config'
 import { SYNERGIES } from '../data/synergies'
 import { unitDef } from '../data/units'
-import { interest, streakGold } from '../game/economy'
+import { income, interest, streakGold } from '../game/economy'
 import type { Command, Player, Unit } from '../game/types'
 import { copies, sellPrice, upgradeTo } from '../game/units'
 import { CardArt, Coin, Icon, Portrait, Stars, TypeChip, reachOf } from './bits'
-import { InterestText } from './InterestTip'
-import { UnitInfo } from './UnitInfo'
+import { IncomeText } from './InterestTip'
+import { SkillBox } from './UnitInfo'
 
 interface Props {
   me: Player
   send: (c: Command) => void
   /** 끌고 있는 유닛. 상점에 놓으면 판다. */
   selling: Unit | null
+  round: number
+  /** 짜 둔 팀. 여기에 든 포켓몬은 카드에 표시한다. */
+  plan: string[]
+  /** 마우스를 올린 카드의 자리 */
+  onPoint: (slot: number | null) => void
 }
 
 /** 마우스를 올리거나 초점을 주면 설명이 뜨는 아이콘 */
@@ -26,8 +31,12 @@ function Hint({ label, className = '', tip, children }: { label: string; classNa
   )
 }
 
-export function Shop({ me, send, selling }: Props) {
-  const [over, setOver] = useState<number | null>(null)
+export function Shop({ me, send, selling, round, plan, onPoint }: Props) {
+  const [over, setShown] = useState<number | null>(null)
+  const setOver = (slot: number | null) => {
+    setShown(slot)
+    onPoint(slot)
+  }
   const max = me.level >= CONFIG.maxLevel
   const need = CONFIG.xpToNext[me.level - 1]
   const streak = Math.abs(me.streak)
@@ -45,7 +54,7 @@ export function Shop({ me, send, selling }: Props) {
       )}
       <div className="level">
         <b>레벨 {me.level}</b>
-        <span>{max ? '최대' : `${me.xp}/${need}`}</span>
+        {!max && <span>{me.xp}/{need}</span>}
         <span className="xp-bar">
           <i style={{ width: `${max ? 100 : (me.xp / need) * 100}%` }} />
         </span>
@@ -58,7 +67,7 @@ export function Shop({ me, send, selling }: Props) {
             </li>
           ))}
         </ol>
-        <Hint className="gold" label={`${me.gold}골드, 이자 ${interest(me.gold)}골드`} tip={<InterestText gold={me.gold} />}>
+        <Hint className="gold" label={`${me.gold}골드, 이자 ${interest(me.gold)}골드, 다음 라운드 예상 수입 ${income(round + 1, me.gold, me.streak)}골드`} tip={<IncomeText round={round} gold={me.gold} streak={me.streak} />}>
           <Coin />
           <b key={me.gold}>{me.gold}</b>
         </Hint>
@@ -85,8 +94,8 @@ export function Shop({ me, send, selling }: Props) {
       </div>
       <div className="shop-side">
         <button className="btn buy-xp" disabled={max || me.gold < CONFIG.xpCost} onClick={() => send({ t: 'buyXp' })}>
-          <span>경험치 구매</span>
-          <Price value={CONFIG.xpCost} />
+          <span>{max ? '최고 레벨' : '경험치 구매'}</span>
+          {!max && <Price value={CONFIG.xpCost} />}
           <Icon name="up" />
           <kbd>F</kbd>
         </button>
@@ -113,7 +122,7 @@ export function Shop({ me, send, selling }: Props) {
             <li key={slot} onMouseEnter={() => setOver(slot)} onMouseLeave={() => setOver(null)}>
               <button
                 className={`card cost-${def.cost}`}
-                aria-label={[def.names[0], def.types.map((t) => SYNERGIES[t].name).join(' '), reachOf(def.stats.range), `${def.cost}골드`, owned && `보유 ${owned}`, next && `사면 ${next}성`, me.gold < def.cost && '골드 부족'].filter(Boolean).join(', ')}
+                aria-label={[def.names[0], def.types.map((t) => SYNERGIES[t].name).join(' '), reachOf(def.stats.range), `${def.cost}골드`, owned && `보유 ${owned}`, next && `사면 ${next}성`, plan.includes(id) && '짜 둔 팀', me.gold < def.cost && '골드 부족'].filter(Boolean).join(', ')}
                 data-poor={me.gold < def.cost}
                 data-owned={owned > 0}
                 data-next={next ?? undefined}
@@ -122,6 +131,7 @@ export function Shop({ me, send, selling }: Props) {
                 onClick={() => send({ t: 'buy', slot })}
               >
                 <CardArt defId={id} />
+                {plan.includes(id) && <span className="plan-mark">팀</span>}
                 <span className="card-body">
                   {next && <Stars count={next} />}
                   {def.types.map((t) => (
@@ -136,7 +146,7 @@ export function Shop({ me, send, selling }: Props) {
               </button>
               {over === slot && !selling && (
                 <div className="card-tip" role="tooltip">
-                  <UnitInfo unit={{ defId: id, star: 1, items: [] }} log={null} canSell={false} />
+                  <SkillBox unit={{ defId: id, star: 1, items: [] }} by={def.names[0]} />
                 </div>
               )}
             </li>

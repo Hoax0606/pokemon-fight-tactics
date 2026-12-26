@@ -79,7 +79,7 @@ test('전투 중에 벤치가 가득 차면 벤치에서 합쳐지지 않는 유
 
 test('미뤄 둔 승급이 여럿이면 모두 한다', () => {
   const units = [unit(1, bench(0), 2), unit(2, bench(1), 2), ...[2, 3, 4].map((n) => unit(n + 1, bench(n)))]
-  expect(advance(at(6, { units })).players[0].units).toMatchObject([{ defId: A, star: 3 }])
+  expect(advance(at(7, { units })).players[0].units).toMatchObject([{ defId: A, star: 3 }])
 })
 
 test('3성을 가진 계열은 상점에 나오지 않는다', () => {
@@ -104,8 +104,8 @@ test('야생을 이기면 아이템을 반드시 받는다', () => {
 })
 
 test('아이템 라운드에는 서로 다른 셋 가운데 하나를 고른다', () => {
-  let s = advance(advance(at(5, { hp: 100 })))
-  expect(s.round).toBe(6)
+  let s = advance(advance(at(6, { hp: 100 })))
+  expect(s.round).toBe(7)
   const offer = s.players[0].offer!
   expect(new Set(offer).size).toBe(3)
   expect(offer.every((v) => VITAMINS.includes(v))).toBe(true)
@@ -150,7 +150,7 @@ test('사람의 지난 라운드 결과를 남긴다', () => {
 })
 
 test('분리기는 아이템 라운드마다 하나 받고, 쓰면 아이템이 모두 가방으로 돌아온다', () => {
-  const s = advance(advance(at(5, { units: [{ ...unit(1, bench(0)), items: ['hp', 'atk+def'] }] })))
+  const s = advance(advance(at(6, { units: [{ ...unit(1, bench(0)), items: ['hp', 'atk+def'] }] })))
   expect(s.players[0].removers).toBe(1)
   const before = s.players[0].items.length
   const r = apply(s, 0, { t: 'unequip', uid: 1 })
@@ -173,8 +173,8 @@ test('사면 몇 성이 되는지 미리 안다', () => {
 })
 
 test('라운드 번호는 스테이지로 읽는다', () => {
-  expect([1, 3, 4, 9, 10].map(stageOf)).toEqual([
-    { stage: 1, step: 1, size: 3 }, { stage: 1, step: 3, size: 3 }, { stage: 2, step: 1, size: 6 }, { stage: 2, step: 6, size: 6 }, { stage: 3, step: 1, size: 6 },
+  expect([1, 3, 4, 10, 11].map(stageOf)).toEqual([
+    { stage: 1, step: 1, size: 3 }, { stage: 1, step: 3, size: 3 }, { stage: 2, step: 1, size: 7 }, { stage: 2, step: 7, size: 7 }, { stage: 3, step: 1, size: 7 },
   ])
 })
 

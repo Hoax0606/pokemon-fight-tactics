@@ -8,8 +8,8 @@ import { PixelIcon } from './PixelIcon'
 import { nameOf } from './Players'
 import { useLog } from './UnitInfo'
 
-const KIND: Record<RoundKind, { name: string; icon: 'ball' | 'swords' | 'gift'; text: string }> = {
-  wild: { name: '야생', icon: 'ball', text: '야생 포켓몬과 싸웁니다. 이기면 아이템을 받고, 연승과 연패는 그대로입니다.' },
+const KIND: Record<RoundKind, { name: string; icon: 'grass' | 'swords' | 'gift'; text: string }> = {
+  wild: { name: '야생', icon: 'grass', text: '야생 포켓몬과 싸웁니다. 이기면 아이템을 받고, 연승과 연패는 그대로입니다.' },
   pvp: { name: '대전', icon: 'swords', text: '다른 플레이어와 싸웁니다. 이기면 1골드를 더 받습니다.' },
   item: { name: '아이템', icon: 'gift', text: '셋 중 하나를 고르고 분리기를 하나 받습니다.' },
 }
@@ -18,7 +18,7 @@ const KIND: Record<RoundKind, { name: string; icon: 'ball' | 'swords' | 'gift'; 
 function Clock({ left, total, label, prep = false }: { left: number; total: number; label: string; prep?: boolean }) {
   return (
     <div className="clock" data-soon={left <= 5} data-label={label}>
-      <span className={prep ? 'timer' : 'battle-timer'} role="timer" aria-label={`${label}, 남은 시간`}>
+      <span key={prep && left <= 5 ? left : 'clock'} className={prep ? 'timer' : 'battle-timer'} role="timer" aria-label={`${label}, 남은 시간`}>
         {left}초
       </span>
       <span className="clock-label">{label}</span>
@@ -118,10 +118,11 @@ interface Props {
   onSpeed: () => void
   onBegin: () => void
   onNext: () => void
+  onPlan: () => void
   onSettings: () => void
 }
 
-export function TopBar({ match, waiting, log, speed, onSpeed, onBegin, onNext, onSettings }: Props) {
+export function TopBar({ match, waiting, log, speed, onSpeed, onBegin, onNext, onPlan, onSettings }: Props) {
   const { round, phase } = match
   const kind = roundKind(round)
   const { stage, step } = stageOf(round)
@@ -150,6 +151,9 @@ export function TopBar({ match, waiting, log, speed, onSpeed, onBegin, onNext, o
         )}
       </div>
       {import.meta.env.DEV && <TestPause round={`${stage}-${step}`} />}
+      <button className="btn" onClick={onPlan}>
+        팀 짜기 <kbd>T</kbd>
+      </button>
       <button className="btn square" onClick={onSettings} aria-label="설정">
         <Icon name="gear" />
       </button>

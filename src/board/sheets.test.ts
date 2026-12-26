@@ -73,3 +73,16 @@ test('포켓몬은 알아볼 만큼 크고 한 칸을 넘지 않는다', () => {
       expect(height, u.id).toBeLessThanOrEqual(1.2)
     }
 })
+
+test('체력바를 맞출 그림 한가운데가 방향마다 있고, 서 있는 그림 폭 안에 있다', () => {
+  for (const def of [...UNITS, ...WILDS])
+    for (const star of [1, 2, 3] as const) {
+      const { mid, idle } = sheetOf(def.id, star)
+      expect(mid).toHaveLength(5)
+      mid.forEach((x, dir) => {
+        const [, , w, , left] = idle.rows[dir]
+        expect(x).toBeGreaterThan(left)
+        expect(x).toBeLessThan(left + w)
+      })
+    }
+})

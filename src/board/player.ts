@@ -32,6 +32,8 @@ export interface UnitView extends Point {
   ballSize: number
   ballY: number
   ballOpen: boolean
+  /** 별이 올라 진화하기 시작한 뒤로 지난 초. 진화하는 중에만 있다. */
+  evolving?: number
 }
 /** 볼 없이 서 있는 모습 */
 export const STANDING = { out: 1, ballSize: 0, ballY: 0, ballOpen: false }

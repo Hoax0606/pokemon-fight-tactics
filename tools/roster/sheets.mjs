@@ -15,9 +15,9 @@ async function drawnBy(path, wanted) {
   return rows.filter(([, , state, , what]) => state === 'CUR' && wanted.some((w) => what.split(',').includes(w))).map(([, id, , license]) => [people.get(id) || id.replace(/<@!?(\d+)>/, 'Discord $1'), license])
 }
 const lines = [...JSON.parse(await readFile(at('season1.json'), 'utf8')), ...(await Promise.all(Object.entries(WILDS).map(wildLine)))]
-// 원거리 포켓몬은 공격할 때 앞으로 뛰어나가지 않게 그림을 제자리로 당긴다. 사거리를 바꾸면 다시 실행한다.
+// 원거리 포켓몬은 공격할 때 앞으로 뛰어나가지 않게 그림을 제자리로 당긴다. 역할을 바꾸면 다시 실행한다.
 const units = await readFile(at('../../src/data/units.ts'), 'utf8')
-const far = new Set([...units.matchAll(/'([^']+)', 'far'/g)].flatMap((m) => m[1].split(' ').map((form) => form.split(':')[1])))
+const far = new Set([...units.matchAll(/'([^']+)', 'ranged'/g)].flatMap((m) => m[1].split(' ').map((form) => form.split(':')[1])))
 
 /** 장마다 끝나는 시각(1/60초). 다른 동작의 복사본이면 원래 동작의 것을 읽는다. */
 function ends(xml, name) {
@@ -95,7 +95,8 @@ async function pack(anims) {
   }
   const out = new OffscreenCanvas(width, height)
   const ctx = out.getContext('2d')
-  const meta = { size: [width, height], tall: stand.h }
+  const mid = [0, 1, 2, 3, 4].map((row) => box(list[0], row, 0, 1)).map((b) => b.x + b.w / 2 - list[0].w / 2)
+  const meta = { size: [width, height], tall: stand.h, mid }
   for (const a of list) meta[a.name.toLowerCase()] = { ends: a.ends, rows: [] }
   for (const { a, row, b, at } of strips) {
     for (let f = 0; f < a.frames; f++)

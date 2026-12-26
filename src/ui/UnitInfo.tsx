@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
 import { itemName } from '../data/items'
-import { unitDef } from '../data/units'
+import { SYNERGIES } from '../data/synergies'
+import { UNITS, unitDef } from '../data/units'
 import type { BattleLog, LogUnit } from '../game/battleLog'
 import { skillText } from '../game/skillText'
-import type { Unit } from '../game/types'
+import type { TypeId, Unit } from '../game/types'
 import { sellPrice, unitStats } from '../game/units'
-import { itemText } from './Items'
-import { Ball, Portrait, TypeChip, reachOf } from './bits'
+import { ItemTile, itemText } from './Items'
+import { StatIcon, type StatName } from './StatIcon'
+import { Coin, Icon, Portrait, Stars, TypeChip, TypeIcon } from './bits'
 
 /** 유닛 하나를 가리킨다. 전투 중인 유닛은 전투 안의 번호로 센다. */
 export type Target = { on: 'unit' | 'fighter'; id: number }
@@ -40,76 +42,159 @@ function Gauge({ name, now, max, extra = 0 }: { name: string; now: number; max: 
   )
 }
 
+/** 설명 속의 숫자를 도드라지게 한다. */
+const marked = (text: string) => text.split(/(\d[\d.]*(?:%|초|칸|마리|번)?)/).map((part, i) => (i % 2 ? <b key={i} className="num">{part}</b> : part))
+
+/** 기술 이름, 기력, 설명 */
+export function SkillBox({ unit, by }: { unit: Pick<Unit, 'defId' | 'star' | 'items'>; by?: string }) {
+  const def = unitDef(unit.defId)
+  const whole: Unit = { uid: -1, pos: { zone: 'bench', slot: 0 }, ...unit }
+  return (
+    <div className="skill">
+      <h3>
+        <i className="skill-icon"><TypeIcon type={def.types[0]} /></i>
+        <span>
+          {def.skill.name} {def.ultimate && unit.star === 3 && <em>강화</em>}
+          <small>{by && `${by} · `}기력 {unitStats(whole).manaMax}</small>
+        </span>
+      </h3>
+      <p>{marked(skillText(whole))}</p>
+      {def.ultimate && unit.star < 3 && (
+        <p className="ultimate">
+          <b>3성이 되면</b> (기력 {def.ultimate.mana}) {marked(skillText({ ...whole, star: 3 }))}
+        </p>
+      )}
+    </div>
+  )
+}
+
+/** 타입을 누르면 기술 자리에 나오는 시너지 설명 */
+function TypeBox({ type }: { type: TypeId }) {
+  const { name, tiers, text } = SYNERGIES[type]
+  return (
+    <div className="skill">
+      <h3>
+        <i className="skill-icon"><TypeIcon type={type} /></i>
+        <span>{name}<small>타입 시너지</small></span>
+      </h3>
+      <ol>
+        {tiers.map((n, i) => (
+          <li key={n}>
+            <b className="num">{n}</b> {text[i]}
+          </li>
+        ))}
+      </ol>
+    </div>
+  )
+}
+
 interface Props {
   unit: Pick<Unit, 'defId' | 'star' | 'items'>
   /** 싸우는 중이면 지금 체력과 기력을 보여 준다. */
   fighter?: LogUnit
   log: BattleLog | null
-  canSell: boolean
+  /** 팔 수 없으면 없다. */
+  onSell?: () => void
+  onClose: () => void
   /** 곧 싸울 야생 포켓몬 */
   foe?: boolean
 }
 
-export function UnitInfo({ unit, fighter, log, canSell, foe = false }: Props) {
+export function UnitInfo({ unit, fighter, log, onSell, onClose, foe = false }: Props) {
   useLog(fighter ? log : null)
+  /** 기술 자리에 대신 보여 줄 것. 타입이거나 아이템 칸 번호다. */
+  const [open, setOpen] = useState<TypeId | number | null>(null)
+  const toggle = (what: TypeId | number) => setOpen(open === what ? null : what)
   const def = unitDef(unit.defId)
+  const item = typeof open === 'number' ? unit.items[open] : undefined
+  const wild = foe || !UNITS.includes(def)
   const whole: Unit = { uid: -1, pos: { zone: 'bench', slot: 0 }, ...unit }
   const s = unitStats(whole)
-  const stats: [string, string | number][] = [
-    ['공격', Math.round(s.atk)],
-    ['방어', s.def],
-    ['공속', s.atkSpeed.toFixed(2)],
-    ['특공', s.spAtk],
-    ['특방', s.spDef],
-    [reachOf(s.range), s.range],
+  const stats: [StatName, string, string | number, string][] = [
+    ['atk', '공격', Math.round(s.atk), '기본 공격과 물리 기술의 피해'],
+    ['spd', '공속', s.atkSpeed.toFixed(2), '1초에 기본 공격을 하는 횟수'],
+    ['def', '방어', s.def, '물리 피해를 줄인다'],
+    ['spAtk', '특공', s.spAtk, '특수 기술의 위력(%)'],
+    ['spDef', '특방', s.spDef, '특수 피해를 줄인다'],
+    ['range', '사거리', `${s.range}칸`, '기본 공격이 닿는 거리'],
   ]
   return (
     <>
       <header>
         <Portrait defId={unit.defId} star={unit.star} />
         <div>
-          <h2>
-            {def.names[unit.star - 1]} <Ball star={unit.star} /> <small>{unit.star}성</small>
-          </h2>
-          <p>
-            {def.types.map((t) => (
-              <TypeChip key={t} type={t} />
-            ))}
+          <h2>{def.names[unit.star - 1]}</h2>
+          <p className="grade" role="img" aria-label={`${unit.star}성`}>
+            <Stars count={unit.star} />
             {(foe || fighter?.side === 'b') && <b className="foe">상대</b>}
           </p>
         </div>
+        {!wild && (
+          <span className={`cost cost-${def.cost}`} role="img" aria-label={`${def.cost}코스트`}>
+            <Coin />
+            {def.cost}
+          </span>
+        )}
+        <button className="close" aria-label="닫기" onClick={onClose}>
+          <Icon name="close" />
+        </button>
       </header>
+      <ul className="types">
+        {def.types.map((t) => (
+          <li key={t}>
+            <button aria-expanded={open === t} onClick={() => toggle(t)}>
+              <TypeChip type={t} />
+            </button>
+          </li>
+        ))}
+      </ul>
       <Gauge name="체력" now={fighter?.hp ?? s.hp} max={fighter?.maxHp ?? s.hp} extra={fighter?.shield} />
       <Gauge name="기력" now={fighter?.mana ?? s.manaStart} max={s.manaMax} />
       <dl>
-        {stats.map(([name, value]) => (
-          <div key={name}>
-            <dt>{name}</dt>
+        {stats.map(([icon, name, value, title]) => (
+          <div key={name} title={title}>
+            <dt>
+              <StatIcon name={icon} /> {name}
+            </dt>
             <dd>{value}</dd>
           </div>
         ))}
       </dl>
-      <div className="skill">
-        <h3>
-          {def.skill.name} {def.ultimate && unit.star === 3 && <em>강화</em>}
-        </h3>
-        <p>{skillText(whole)}</p>
-        {def.ultimate && unit.star < 3 && <p className="ultimate"><b>3성이 되면</b> (기력 {def.ultimate.mana}) {skillText({ ...whole, star: 3 })}</p>}
+      <div className="detail" role="status">
+        {typeof open === 'string' ? (
+          <TypeBox type={open} />
+        ) : item ? (
+          <div className="skill">
+            <h3>
+              <ItemTile item={item} />
+              <span>{itemName(item)}<small>장착한 아이템</small></span>
+            </h3>
+            <p>{marked(itemText(item))}</p>
+          </div>
+        ) : (
+          <SkillBox unit={unit} />
+        )}
       </div>
-      {unit.items.length > 0 && (
-        <ul className="equipped" aria-label="장착한 아이템">
-          {unit.items.map((i, n) => (
+      <footer>
+        <ul aria-label="장착한 아이템">
+          {[0, 1, 2].map((n) => (
             <li key={n}>
-              <b>{itemName(i)}</b> {itemText(i)}
+              {unit.items[n] ? (
+                <button aria-expanded={open === n} aria-label={itemName(unit.items[n])} onClick={() => toggle(n)}>
+                  <ItemTile item={unit.items[n]} />
+                </button>
+              ) : (
+                <i role="img" aria-label="빈 칸" />
+              )}
             </li>
           ))}
         </ul>
-      )}
-      {canSell && (
-        <p className="sell">
-          <kbd>E</kbd> 또는 상점으로 끌어 {sellPrice(whole)}골드에 판매
-        </p>
-      )}
+        {onSell && (
+          <button className="sell" onClick={onSell}>
+            판매 <Coin /> {sellPrice(whole)} <kbd>E</kbd>
+          </button>
+        )}
+      </footer>
     </>
   )
 }

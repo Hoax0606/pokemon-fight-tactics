@@ -29,6 +29,6 @@ test('경험치는 여러 레벨을 한 번에 올리고 최대 레벨에서 멈
 test('패배 피해는 라운드가 갈수록 커지고 생존 수를 더한다', () => {
   expect(lossDamage(1, 2)).toBe(2)
   expect(lossDamage(4, 3)).toBe(CONFIG.lossBase[1] + 3)
-  expect(lossDamage(9, 3)).toBe(3)
-  expect(lossDamage(500, 0)).toBe(CONFIG.lossBase.at(-1))
+  expect(lossDamage(10, 3)).toBe(3)
+  expect(lossDamage(501, 0)).toBe(CONFIG.lossBase.at(-1))
 })

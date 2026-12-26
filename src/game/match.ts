@@ -6,8 +6,8 @@ import { gainXp, income, lossDamage, nextStreak } from './economy'
 import { combine, equip } from './items'
 import { Rng } from './rng'
 import { type Pool, newPool, rollShop } from './shop'
-import type { BoardPos, Command, Fight, MatchState, Outcome, Player, Side, Unit, VitaminId } from './types'
-import { addUnit, copies, maxed, mergeAll, moveUnit, samePos, sellPrice } from './units'
+import type { Command, Fight, MatchState, Outcome, Player, Side, Unit, VitaminId } from './types'
+import { addUnit, copies, freeSpot, maxed, mergeAll, moveUnit, samePos, sellPrice } from './units'
 
 const reject = (reason: string): Outcome => ({ ok: false, reason })
 
@@ -23,7 +23,7 @@ export function createMatch(seed: number, aiNames: string[]): MatchState {
     return {
       id, human: ai === null, ai, hp: CONFIG.startHp, gold: income(1, 0, 0), level: 1, xp: 0, streak: 0,
       units: [{ uid: id + 1, defId: first, star: 1, items: [], pos: { zone: 'bench', slot: 0 } }],
-      items: [], shop: rolled.shop, locked: false, lastOpponent: null, place: null,
+      items: [], shop: rolled.shop, locked: false, met: [], place: null,
     }
   })
   return { version: 1, rng: rng.seed, nextUid: names.length + 1, round: 1, phase: 'prep', players, pool, fights: [] }
@@ -137,12 +137,7 @@ function fillBoard(p: Player): Unit[] {
   const waiting = units.filter((u) => u.pos.zone === 'bench').sort((a, b) => slot(a) - slot(b))
   for (const u of waiting) {
     if (units.filter((x) => x.pos.zone === 'board').length >= p.level) break
-    const rows = Array.from({ length: CONFIG.boardRows }, (_, row) => row)
-    if (unitDef(u.defId).stats.range > 1) rows.reverse()
-    const cells = rows.flatMap((row) =>
-      Array.from({ length: CONFIG.boardCols }, (_, col): BoardPos => ({ zone: 'board', row, col })),
-    )
-    const to = cells.find((c) => !units.some((x) => samePos(x.pos, c)))!
+    const to = freeSpot(units, u)!
     units = units.map((x) => (x === u ? { ...x, pos: to } : x))
   }
   return units
@@ -155,30 +150,46 @@ export function replay({ players, round }: MatchState, { a, b, seed }: Fight): F
   return simulate({ units: players[a].units }, { units: b === null ? wildTeam(round) : players[b].units }, seed)
 }
 
-/** 직전 상대를 되도록 피해 짝을 짓는다. 홀수면 마지막 한 명이 다른 생존자의 복제와 싸운다. */
-function pairUp(players: Player[], rng: Rng): Pair[] {
-  let pairs: Pair[] = []
-  for (let attempt = 0; attempt < 50; attempt++) {
-    const left = [...players]
-    const draw = () => left.splice(rng.int(left.length), 1)[0]
-    pairs = []
-    let repeats = 0
-    while (left.length > 1) {
-      let [a, b] = [draw(), draw()]
-      if (b.human) [a, b] = [b, a]
-      if (a.lastOpponent === b.id || b.lastOpponent === a.id) repeats++
-      pairs.push({ a: a.id, b: b.id, ghost: false })
+/** 되도록 피하는 최근 상대의 수. 롤토체스는 7명이면 4명, 6명이면 3명이다. 나머지는 거기에 맞춰 이었다. [임시] */
+const avoided = (alive: number) => Math.max(0, alive - 3)
+
+/** 최근 상대를 가장 적게 다시 만나는 짝짓기를 모두 찾는다. 홀수면 한 명이 다른 생존자의 복제와 싸운다. */
+function pairings(players: Player[]): Pair[][] {
+  const recent = new Map(players.map((p) => [p.id, avoided(players.length) ? (p.met ?? []).slice(-avoided(players.length)) : []]))
+  const again = (a: number, b: number) => Number(recent.get(a)!.includes(b))
+  let best: Pair[][] = []
+  let least = Infinity
+  const walk = (left: number[], pairs: Pair[], repeats: number) => {
+    if (repeats > least) return
+    if (!left.length) {
+      if (repeats < least) [best, least] = [[], repeats]
+      best.push(pairs)
+      return
     }
-    const [odd] = left
-    if (odd) {
-      const copy = rng.pick(players.filter((p) => p !== odd))
-      if (odd.lastOpponent === copy.id) repeats++
-      pairs.push({ a: odd.id, b: copy.id, ghost: true })
-    }
-    if (!repeats) break
+    const [a, ...rest] = left
+    for (const b of rest) walk(rest.filter((id) => id !== b), [...pairs, { a, b, ghost: false }], repeats + (again(a, b) || again(b, a)))
   }
-  return pairs
+  const ids = players.map((p) => p.id)
+  if (ids.length % 2 === 0) walk(ids, [], 0)
+  else
+    for (const odd of ids)
+      for (const copy of ids) if (copy !== odd) walk(ids.filter((id) => id !== odd), [{ a: odd, b: copy, ghost: true }], again(odd, copy))
+  return best
 }
+
+/** 다음 대전에서 만날 수 있는 사람들 */
+export function nextFoes(players: Player[], id: number): number[] {
+  const found = new Set<number>()
+  for (const pairs of pairings(players.filter((p) => p.place === null)))
+    for (const { a, b, ghost } of pairs) {
+      if (a === id) found.add(b!)
+      if (b === id && !ghost) found.add(a)
+    }
+  return [...found]
+}
+
+/** 사람은 늘 앞(a)에 선다. 사람의 번호가 가장 작아서 저절로 그렇게 된다. */
+const pairUp = (players: Player[], rng: Rng): Pair[] => rng.pick(pairings(players))
 
 function startBattle(state: MatchState): MatchState {
   const rng = new Rng(state.rng)
@@ -223,7 +234,7 @@ function settle(before: MatchState): MatchState {
       if (p.human) p.history = [...(p.history ?? []), { round: state.round, foe, won }]
       if (pvp) {
         p.streak = nextStreak(p.streak, won)
-        p.lastOpponent = foe
+        if (foe !== null) p.met = [...(p.met ?? []), foe]
       } else if (won) {
         const count = rng.float() < CONFIG.dropSecondChance ? 2 : 1
         p.items = [...p.items, ...Array.from({ length: count }, () => rng.pick(VITAMINS))]

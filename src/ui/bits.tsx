@@ -46,26 +46,6 @@ export function Stars({ count }: { count: number }) {
   )
 }
 
-/** 몇 성인지 알려 주는 볼. 1성 몬스터볼, 2성 슈퍼볼, 3성 하이퍼볼 */
-const BALL = {
-  1: { top: '#e5453b', mark: null },
-  2: { top: '#3478d8', mark: 'M3 5.5 7 9M17 5.5 13 9' },
-  3: { top: '#33343c', mark: 'M6.5 3.500V9M13.5 3.500V9' },
-}
-export function Ball({ star }: { star: Star }) {
-  const { top, mark } = BALL[star]
-  return (
-    <svg className="ball" viewBox="0 0 20 20" aria-hidden="true">
-      <circle cx="10" cy="10" r="9" fill="#fff" />
-      <path d="M1 10a9 9 0 0 1 18 0Z" fill={top} />
-      {mark && <path d={mark} stroke={star === 2 ? '#ff5d52' : '#ffd23c'} strokeWidth="2.6" />}
-      <path d="M1 10h18" stroke="#14201d" strokeWidth="2" />
-      <circle cx="10" cy="10" r="9" fill="none" stroke="#14201d" strokeWidth="2" />
-      <circle cx="10" cy="10" r="2.8" fill="#fff" stroke="#14201d" strokeWidth="1.8" />
-    </svg>
-  )
-}
-
 export const reachOf = (range: number) => (range === 1 ? '근거리' : '원거리')
 
 const TYPE_ICONS = import.meta.glob<string>('../assets/types/*.svg', { eager: true, query: '?url', import: 'default' })
@@ -89,7 +69,10 @@ const WIDE = 80
  * 초상화의 하늘을 옆으로 넓혀 카드 전체를 한 장면으로 채운다.
  * 하늘색과 띠의 높이는 초상화와 같아서 이음매가 보이지 않는다.
  */
+/** 카드에서 줄이고 내려 그릴 초상화의 크기와 높이. 따라큐는 그림 맨 위에 있는 눈이 카드에 잘리지 않아야 한다. */
+const SMALL: Record<string, [size: number, y: number]> = { mimikyu: [33, 4.5] }
 export function CardArt({ defId }: { defId: string }) {
+  const [size, top] = SMALL[defId] ?? [FACE, 0]
   const [x, y] = faceAt(unitDef(defId).dex[0])
   return (
     <svg className="card-art" viewBox={`0 0 ${WIDE} ${FACE}`} preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
@@ -98,8 +81,8 @@ export function CardArt({ defId }: { defId: string }) {
           <stop offset="0" stopColor="#000" />
           <stop offset="0.16" stopColor="#fff" />
         </linearGradient>
-        <mask id="face-fade" maskUnits="userSpaceOnUse" x={WIDE - FACE} y="0" width={FACE} height={FACE}>
-          <rect x={WIDE - FACE} width={FACE} height={FACE} fill="url(#face-edge)" />
+        <mask id={`face-fade-${size}`} maskUnits="userSpaceOnUse" x={WIDE - size} y="0" width={size} height={FACE}>
+          <rect x={WIDE - size} width={size} height={FACE} fill="url(#face-edge)" />
         </mask>
       </defs>
       <g shapeRendering="crispEdges">
@@ -107,8 +90,8 @@ export function CardArt({ defId }: { defId: string }) {
         <rect y="8" width={WIDE} height="11" fill="#b2ddc9" />
         <rect y="18" width={WIDE} height="22" fill="#d7f9bc" />
       </g>
-      <g mask="url(#face-fade)">
-        <svg x={WIDE - FACE} width={FACE} height={FACE} viewBox={`${x} ${y} ${FACE} ${FACE}`}>
+      <g mask={`url(#face-fade-${size})`}>
+        <svg x={WIDE - size} y={top} width={size} height={size} viewBox={`${x} ${y} ${FACE} ${FACE}`}>
           <image href={SHEET_URLS.faces} width={FACE_SIZE[0]} height={FACE_SIZE[1]} />
         </svg>
       </g>

@@ -33,11 +33,11 @@ test('전투 시작을 두 번 보내도 한 번만 진행한다', () => {
 })
 
 test('아이템 라운드는 다음을 눌러야만 넘어간다', () => {
-  const s = skipTo(6)
-  expect(roundKind(6)).toBe('item')
+  const s = skipTo(7)
+  expect(roundKind(7)).toBe('item')
   expect(matchReducer(s, { t: 'begin' })).toBe(s)
   const next = matchReducer(s, { t: 'nextItemRound' })
-  expect(next.match).toMatchObject({ round: 7, phase: 'prep' })
+  expect(next.match).toMatchObject({ round: 8, phase: 'prep' })
   expect(matchReducer(next, { t: 'nextItemRound' })).toBe(next)
 })
 

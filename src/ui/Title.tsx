@@ -62,6 +62,7 @@ export function Title({ message, onNew, onSettings }: TitleProps) {
           <div className="lobby">
             <h1>
               <img src={logo} alt="Pokemon Fight Tactics" />
+              <i style={{ maskImage: `url("${logo}")` }} aria-hidden="true" />
             </h1>
             <button className="play" onClick={() => go('pick')} autoFocus={last === 'pick'}>
               <span>

@@ -1,5 +1,21 @@
 import { CONFIG } from '../data/config'
-import { interest } from '../game/economy'
+import { income, interest, streakGold } from '../game/economy'
+
+/** 다음 라운드에 받을 골드. 이번 전투의 승패로 달라질 수 있다. */
+export function IncomeText({ round, gold, streak }: { round: number; gold: number; streak: number }) {
+  const [saved, run] = [interest(gold), streakGold(streak)]
+  const total = income(round + 1, gold, streak)
+  return (
+    <>
+      <b>다음 라운드 예상 +{total}</b>
+      <span className="sum">
+        기본 +{total - saved - run} · 이자 +{saved}
+        {run > 0 && ` · ${streak > 0 ? '연승' : '연패'} +${run}`}
+      </span>
+      {CONFIG.interestPer}골드를 모을 때마다 이자를 1골드 받습니다. 최대 {CONFIG.interestMax}골드
+    </>
+  )
+}
 
 export function InterestText({ name, gold }: { name?: string; gold: number }) {
   return (

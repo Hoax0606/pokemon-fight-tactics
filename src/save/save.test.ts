@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { UNITS } from '../data/units'
 import type { MatchState } from '../game/types'
 import { proceed, startMatch } from '../session'
-import { clearMatch, loadMatch, loadSettings, saveMatch, saveSettings } from './save'
+import { clearMatch, loadMatch, loadPlans, loadSettings, saveMatch, savePlans, saveSettings } from './save'
 
 const memory = (init: Record<string, string> = {}) => {
   const data = new Map(Object.entries(init))
@@ -76,4 +76,17 @@ test('저장소가 막혀 있어도 멈추지 않는다', () => {
   expect(loadSettings(blocked)).toEqual({ quality: 'auto', battleSpeed: 1 })
   // node에는 localStorage가 없거나 막혀 있을 수 있다. 저장소를 넘기지 않아도 안전해야 한다.
   expect(() => loadSettings()).not.toThrow()
+})
+
+test('짜 둔 팀을 저장하고, 깨진 값은 걸러 낸다', () => {
+  const store = memory()
+  const none = { active: 0, teams: [[], [], []] }
+  expect(loadPlans(store)).toEqual(none)
+  const plans = { active: 2, teams: [[UNITS[0].id], [], [UNITS[1].id, UNITS[2].id]] }
+  expect(savePlans(plans, store)).toBe(true)
+  expect(loadPlans(store)).toEqual(plans)
+  expect(savePlans(plans, blocked)).toBe(false)
+  for (const bad of ['{', 'null', '3', '{"active":9,"teams":5}', '{"active":"length"}', '{"active":"1"}', '{"active":"x","teams":[["없음",3,null]]}'])
+    expect(loadPlans(memory({ 'pft:plans': bad })), bad).toEqual(none)
+  expect(loadPlans(memory({ 'pft:plans': JSON.stringify({ active: 0, teams: [UNITS.map((u) => u.id)] }) })).teams[0]).toHaveLength(10)
 })

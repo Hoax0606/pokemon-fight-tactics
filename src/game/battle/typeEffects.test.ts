@@ -4,14 +4,14 @@ import { EFFECT, SYNERGIES, TYPES } from '../../data/synergies'
 import { distance } from '../hex'
 import { Rng } from '../rng'
 import type { TypeId, UnitDef } from '../types'
-import { type Fighter, Sim, seconds, simulate } from './sim'
+import { type Fighter, Sim, seconds, simulate, startHp } from './sim'
 import { team, violations } from './testkit'
 
 // 임시 유닛이 바뀌어도 흔들리지 않게 시험용 유닛을 쓴다: 타입마다 10계열, 타입 없는 dummy, 모든 타입을 가진 all
 vi.mock('../../data/units', async () => {
   const { TYPES } = await import('../../data/synergies')
   const make = (id: string, types: TypeId[], manaMax: number): UnitDef => ({
-    id, names: [id, id, id], dex: [id, id, id], types, cost: 1,
+    id, names: [id, id, id], dex: [id, id, id], types, cost: 1, role: 'fighter',
     stats: { hp: 1000, atk: 50, def: 0, spAtk: 100, spDef: 0, atkSpeed: 1, manaStart: 0, manaMax, range: 1 },
     skill: { name: '시험', mana: manaMax, text: '', steps: [{ aim: 'target', special: 100 }] },
   })
@@ -342,4 +342,13 @@ test('모든 타입이 최고 단계여도 200판이 규칙을 지키고 끝난�
   }
   for (const t of TYPES) expect(new Sim(of('all', 10), team(), 1).tiers.a[t]).toBe(SYNERGIES[t].tiers.length)
   expect(max('grass')).toBe(10)
+})
+
+test('싸우기 전에 보여 줄 체력은 전투가 시작될 때의 체력과 같다', () => {
+  for (const [type, n] of [['ground', 6], ['normal', 4], ['bug', 6], ['all', 10]] as const) {
+    const a = of(type, n)
+    const s = new Sim(a, of('dummy', 1), 1)
+    expect(startHp(a.units)).toEqual(new Map(a.units.map((u, i) => [u.uid, s.fighters[i].maxHp])))
+  }
+  expect([...startHp(of('ground', 2).units).values()]).toEqual([1150, 1150])
 })

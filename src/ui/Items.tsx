@@ -43,6 +43,21 @@ interface Props {
 export function Items({ items, removers, picked, onPick, onCombine, onDrop }: Props) {
   const [drag, setDrag] = useState<{ index: number; x: number; y: number } | null>(null)
   const ghost = useRef<HTMLSpanElement>(null)
+  /** 조합표를 펼친 아이템 */
+  const [open, setOpen] = useState<number | null>(null)
+  const box = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (open === null) return
+    const away = (e: Event) => (e instanceof KeyboardEvent ? e.key === 'Escape' : !box.current?.contains(e.target as Node)) && setOpen(null)
+    window.addEventListener('pointerdown', away, true)
+    window.addEventListener('keydown', away)
+    return () => {
+      window.removeEventListener('pointerdown', away, true)
+      window.removeEventListener('keydown', away)
+    }
+  }, [open])
+  // 아이템을 쓰면 번호가 밀리므로 닫는다.
+  useEffect(() => setOpen(null), [items])
   const latest = useRef({ items, onCombine, onDrop })
   latest.current = { items, onCombine, onDrop }
   const moved = useRef(false)
@@ -92,7 +107,7 @@ export function Items({ items, removers, picked, onPick, onCombine, onDrop }: Pr
   }
   const key = () => void (moved.current = false)
   return (
-    <section className="items" aria-label="아이템 보관함">
+    <section ref={box} className="items" aria-label="아이템 보관함">
       <ul>
         {items.map((item, i) => (
           <li key={i}>
@@ -100,9 +115,17 @@ export function Items({ items, removers, picked, onPick, onCombine, onDrop }: Pr
               data-item={i}
               aria-pressed={picked === i}
               aria-label={`${itemName(item)}, ${itemText(item)}`}
-              title={`${itemName(item)}\n${itemText(item)}`}
+              aria-keyshortcuts="C"
+              title={`${itemName(item)}\n${itemText(item)}\n우클릭 또는 C: 조합표`}
+              onContextMenu={(e) => {
+                e.preventDefault()
+                setOpen(open === i ? null : i)
+              }}
               onPointerDown={press(i)}
-              onKeyDown={key}
+              onKeyDown={(e) => {
+                key()
+                if (e.code === 'KeyC') setOpen(open === i ? null : i)
+              }}
               onClick={() => click(i)}
             >
               <ItemTile item={item} />
@@ -124,10 +147,46 @@ export function Items({ items, removers, picked, onPick, onCombine, onDrop }: Pr
             : '분리기: 아이템을 뺄 유닛을 누르세요.'}
         </p>
       )}
+      {open !== null && items[open] && <Recipes item={items[open]} items={items} index={open} />}
       <span ref={ghost} className="item-ghost" hidden>
         {drag && (drag.index === REMOVER ? <span className="item remover">분리기</span> : <ItemTile item={items[drag.index]} />)}
       </span>
     </section>
+  )
+}
+
+/** 재료를 우클릭하면 나오는 조합표. 가진 재료는 밝게 보인다. */
+function Recipes({ item, items, index }: { item: ItemId; items: ItemId[]; index: number }) {
+  if (!isVitamin(item))
+    return (
+      <div className="popover recipes" role="status">
+        <h3>{itemName(item)}</h3>
+        <p>{itemText(item)}</p>
+      </div>
+    )
+  return (
+    <div className="popover recipes" role="status">
+      <h3>
+        {itemName(item)} <span>조합표</span>
+      </h3>
+      <ul>
+        {VITAMINS.map((v) => {
+          const have = items.some((x, i) => i !== index && x === v)
+          const made: ItemId = `${item as VitaminId}+${v}`
+          return (
+            <li key={v} data-have={have}>
+              <ItemTile item={v} />
+              <span aria-hidden="true">→</span>
+              <ItemTile item={made} />
+              <span>
+                {itemText(made)}
+                {have && <b>지금 가능</b>}
+              </span>
+            </li>
+          )
+        })}
+      </ul>
+    </div>
   )
 }
 
