@@ -46,7 +46,8 @@ test('어떤 포켓몬이든 혼자서 세 라운드의 꼬렛을 이긴다', ()
 test('첫 꼬렛은 두세 방에 끝나지 않는다', () => {
   for (const def of UNITS.filter((u) => u.cost === 1)) {
     const { ticks } = simulate({ units: [unit(1, cell(3), 1, def.id)] }, { units: wildTeam(1) }, 1, false)
-    expect(ticks / CONFIG.tickRate, def.id).toBeGreaterThan(6)
+    // 가장 빠른 포푸니라가 다섯 대와 기술 한 번으로 이긴다.
+    expect(ticks / CONFIG.tickRate, def.id).toBeGreaterThan(5)
     expect(ticks / CONFIG.tickRate, def.id).toBeLessThan(15)
   }
 })

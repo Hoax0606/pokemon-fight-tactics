@@ -1,7 +1,7 @@
 import { EFFECT, SYNERGIES } from '../../data/synergies'
 import { unitDef } from '../../data/units'
 import { ROWS, distance } from '../hex'
-import type { Hex, SkillStep, Source } from '../types'
+import type { ByStat, Hex, SkillStep, Source } from '../types'
 import { skillOf, starScale } from '../units'
 import { aimAt, aimsAtFoes } from './aim'
 import { DEBUFFS, type Fighter, type Sim, seconds } from './sim'
@@ -60,7 +60,7 @@ function evades(s: Sim, src: Fighter, dst: Fighter, step: SkillStep): boolean {
   if (src.side === dst.side) return false
   if (s.has(dst, 'invuln')) return true
   // 여러 발은 한 발씩 막는다.
-  if (!dst.stacks.block || step.volley || !(step.physical || step.special || step.ofMaxHp)) return false
+  if (!dst.stacks.block || step.volley || !(step.physical || step.special || step.physicalBy)) return false
   dst.stacks.block--
   return true
 }
@@ -74,12 +74,14 @@ function runStep(s: Sim, src: Fighter, dst: Fighter, step: SkillStep, scale: num
   const special = (n: number) => n * (s.statOf(src, 'spAtk') / 100) * starScale(src.star, unitDef(src.defId).cost) * scale
   // 지금 공격력에 별 배율이 이미 들어 있다.
   const physical = (n: number) => n * (s.statOf(src, 'atk') / unitDef(src.defId).stats.atk) * scale
+  // 최대 체력에는 별 배율이 이미 들어 있고, 방어와 특수방어에는 없다.
+  const by = ({ hp = 0, def = 0, spDef = 0 }: ByStat = {}) =>
+    (hp * src.maxHp + (def * s.statOf(src, 'def') + spDef * s.statOf(src, 'spDef')) * starScale(src.star, unitDef(src.defId).cost)) * scale
   const { pierce = 0, thorns, onHit } = step
   const source: Source = { from: src.id, cause: 'skill' }
   // 범위가 넓어져 여럿을 때려도 한 번만 뛴다. 적 전체를 옮기는 기술만 하나씩 옮긴다.
   if (step.move && (!order || step.aim === 'allFoes')) relocate(s, src, dst, step)
-  const own = (step.ofMaxHp ?? 0) * src.maxHp + (step.plusDef ?? 0) * s.statOf(src, 'def')
-  const hurt = physical(step.physical ?? 0) + own * scale
+  const hurt = physical(step.physical ?? 0) + by(step.physicalBy)
   if (step.steal) s.steal(src, dst, key, step.steal)
   for (let i = 0; i < (step.volley ?? 1); i++) {
     const to = step.volley && !dst.alive ? s.targetOf(src) : dst
@@ -90,9 +92,8 @@ function runStep(s: Sim, src: Fighter, dst: Fighter, step: SkillStep, scale: num
     if (step.special) dealt += s.hit(src, to, special(step.special) * more, 'special', false, pierce, source)
     if (step.drain) s.heal(src, dealt * step.drain, source)
   }
-  if (step.heal) s.heal(dst, special(step.heal), source)
-  if (step.healOfMaxHp) s.heal(dst, dst.maxHp * step.healOfMaxHp * scale, source)
-  if (step.shield) s.addShield(dst, special(step.shield), source)
+  if (step.heal || step.healBy) s.heal(dst, special(step.heal ?? 0) + by(step.healBy), source)
+  if (step.shield || step.shieldBy) s.addShield(dst, special(step.shield ?? 0) + by(step.shieldBy), source)
   const status = step.eachStatus ? step.eachStatus[order] : step.status
   if (status) {
     const power = status.name === 'burn' ? dotPower(s, src, 'fire', EFFECT.skillBurn) : (status.power ?? 0) * (step.repeat?.ramp ? nth : 1)

@@ -48,13 +48,16 @@ await step('툴팁', async () => {
   await load(team)
 })
 await step('시너지 체력', async () => {
-  // 두더류는 땅 · 강철이다. 땅 2계열이면 체력 650 에 150, 강철 2계열이면 방어와 특방이 는다.
+  // 두더류는 땅 · 강철이다. 땅 2계열이면 체력이 150, 강철 2계열이면 방어와 특방이 는다.
   const stats = async () => { const [hp, , ...rest] = (await p.locator('.info .gauge, .info dl > div').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim()); return [hp, ...rest].join(' | ') }
   const pick = async () => { await p.keyboard.press('Escape'); await p.mouse.click(622, 300, { button: 'right' }); await p.waitForTimeout(150); return stats() }
   const field = (more) => `s=>{const u=(uid,defId,row,col)=>({uid,defId,star:1,items:[],pos:{zone:'board',row,col}});s.players[0].units=[u(900,'excadrill',0,3),${more}]}`
+  const hp = (t) => +t.match(/체력 (\d+)/)[1]
+  await load(field(''))
+  const alone = await pick()
   await load(field("u(901,'swampert',1,2)"))
   const ground = await pick()
-  ok('정보 창의 체력에 시너지가 더해짐: ' + ground, ground.includes('800 / 800')); await shot(p, 'regress-synergy-hp')
+  ok('정보 창의 체력에 시너지가 더해짐: ' + ground, hp(ground) - hp(alone) === 150); await shot(p, 'regress-synergy-hp')
   await load(field("u(901,'swampert',1,2),u(902,'lucario',1,3)"))
   const steel = await pick(), def = (t) => +t.match(/방어 (\d+)/)[1]
   ok('정보 창의 방어에도 시너지가 더해짐: ' + steel, def(steel) > def(ground)); await shot(p, 'regress-synergy-stats')

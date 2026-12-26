@@ -137,3 +137,24 @@ test('방어형은 같은 코스트의 근접 공격형보다, 근접 공격형�
   }
   expect(UNITS.every((u) => (u.role === 'ranged') === (u.stats.range > 1))).toBe(true)
 })
+
+test('기력을 빼고도, 같은 코스트에 능력치가 똑같은 포켓몬이 없다', () => {
+  const seen = new Map<string, string>()
+  for (const u of UNITS) {
+    const key = JSON.stringify([u.cost, { ...u.stats, manaStart: 0, manaMax: 0 }])
+    expect(seen.get(key), u.names[2]).toBeUndefined()
+    seen.set(key, u.names[2])
+  }
+})
+
+test('빠른 포켓몬은 자주, 느린 포켓몬은 세게 때리고, 초당 기본 피해는 같은 역할에서 1.6배 안이다', () => {
+  const { stats: fast } = unitDef('swellow')
+  const { stats: slow } = unitDef('centiskorch')
+  expect(fast.atkSpeed).toBeGreaterThan(slow.atkSpeed)
+  expect(fast.atk).toBeLessThan(slow.atk)
+  for (const cost of [1, 2, 3, 4, 5])
+    for (const role of ['tank', 'fighter', 'ranged']) {
+      const dps = UNITS.filter((u) => u.cost === cost && u.role === role).map((u) => u.stats.atk * u.stats.atkSpeed)
+      expect(Math.max(...dps) / Math.min(...dps), `${cost} ${role}`).toBeLessThan(1.6)
+    }
+})

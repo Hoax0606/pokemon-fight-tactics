@@ -38,9 +38,9 @@ export const SYNERGIES: Record<TypeId, Synergy> = {
   dragon: {
     name: '드래곤',
     tiers: [2, 3, 4, 5],
-    values: [0.4, 0.5, 0.6, 1.6],
+    values: [0.35, 0.5, 0.6, 1.6],
     text: [
-      '전투 6초 후 각성해 공격·특수공격 +40%',
+      '전투 6초 후 각성해 공격·특수공격 +35%',
       '각성 +50%',
       '각성 +60%, 각성할 때 기력 가득',
       '각성 +160%, 상태이상 면역, 기술이 주변 적까지 맞힘',
@@ -55,8 +55,8 @@ export const SYNERGIES: Record<TypeId, Synergy> = {
   flying: {
     name: '비행',
     tiers: [2, 4, 6],
-    values: [0.15, 0.25, 0.35],
-    text: ['기본 공격을 15% 회피', '25% 회피', '35% 회피, 시작할 때 적 뒤로 날아감'],
+    values: [0.15, 0.25, 0.45],
+    text: ['기본 공격을 15% 회피', '25% 회피', '45% 회피, 시작할 때 적 뒤로 날아감'],
   },
   steel: {
     name: '강철',
@@ -67,8 +67,8 @@ export const SYNERGIES: Record<TypeId, Synergy> = {
   rock: {
     name: '바위',
     tiers: [2, 4, 6],
-    values: [0.15, 0.25, 0.4],
-    text: ['시작할 때 최대 체력 15% 보호막', '25% 보호막', '40% 보호막, 깨질 때 주변 1초 기절'],
+    values: [0.15, 0.25, 0.55],
+    text: ['시작할 때 최대 체력 15% 보호막', '25% 보호막', '55% 보호막, 깨질 때 주변 1초 기절'],
   },
   ground: {
     name: '땅',
@@ -90,10 +90,10 @@ export const SYNERGIES: Record<TypeId, Synergy> = {
   water: {
     name: '물',
     tiers: [2, 4, 6, 8, 10],
-    values: [15, 40, 50, 60, 60],
+    values: [15, 35, 50, 60, 60],
     text: [
       '기술을 쓴 뒤 기력 15 회복',
-      '기력 40 회복',
+      '기력 35 회복',
       '기력 50 회복, 다른 아군도 10',
       '기력 60 회복, 12초마다 해일',
       '해일이 적 전체를 휩쓸고 2초 기절',
@@ -114,8 +114,8 @@ export const SYNERGIES: Record<TypeId, Synergy> = {
   poison: {
     name: '독',
     tiers: [2, 4, 6],
-    values: [4, 10, 18],
-    text: ['공격마다 독 (최대 5중첩, 중첩당 초당 4 피해)', '중첩당 10', '중첩당 18, 중독된 적은 회복 절반'],
+    values: [4, 9, 18],
+    text: ['공격마다 독 (최대 5중첩, 중첩당 초당 4 피해)', '중첩당 9', '중첩당 18, 중독된 적은 회복 절반'],
   },
   psychic: {
     name: '에스퍼',

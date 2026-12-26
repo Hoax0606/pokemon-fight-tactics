@@ -61,6 +61,9 @@ export interface StatMod {
   secs?: number
 }
 
+/** 특수공격 대신 자신의 이 능력치에 곱하는 값 */
+export type ByStat = Partial<Record<'hp' | 'def' | 'spDef', number>>
+
 export interface SkillStep {
   aim: Aim
   /** 반경 또는 마릿수. 기본 1 */
@@ -69,8 +72,10 @@ export interface SkillStep {
   special?: number
   heal?: number
   shield?: number
-  /** 자신의 최대 체력에 대한 물리 피해 비율 */
-  ofMaxHp?: number
+  /** 물리 피해, 회복, 보호막에 자신의 능력치만큼 더한다 */
+  physicalBy?: ByStat
+  healBy?: ByStat
+  shieldBy?: ByStat
   /** 무시하는 방어 비율 0~1 */
   pierce?: number
   /** 입힌 피해 가운데 자신이 회복하는 비율 */
@@ -90,8 +95,6 @@ export interface SkillStep {
   mods?: StatMod[]
   /** 이 기술 전부터 독에 걸려 있던 적에게만 mods를 건다 */
   onlyPoisoned?: boolean
-  /** 자신의 방어에 곱해 물리 피해에 더한다 */
-  plusDef?: number
   /** secs초마다 한 번씩 times번. ramp면 뒤로 갈수록 상태이상이 세진다 */
   repeat?: { times: number; secs: number; ramp?: boolean }
   /** 설명에 합이 아니라 한 번의 양을 적었다 */
@@ -108,7 +111,6 @@ export interface SkillStep {
   far?: number
   /** 더하는 기력. 음수면 깎는다 */
   mana?: number
-  healOfMaxHp?: number
   /** 이 시간 동안 자신은 걷거나 공격하지 않는다 */
   busy?: number
   /** 다음에 받는 공격이나 기술 피해를 막는 횟수 */

@@ -2,7 +2,7 @@ import type { Skill, SkillStep } from '../game/types'
 
 /**
  * 계열마다 하나뿐인 기술. 수치는 1성 기준이고 [임시]다.
- * 설명의 {p280}은 공격력, {s130}은 특수공격력을 따르는 수치다. 화면에는 "특수공격력의 130%/234%/421%" 처럼 별마다 적는다.
+ * 설명의 {p280}은 공격력, {s130}은 특수공격력을 따르는 수치다. {h16}은 최대 체력, {d500}은 방어, {r100}은 특수방어의 몇 %인지다. 화면에는 "특수공격력의 130%/234%/421%" 처럼 별마다 적는다.
  * 강화된 기술에서 달라지는 수치는 {s250|400} 처럼 뒤에, 별마다 다른 나머지는 1/1/2초 처럼 그대로 적는다.
  */
 export const SKILLS: Record<string, Skill> = {
@@ -23,8 +23,8 @@ export const SKILLS: Record<string, Skill> = {
   },
   raichu: {
     name: '10만볼트', mana: 60,
-    text: '공격하던 적에게 {s140}만큼 특수 피해를 줍니다. 전기가 가까운 적 2마리에게 튀어 {s70}만큼 더 줍니다.',
-    steps: [{ aim: 'target', special: 140 }, { aim: 'chain', n: 2, special: 70 }],
+    text: '공격하던 적에게 {s130}만큼 특수 피해를 줍니다. 전기가 가까운 적 2마리에게 튀어 {s65}만큼 더 줍니다.',
+    steps: [{ aim: 'target', special: 130 }, { aim: 'chain', n: 2, special: 65 }],
   },
   cacturne: {
     name: '바늘미사일', mana: 60,
@@ -48,38 +48,38 @@ export const SKILLS: Record<string, Skill> = {
   },
   kingdra: {
     name: '하이드로펌프', mana: 80,
-    text: '가장 멀리 있는 적에게 {s360}만큼 특수 피해를 줍니다.',
-    steps: [{ aim: 'farthest', special: 360 }],
+    text: '가장 멀리 있는 적에게 {s390}만큼 특수 피해를 줍니다.',
+    steps: [{ aim: 'farthest', special: 390 }],
   },
   chandelure: {
     name: '병상첨병', mana: 60,
-    text: '공격하던 적에게 {s170}만큼 특수 피해를 줍니다. 그 적이 걸린 상태이상 하나마다 피해가 50%씩 늘어납니다.',
-    steps: [{ aim: 'target', special: 170, bonus: { when: 'perStatus', by: 0.5 } }],
+    text: '공격하던 적에게 {s220}만큼 특수 피해를 줍니다. 그 적이 걸린 상태이상 하나마다 피해가 50%씩 늘어납니다.',
+    steps: [{ aim: 'target', special: 220, bonus: { when: 'perStatus', by: 0.5 } }],
   },
   golisopod: {
     name: '만나자마자', mana: 80,
-    text: '공격하던 적에게 {p220}만큼 물리 피해를 줍니다. 전투에서 처음 쓸 때는 피해가 2배입니다.',
-    steps: [{ aim: 'target', physical: 220, bonus: { when: 'firstCast', by: 1 } }],
+    text: '공격하던 적에게 {p185}만큼 물리 피해를 줍니다. 전투에서 처음 쓸 때는 피해가 2배입니다.',
+    steps: [{ aim: 'target', physical: 185, bonus: { when: 'firstCast', by: 1 } }],
   },
   golurk: {
     name: '헤비봄버', mana: 80,
-    text: '자기 최대 체력의 16%만큼 공격하던 적에게 물리 피해를 줍니다. 자신은 {s180}만큼 보호막을 얻습니다.',
-    steps: [{ aim: 'target', ofMaxHp: 0.16 }, { aim: 'self', shield: 180 }],
+    text: '공격하던 적에게 자기 {h13}만큼 물리 피해를 줍니다. 자신은 {s150}만큼 보호막을 얻습니다.',
+    steps: [{ aim: 'target', physicalBy: { hp: 0.13 } }, { aim: 'self', shield: 150 }],
   },
   lucario: {
     name: '파동탄', mana: 60,
-    text: '공격하던 적에게 {s280}만큼 특수 피해를 줍니다. 그 적이 쓰러지면 기력을 절반 돌려받습니다.',
-    steps: [{ aim: 'target', special: 280, refund: 0.5 }],
+    text: '공격하던 적에게 {s300}만큼 특수 피해를 줍니다. 그 적이 쓰러지면 기력을 절반 돌려받습니다.',
+    steps: [{ aim: 'target', special: 300, refund: 0.5 }],
   },
   starmie: {
     name: '스피드스타', mana: 90,
-    text: '가까운 적 5마리에게 각각 {s140}만큼 특수 피해를 줍니다.',
-    steps: [{ aim: 'near', n: 5, special: 140 }],
+    text: '가까운 적 5마리에게 각각 {s135}만큼 특수 피해를 줍니다.',
+    steps: [{ aim: 'near', n: 5, special: 135 }],
   },
   medicham: {
     name: '무릎차기', mana: 70,
-    text: '공격하던 적에게 {p540}만큼 물리 피해를 줍니다. 쓰러뜨리지 못하면 자기 최대 체력의 5%를 잃습니다.',
-    steps: [{ aim: 'target', physical: 540, recoilOnFail: 0.05 }],
+    text: '공격하던 적에게 {p675}만큼 물리 피해를 줍니다. 쓰러뜨리지 못하면 자기 최대 체력의 5%를 잃습니다.',
+    steps: [{ aim: 'target', physical: 675, recoilOnFail: 0.05 }],
   },
   tinkaton: {
     name: '거대해머', mana: 100,
@@ -88,13 +88,13 @@ export const SKILLS: Record<string, Skill> = {
   },
   genesect: {
     name: '테크노버스터', mana: 80,
-    text: '한 줄로 쏘아 맞은 적 모두에게 {s250}만큼 특수 피해를 줍니다. 뒤에 있는 적일수록 피해가 25%씩 커집니다.',
-    steps: [{ aim: 'line', special: 250, bonus: { when: 'behind', by: 0.25 } }],
+    text: '한 줄로 쏘아 맞은 적 모두에게 {s275}만큼 특수 피해를 줍니다. 뒤에 있는 적일수록 피해가 25%씩 커집니다.',
+    steps: [{ aim: 'line', special: 275, bonus: { when: 'behind', by: 0.25 } }],
   },
   infernape: {
     name: '플레어드라이브', mana: 60,
-    text: '공격하던 적에게 {p280}만큼 물리 피해를 주고 3초 동안 화상을 입힙니다. 자신도 최대 체력의 8%를 잃습니다.',
-    steps: [{ aim: 'target', physical: 280, status: { name: 'burn', secs: 3 } }, { aim: 'self', recoil: 0.08 }],
+    text: '공격하던 적에게 {p300}만큼 물리 피해를 주고 3초 동안 화상을 입힙니다. 자신도 최대 체력의 8%를 잃습니다.',
+    steps: [{ aim: 'target', physical: 300, status: { name: 'burn', secs: 3 } }, { aim: 'self', recoil: 0.08 }],
   },
   lapras: {
     name: '냉동빔', mana: 80,
@@ -103,8 +103,8 @@ export const SKILLS: Record<string, Skill> = {
   },
   swampert: {
     name: '탁류', mana: 80,
-    text: '바로 옆의 적들에게 {s90}만큼 특수 피해를 줍니다. 자신은 {s130}만큼 보호막을 얻습니다.',
-    steps: [{ aim: 'around', special: 90 }, { aim: 'self', shield: 130 }],
+    text: '바로 옆의 적들에게 {s75}만큼 특수 피해를 줍니다. 자신은 {h13}만큼 보호막을 얻습니다.',
+    steps: [{ aim: 'around', special: 75 }, { aim: 'self', shieldBy: { hp: 0.13 } }],
   },
   chatot: {
     name: '수다', mana: 80,
@@ -113,21 +113,21 @@ export const SKILLS: Record<string, Skill> = {
   },
   'porygon-z': {
     name: '트라이어택', mana: 70,
-    text: '가까운 적 3마리에게 각각 {s80}만큼 특수 피해를 줍니다. 첫째는 화상을 입고, 둘째는 공격이 느려지고, 셋째는 0.5초 기절합니다.',
+    text: '가까운 적 3마리에게 각각 {s90}만큼 특수 피해를 줍니다. 첫째는 화상을 입고, 둘째는 공격이 느려지고, 셋째는 0.5초 기절합니다.',
     steps: [{
-      aim: 'near', n: 3, special: 80,
+      aim: 'near', n: 3, special: 90,
       eachStatus: [{ name: 'burn', secs: 3 }, { name: 'slow', secs: 3, power: 0.2 }, { name: 'stun', secs: 0.5 }],
     }],
   },
   sableye: {
     name: '속이기', mana: 60,
-    text: '공격하던 적에게 {p180}만큼 물리 피해를 주고 1.5초 기절시킵니다.',
-    steps: [{ aim: 'target', physical: 180, status: { name: 'stun', secs: 1.5 } }],
+    text: '공격하던 적에게 {p265}만큼 물리 피해를 주고 1.5초 기절시킵니다.',
+    steps: [{ aim: 'target', physical: 265, status: { name: 'stun', secs: 1.5 } }],
   },
   aurorus: {
     name: '얼어붙은바람', mana: 80,
-    text: '자신이 {s230}만큼 보호막을 얻습니다. 바로 옆의 적들은 3초 동안 공격이 20% 느려집니다.',
-    steps: [{ aim: 'self', shield: 230 }, { aim: 'around', status: { name: 'slow', secs: 3, power: 0.2 } }],
+    text: '자신이 {h22}만큼 보호막을 얻습니다. 바로 옆의 적들은 3초 동안 공격이 20% 느려집니다.',
+    steps: [{ aim: 'self', shieldBy: { hp: 0.22 } }, { aim: 'around', status: { name: 'slow', secs: 3, power: 0.2 } }],
   },
   venomoth: {
     name: '수면가루', mana: 75,
@@ -136,38 +136,38 @@ export const SKILLS: Record<string, Skill> = {
   },
   abomasnow: {
     name: '눈보라', mana: 80,
-    text: '2칸 안의 적 모두에게 {s210}만큼 특수 피해를 줍니다. 맞은 적은 3초 동안 공격이 30% 느려집니다.',
-    steps: [{ aim: 'around', n: 2, special: 210, status: { name: 'slow', secs: 3, power: 0.3 } }],
+    text: '2칸 안의 적 모두에게 {s225}만큼 특수 피해를 줍니다. 맞은 적은 3초 동안 공격이 30% 느려집니다.',
+    steps: [{ aim: 'around', n: 2, special: 225, status: { name: 'slow', secs: 3, power: 0.3 } }],
   },
   charizard: {
     name: '열풍', mana: 80,
-    text: '공격하던 적과 그 바로 옆의 적들에게 {s160}만큼 특수 피해를 주고 3초 동안 화상을 입힙니다.',
-    steps: [{ aim: 'splash', special: 160, status: { name: 'burn', secs: 3 } }],
+    text: '공격하던 적과 그 바로 옆의 적들에게 {s170}만큼 특수 피해를 주고 3초 동안 화상을 입힙니다.',
+    steps: [{ aim: 'splash', special: 170, status: { name: 'burn', secs: 3 } }],
   },
   rhyperior: {
     name: '암석포', mana: 80,
-    text: '공격하던 적에게 {p120}만큼 물리 피해를 줍니다. 자신은 {s170}만큼 보호막을 얻습니다.',
-    steps: [{ aim: 'target', physical: 120 }, { aim: 'self', shield: 170 }],
+    text: '공격하던 적에게 {p75}만큼 물리 피해를 줍니다. 자신은 {s40} + {d150}만큼 보호막을 얻습니다.',
+    steps: [{ aim: 'target', physical: 75 }, { aim: 'self', shield: 40, shieldBy: { def: 1.5 } }],
   },
   seismitoad: {
     name: '지진', mana: 70,
-    text: '2칸 안의 적 모두에게 {p155}만큼 물리 피해를 주고 0.5초 기절시킵니다.',
-    steps: [{ aim: 'around', n: 2, physical: 155, status: { name: 'stun', secs: 0.5 } }],
+    text: '2칸 안의 적 모두에게 자기 {h12}만큼 물리 피해를 주고 0.5초 기절시킵니다.',
+    steps: [{ aim: 'around', n: 2, physicalBy: { hp: 0.12 }, status: { name: 'stun', secs: 0.5 } }],
   },
   galvantula: {
     name: '일렉트릭네트', mana: 70,
-    text: '공격하던 적과 그 바로 옆의 적들에게 {s135}만큼 특수 피해를 줍니다. 맞은 적은 3초 동안 공격이 30% 느려집니다.',
-    steps: [{ aim: 'splash', special: 135, status: { name: 'slow', secs: 3, power: 0.3 } }],
+    text: '공격하던 적과 그 바로 옆의 적들에게 {s140}만큼 특수 피해를 줍니다. 맞은 적은 3초 동안 공격이 30% 느려집니다.',
+    steps: [{ aim: 'splash', special: 140, status: { name: 'slow', secs: 3, power: 0.3 } }],
   },
   clodsire: {
     name: '독압정', mana: 80,
-    text: '2칸 안의 적 모두에게 독을 5번 쌓습니다. 자신은 {s240}만큼 보호막을 얻습니다.',
-    steps: [{ aim: 'around', n: 2, poison: 5 }, { aim: 'self', shield: 240 }],
+    text: '2칸 안의 적 모두에게 독을 5번 쌓습니다. 자신은 {h18}만큼 보호막을 얻습니다.',
+    steps: [{ aim: 'around', n: 2, poison: 5 }, { aim: 'self', shieldBy: { hp: 0.18 } }],
   },
   diancie: {
     name: '다이아스톰', mana: 90,
-    text: '2칸 안의 적 모두에게 {p105}만큼 물리 피해를 줍니다. 자신과 바로 옆의 우리 편은 {s155}만큼 보호막을 얻습니다.',
-    steps: [{ aim: 'around', n: 2, physical: 105 }, { aim: 'besideAllies', shield: 155 }],
+    text: '2칸 안의 적 모두에게 {p105}만큼 물리 피해를 줍니다. 자신과 바로 옆의 우리 편은 {s120} + {r70}만큼 보호막을 얻습니다.',
+    steps: [{ aim: 'around', n: 2, physical: 105 }, { aim: 'besideAllies', shield: 120, shieldBy: { spDef: 0.7 } }],
   },
   palkia: {
     name: '공간절단', mana: 120,
@@ -176,18 +176,18 @@ export const SKILLS: Record<string, Skill> = {
   },
   jynx: {
     name: '악마의키스', mana: 100,
-    text: '가장 센 적 2마리에게 {s215|380}만큼 특수 피해를 주고 2/2/3초 기절시킵니다.',
-    steps: [{ aim: 'strongFoes', n: 2, special: 215, status: { name: 'stun', secs: 2 } }],
+    text: '가장 센 적 2마리에게 {s260|380}만큼 특수 피해를 주고 2/2/3초 기절시킵니다.',
+    steps: [{ aim: 'strongFoes', n: 2, special: 260, status: { name: 'stun', secs: 2 } }],
   },
   blastoise: {
     name: '껍질에숨기', mana: 80,
-    text: '자신이 {s320}만큼 보호막을 얻고, 4초 동안 방어가 30 오릅니다.',
-    steps: [{ aim: 'self', shield: 320, mods: [{ stat: 'def', add: 30, secs: 4 }] }],
+    text: '자신이 {s270} + {d100}만큼 보호막을 얻고, 4초 동안 방어가 30 오릅니다.',
+    steps: [{ aim: 'self', shield: 270, shieldBy: { def: 1 }, mods: [{ stat: 'def', add: 30, secs: 4 }] }],
   },
   pelipper: {
     name: '순풍', mana: 60,
-    text: '4초 동안 우리 편 모두의 공격이 25% 빨라집니다.',
-    steps: [{ aim: 'allies', mods: [{ stat: 'atkSpeed', mult: 0.25, secs: 4 }] }],
+    text: '4초 동안 우리 편 모두의 공격이 30% 빨라집니다.',
+    steps: [{ aim: 'allies', mods: [{ stat: 'atkSpeed', mult: 0.3, secs: 4 }] }],
   },
   centiskorch: {
     name: '불꽃채찍', mana: 60,
@@ -196,9 +196,9 @@ export const SKILLS: Record<string, Skill> = {
   },
   armarouge: {
     name: '아머캐논', mana: 70,
-    text: '공격하던 적에게 {s210}만큼 특수 피해를 줍니다. 대신 자신은 4초 동안 방어와 특수방어가 10 내려갑니다.',
+    text: '공격하던 적에게 {s250}만큼 특수 피해를 줍니다. 대신 자신은 4초 동안 방어와 특수방어가 10 내려갑니다.',
     steps: [
-      { aim: 'target', special: 210 },
+      { aim: 'target', special: 250 },
       { aim: 'self', mods: [{ stat: 'def', add: -10, secs: 4 }, { stat: 'spDef', add: -10, secs: 4 }] },
     ],
   },
@@ -209,26 +209,26 @@ export const SKILLS: Record<string, Skill> = {
   },
   victreebel: {
     name: '용해액', mana: 70,
-    text: '공격하던 적과 그 바로 옆의 적들에게 {s110}만큼 특수 피해를 주고 독을 2번 쌓습니다. 맞은 적은 4초 동안 특수방어가 20 내려갑니다.',
-    steps: [{ aim: 'splash', special: 110, poison: 2, mods: [{ stat: 'spDef', add: -20, secs: 4 }] }],
+    text: '공격하던 적과 그 바로 옆의 적들에게 {s140}만큼 특수 피해를 주고 독을 2번 쌓습니다. 맞은 적은 4초 동안 특수방어가 20 내려갑니다.',
+    steps: [{ aim: 'splash', special: 140, poison: 2, mods: [{ stat: 'spDef', add: -20, secs: 4 }] }],
   },
   magearna: {
     name: '도우미', mana: 60,
-    text: '가장 센 우리 편 2마리의 공격과 특수공격을 5초 동안 60% 올립니다.',
+    text: '가장 센 우리 편 2마리의 공격과 특수공격을 5초 동안 80% 올립니다.',
     steps: [{
       aim: 'strongAllies', n: 2,
-      mods: [{ stat: 'atk', mult: 0.6, secs: 5 }, { stat: 'spAtk', mult: 0.6, secs: 5 }],
+      mods: [{ stat: 'atk', mult: 0.8, secs: 5 }, { stat: 'spAtk', mult: 0.8, secs: 5 }],
     }],
   },
   volcarona: {
     name: '불꽃춤', mana: 80,
-    text: '공격하던 적과 그 바로 옆의 적들에게 {s205}만큼 특수 피해를 줍니다. 쓸 때마다 자신의 특수공격이 전투가 끝날 때까지 15% 오릅니다.',
-    steps: [{ aim: 'splash', special: 205 }, { aim: 'self', mods: [{ stat: 'spAtk', mult: 0.15 }] }],
+    text: '공격하던 적과 그 바로 옆의 적들에게 {s245}만큼 특수 피해를 줍니다. 쓸 때마다 자신의 특수공격이 전투가 끝날 때까지 15% 오릅니다.',
+    steps: [{ aim: 'splash', special: 245 }, { aim: 'self', mods: [{ stat: 'spAtk', mult: 0.15 }] }],
   },
   aggron: {
     name: '바디프레스', mana: 70,
-    text: '공격하던 적에게 {p150}에 자기 방어력의 200%를 더한 만큼 물리 피해를 줍니다. 자신은 4초 동안 방어가 40 오릅니다.',
-    steps: [{ aim: 'target', physical: 150, plusDef: 2 }, { aim: 'self', mods: [{ stat: 'def', add: 40, secs: 4 }] }],
+    text: '공격하던 적에게 {p140} + {d200}만큼 물리 피해를 줍니다. 자신은 4초 동안 방어가 40 오릅니다.',
+    steps: [{ aim: 'target', physical: 140, physicalBy: { def: 2 } }, { aim: 'self', mods: [{ stat: 'def', add: 40, secs: 4 }] }],
   },
   scovillain: {
     name: '하바네로엑기스', mana: 80,
@@ -240,10 +240,10 @@ export const SKILLS: Record<string, Skill> = {
   },
   incineroar: {
     name: 'DD래리어트', mana: 90,
-    text: '자신이 {s250}만큼 보호막을 얻습니다. 바로 옆의 적들에게 방어를 무시하고 {p145|300}만큼 물리 피해를 주고, 4초 동안 공격을 25%/25%/50% 낮춥니다.',
+    text: '자신이 {s210|250}만큼 보호막을 얻습니다. 바로 옆의 적들에게 방어를 무시하고 {p125|300}만큼 물리 피해를 주고, 4초 동안 공격을 25%/25%/50% 낮춥니다.',
     steps: [
-      { aim: 'self', shield: 250 },
-      { aim: 'around', physical: 145, pierce: 1, mods: [{ stat: 'atk', mult: -0.25, secs: 4 }] },
+      { aim: 'self', shield: 210 },
+      { aim: 'around', physical: 125, pierce: 1, mods: [{ stat: 'atk', mult: -0.25, secs: 4 }] },
     ],
   },
   salazzle: {
@@ -256,8 +256,8 @@ export const SKILLS: Record<string, Skill> = {
   },
   slowbro: {
     name: '게으름피우기', mana: 70,
-    text: '3초에 걸쳐 자기 체력을 {s390}만큼 회복합니다.',
-    steps: [{ aim: 'self', heal: 390 / 3, repeat: { times: 3, secs: 1 } }],
+    text: '3초에 걸쳐 자기 체력을 {s115} + {h34}만큼 회복합니다.',
+    steps: [{ aim: 'self', heal: 115 / 3, healBy: { hp: 0.34 / 3 }, repeat: { times: 3, secs: 1 } }],
   },
   venusaur: {
     name: '씨뿌리기', mana: 70,
@@ -266,17 +266,17 @@ export const SKILLS: Record<string, Skill> = {
   },
   hydrapple: {
     name: '시럽봄', mana: 80,
-    text: '공격하던 적과 그 바로 옆의 적들에게 {s200}만큼 특수 피해를 줍니다. 맞은 적은 4초 동안 공격이 1초마다 10%씩 더 느려집니다.',
+    text: '공격하던 적과 그 바로 옆의 적들에게 {s220}만큼 특수 피해를 줍니다. 맞은 적은 4초 동안 공격이 1초마다 10%씩 더 느려집니다.',
     steps: [
-      { aim: 'splash', special: 200 },
+      { aim: 'splash', special: 220 },
       // 다음 번까지 끊기지 않게 1초보다 조금 길게 건다.
       { aim: 'splash', status: { name: 'slow', secs: 1.1, power: 0.1 }, repeat: { times: 4, secs: 1, ramp: true } },
     ],
   },
   sylveon: {
     name: '희망사항', mana: 80,
-    text: '2초 뒤, 가장 많이 다친 우리 편 2마리의 체력을 {s120}만큼 회복하고 {s50}만큼 보호막을 줍니다.',
-    steps: [{ aim: 'lowAllies', n: 2, heal: 120, shield: 50, delay: 2, late: true }],
+    text: '2초 뒤, 가장 많이 다친 우리 편 2마리의 체력을 {s110}만큼 회복하고 {s45}만큼 보호막을 줍니다.',
+    steps: [{ aim: 'lowAllies', n: 2, heal: 110, shield: 45, delay: 2, late: true }],
   },
   mimikyu: {
     name: '치근거리기', mana: 70,
@@ -285,13 +285,13 @@ export const SKILLS: Record<string, Skill> = {
   },
   turtonator: {
     name: '트랩셸', mana: 80,
-    text: '자신이 {s280}만큼 보호막을 얻습니다. 3초 동안 바로 옆에서 자신을 때린 적은 그때마다 {s60}만큼 특수 피해를 받습니다.',
-    steps: [{ aim: 'self', shield: 280, thorns: { special: 60, secs: 3 }, lock: 3 }],
+    text: '자신이 {s180} + {d150}만큼 보호막을 얻습니다. 3초 동안 자신을 때린 옆 적은 {s55}만큼 특수 피해를 받습니다.',
+    steps: [{ aim: 'self', shield: 180, shieldBy: { def: 1.5 }, thorns: { special: 55, secs: 3 }, lock: 3 }],
   },
   electivire: {
     name: '번개펀치', mana: 60,
-    text: '5초 동안 공격이 2배로 빨라지고, 때릴 때마다 {s110}만큼 특수 피해를 더 줍니다.',
-    steps: [{ aim: 'self', onHit: { special: 110, secs: 5 }, mods: [{ stat: 'atkSpeed', mult: 1, secs: 5 }], lock: 5 }],
+    text: '5초 동안 공격이 2배로 빨라지고, 때릴 때마다 {s130}만큼 특수 피해를 더 줍니다.',
+    steps: [{ aim: 'self', onHit: { special: 130, secs: 5 }, mods: [{ stat: 'atkSpeed', mult: 1, secs: 5 }], lock: 5 }],
   },
   marshadow: {
     name: '섀도스틸', mana: 80,
@@ -310,18 +310,18 @@ export const SKILLS: Record<string, Skill> = {
   },
   scrafty: {
     name: '탁쳐서떨구기', mana: 70,
-    text: '공격하던 적에게 {p120}만큼 물리 피해를 주고 기력을 20 깎습니다. 자신은 {s130}만큼 보호막을 얻습니다.',
-    steps: [{ aim: 'target', physical: 120, mana: -20 }, { aim: 'self', shield: 130 }],
+    text: '공격하던 적에게 {p105}만큼 물리 피해를 주고 기력을 20 깎습니다. 자신은 {s95} + {r60}만큼 보호막을 얻습니다.',
+    steps: [{ aim: 'target', physical: 105, mana: -20 }, { aim: 'self', shield: 95, shieldBy: { spDef: 0.6 } }],
   },
   pachirisu: {
     name: '날따름', mana: 70,
-    text: '2칸 안의 적들이 3초 동안 자신만 공격하게 합니다. 자기 체력을 {s240}만큼 회복합니다.',
-    steps: [{ aim: 'around', n: 2, status: { name: 'taunt', secs: 3 } }, { aim: 'self', heal: 240, lock: 3 }],
+    text: '2칸 안의 적들이 3초 동안 자신만 공격하게 합니다. 자기 체력을 {s180} + {r160}만큼 회복합니다.',
+    steps: [{ aim: 'around', n: 2, status: { name: 'taunt', secs: 3 } }, { aim: 'self', heal: 180, healBy: { spDef: 1.6 }, lock: 3 }],
   },
   dhelmise: {
     name: '앵커샷', mana: 80,
-    text: '4칸 안에서 가장 먼 적을 앞으로 끌어와 {p220}만큼 물리 피해를 주고 1초 기절시킵니다.',
-    steps: [{ aim: 'hook', n: 4, move: 'pull', physical: 220, status: { name: 'stun', secs: 1 } }],
+    text: '4칸 안에서 가장 먼 적을 앞으로 끌어와 {p195}만큼 물리 피해를 주고 1초 기절시킵니다.',
+    steps: [{ aim: 'hook', n: 4, move: 'pull', physical: 195, status: { name: 'stun', secs: 1 } }],
   },
   dragonite: {
     name: '역린', mana: 100,
@@ -334,10 +334,10 @@ export const SKILLS: Record<string, Skill> = {
   },
   cradily: {
     name: '뿌리박기', mana: 90,
-    text: '4초 동안 1초마다 최대 체력의 8%/8%/15%를 회복합니다. 그동안 2칸 안의 적들은 움직이지 못하고 1초마다 {s50|150}만큼 특수 피해를 받습니다.',
+    text: '4초 동안 1초마다 {h8|15}만큼 회복합니다. 그동안 2칸 안의 적들은 움직이지 못하고 1초마다 {s50|150}만큼 특수 피해를 받습니다.',
     steps: [
       { aim: 'self', busy: 4, lock: 4 },
-      { aim: 'self', healOfMaxHp: 0.08, repeat: { times: 4, secs: 1 } },
+      { aim: 'self', healBy: { hp: 0.08 }, repeat: { times: 4, secs: 1 }, perSecond: true },
       // 1초마다 새로 고르므로, 다음 번까지 끊기지 않게 조금 길게 묶는다.
       { aim: 'around', n: 2, status: { name: 'root', secs: 1.1 } },
       { aim: 'around', n: 2, status: { name: 'root', secs: 1.1 }, repeat: { times: 3, secs: 1 }, late: true, whileAlive: true },
@@ -355,11 +355,11 @@ export const SKILLS: Record<string, Skill> = {
   },
   pangoro: {
     name: '배대뒤치기', mana: 90,
-    text: '공격하던 적을 뒤로 3칸 던져 {p320|400}만큼 물리 피해를 줍니다. 떨어진 적과 그 바로 옆의 적들은 0.5/0.5/1초 기절합니다. 자신은 {s280}만큼 보호막을 얻습니다.',
+    text: '공격하던 적을 뒤로 3칸 던져 {p300|400}만큼 물리 피해를 줍니다. 떨어진 곳의 적들은 0.5/0.5/1초 기절합니다. 자신은 {s260|280}만큼 보호막을 얻습니다.',
     steps: [
-      { aim: 'target', move: 'throw', far: 3, physical: 320 },
+      { aim: 'target', move: 'throw', far: 3, physical: 300 },
       { aim: 'splash', status: { name: 'stun', secs: 0.5 }, late: true },
-      { aim: 'self', shield: 280 },
+      { aim: 'self', shield: 260 },
     ],
   },
 }
@@ -388,7 +388,7 @@ export const ULTIMATES: Record<string, Pick<Skill, 'mana' | 'steps'>> = {
   electivire: {
     mana: 60,
     steps: [
-      { aim: 'self', onHit: { special: 110, secs: 5 }, mods: [{ stat: 'atkSpeed', mult: 1, secs: 5 }], lock: 5 },
+      { aim: 'self', onHit: { special: 130, secs: 5 }, mods: [{ stat: 'atkSpeed', mult: 1, secs: 5 }], lock: 5 },
       { aim: 'allFoes', special: 70, repeat: { times: 10, secs: 0.5 }, perSecond: true, late: true, whileAlive: true },
     ],
   },
@@ -396,7 +396,7 @@ export const ULTIMATES: Record<string, Pick<Skill, 'mana' | 'steps'>> = {
     mana: 60,
     steps: [
       { aim: 'self', busy: 4, lock: 4 },
-      { aim: 'self', healOfMaxHp: 0.15, repeat: { times: 4, secs: 1 } },
+      { aim: 'self', healBy: { hp: 0.15 }, repeat: { times: 4, secs: 1 }, perSecond: true },
       // 1초마다 새로 고르므로, 다음 번까지 끊기지 않게 조금 길게 묶는다.
       { aim: 'allFoes', status: { name: 'root', secs: 1.1 } },
       { aim: 'allFoes', status: { name: 'root', secs: 1.1 }, repeat: { times: 3, secs: 1 }, late: true, whileAlive: true },

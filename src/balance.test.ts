@@ -7,7 +7,7 @@ import { UNITS, unitDef } from './data/units'
 import { simulate } from './game/battle/sim'
 import { createMatch } from './game/match'
 import { Rng } from './game/rng'
-import type { BattleSetup, Player, Unit } from './game/types'
+import type { BattleSetup, ItemId, Player, Unit } from './game/types'
 import { playAiTurns, proceed } from './session'
 
 // 밸런스 측정. 평소에는 건너뛴다. 판 수를 적어 돌린다: BALANCE=80 npx vitest run src/balance.test.ts
@@ -177,6 +177,35 @@ test.runIf(GAMES)('아이템 맞대결 승률은 모두 35~65%다', { timeout: 6
   const bad = [...score].filter(([, { near, far }]) => Math.abs(mean([...near, ...far]) - 0.5) > 0.15)
   for (const [v, { near, far }] of score) console.log(`${ITEM_NAMES[v]}: 모두 ${pct([...near, ...far])}, 근접 ${pct(near)}, 원거리 ${pct(far)}`)
   expect(bad.map(([v]) => ITEM_NAMES[v])).toEqual([])
+})
+
+// 기술이 방어나 체력을 따르면 한 아이템을 몰아 준 방어형이 혼자 튈 수 있다. 똑같은 여섯에 방어형만 다르게 붙인다.
+test.runIf(GAMES).each([2, 3] as const)('방어형 %i성에게 한 아이템만 몰아 주어도 이기는 것은 78%까지다', { timeout: 600_000 }, (star) => {
+  // 4, 5코스트 3성은 거의 이기도록 만든 것이라 뺀다.
+  const tanks = UNITS.filter((u) => u.role === 'tank' && (star < 3 || u.cost < 4))
+  const others = UNITS.filter((u) => u.role !== 'tank').map((u) => u.id)
+  const bad: string[] = []
+  tanks.forEach((tank, i) => {
+    const rivals = tanks.filter((u) => u.cost === tank.cost && u !== tank).map((u) => u.id)
+    const rates = VITAMINS.map((v) => {
+      let won = 0
+      for (let k = 0; k < GAMES * 2; k++) {
+        const rng = new Rng(i * 1e5 + k)
+        const pool = [...others]
+        const { units: mates } = squad(rng, Array.from({ length: 6 }, () => pull(rng, pool)))
+        const side = (defId: string, item: ItemId): BattleSetup => ({
+          units: [{ uid: 9, defId, star, items: Array(3).fill(item), pos: { zone: 'board', row: 0, col: 3 } }, ...mates.filter((u) => u.pos.zone !== 'board' || u.pos.row || u.pos.col !== 3)],
+        })
+        const mine = side(tank.id, `${v}+${v}`)
+        const foe = side(rng.pick(rivals), rng.pick(['hp+hp', 'def+def', 'hp+def'] as const))
+        if (simulate(k % 2 ? foe : mine, k % 2 ? mine : foe, k, false).winner === (k % 2 ? 'b' : 'a')) won++
+      }
+      return Math.round((won / GAMES / 2) * 100)
+    })
+    console.log(`${star}성 ${tank.names[2]}: ${VITAMINS.map((v, n) => `${ITEM_NAMES[v]} ${rates[n]}%`).join(', ')}`)
+    rates.forEach((rate, n) => rate > 78 && bad.push(`${tank.names[2]} ${ITEM_NAMES[VITAMINS[n]]} ${rate}%`))
+  })
+  expect(bad).toEqual([])
 })
 
 // 한 타입을 단계만큼 모은 팀이, 코스트가 같은 무작위 팀을 얼마나 이기나.

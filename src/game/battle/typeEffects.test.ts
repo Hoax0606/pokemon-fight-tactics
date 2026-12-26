@@ -175,7 +175,7 @@ test('바위: 보호막으로 시작하고 6단계는 깨질 때 옆 적을 기�
   const { s, own, foe } = setup('rock', 6)
   foe[0].at = { r: 3, c: 0 }
   expect(distance(own[0].at, foe[0].at)).toBe(1)
-  s.hit(foe[1], own[0], 399, 'true')
+  s.hit(foe[1], own[0], 1000 * val('rock', 3) - 1, 'true')
   expect(s.has(foe[0], 'stun')).toBe(false)
   s.hit(foe[1], own[0], 10, 'true')
   expect(s.has(foe[0], 'stun')).toBe(true)

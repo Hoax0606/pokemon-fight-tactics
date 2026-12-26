@@ -31,28 +31,31 @@ const wait = (s: Sim, secs: number) => {
 const use = (s: Sim, steps: SkillStep[], id = 0) => runSkill(s, s.fighters[id], steps, 1, 0)
 
 test('설명에 적힌 수치는 실제 단계의 수치와 같다', () => {
-  const numbers = (list: number[]) => [...new Set(list)].sort((a, b) => a - b)
+  const numbers = (list: string[]) => [...new Set(list)].sort()
   const real = (skill: Pick<Skill, 'steps'>) =>
     numbers(
       skill.steps
         .flatMap((x) => {
           const times = x.repeat && !x.perSecond ? x.repeat.times : 1
-          return [...[x.physical, x.special, x.heal].map((n) => n && Math.round(n * times)), x.shield, x.thorns?.special, x.onHit?.special]
-        })
-        .filter((n) => n !== undefined),
+          const all: [string, number | undefined, number?][] = [
+            ['p', x.physical, times], ['s', x.special, times], ['s', x.heal, times], ['s', x.shield], ['s', x.thorns?.special], ['s', x.onHit?.special],
+            ...[x.physicalBy, x.healBy, x.shieldBy].flatMap((by): typeof all => [['h', by?.hp, times * 100], ['d', by?.def, times * 100], ['r', by?.spDef, times * 100]]),
+          ]
+          return all.flatMap(([kind, n, k = 1]) => (n === undefined ? [] : [kind + Math.round(n * k)]))
+        }),
     )
   const stun = (skill: Pick<Skill, 'steps'>) => Math.max(0, ...skill.steps.map((x) => (x.status?.name === 'stun' ? x.status.secs : 0)))
   for (const u of UNITS) {
-    const shown = [...u.skill.text.matchAll(/\{[ps](\d+)(?:\|(\d+))?\}/g)]
-    expect(numbers(shown.map((m) => +m[1])), u.id).toEqual(real(u.skill))
+    const shown = [...u.skill.text.matchAll(/\{([pshdr])(\d+)(?:\|(\d+))?\}/g)]
+    expect(numbers(shown.map((m) => m[1] + m[2])), u.id).toEqual(real(u.skill))
     const byStar = u.skill.text.match(/([\d.]+)\/([\d.]+)\/([\d.]+)초 기절/)
     if (!u.ultimate) {
       expect(byStar, u.id).toBeNull()
-      expect(shown.every((m) => !m[2]), u.id).toBe(true)
+      expect(shown.every((m) => !m[3]), u.id).toBe(true)
       continue
     }
     // 강화된 기술에서 더 나오는 것(에레키블의 번개)은 일부러 적지 않는다.
-    expect(real(u.ultimate), u.id).toEqual(expect.arrayContaining(numbers(shown.map((m) => +(m[2] ?? m[1])))))
+    expect(real(u.ultimate), u.id).toEqual(expect.arrayContaining(numbers(shown.map((m) => m[1] + (m[3] ?? m[2])))))
     expect(byStar ? [+byStar[1], +byStar[2], +byStar[3]] : [0, 0, 0], u.id).toEqual([stun(u.skill), stun(u.skill), stun(u.ultimate)])
   }
 })
@@ -109,9 +112,16 @@ test('노릴 적이 없으면 아무 일도 하지 않는다', () => {
 
 test('설명은 능력치의 몇 %인지 별마다 적고 지금 값을 함께 보여 준다', () => {
   const unit = (defId: string, star: Star, items: Unit['items'] = []): Unit => ({ uid: 1, defId, star, items, pos: { zone: 'bench', slot: 0 } })
-  // 1코스트의 공격력은 50이다. 공격력이 별을 따라 오르므로 비율은 하나다.
-  expect(skillText(unit('sawsbuck', 1))).toContain('공격력의 390%(195)만큼 물리 피해')
-  expect(skillText(unit('sawsbuck', 2))).toContain('공격력의 390%(351)만큼')
+  // 공격력이 별을 따라 오르므로 비율은 하나다.
+  const deer = SKILLS.sawsbuck.steps[0].physical!
+  const rate = Math.round((deer / unitDef('sawsbuck').stats.atk) * 100)
+  expect(skillText(unit('sawsbuck', 1))).toContain(`공격력의 ${rate}%(${deer})만큼 물리 피해`)
+  expect(skillText(unit('sawsbuck', 2))).toContain(`공격력의 ${rate}%(${Math.round(deer * 1.8)})만큼`)
+  // 최대 체력도 별을 따라 오르고, 방어는 오르지 않아 비율이 오른다.
+  const { hp } = unitDef('golurk').stats
+  const heavy = SKILLS.golurk.steps[0].physicalBy!.hp!
+  expect(skillText(unit('golurk', 2))).toContain(`최대 체력의 ${Math.round(heavy * 100)}%(${Math.round(hp * 1.8 * heavy)})만큼 물리 피해`)
+  expect(skillText(unit('aggron', 2, ['def']))).toContain(`방어의 200%/360%/1600%(${Math.round(3.6 * (unitDef('aggron').stats.def + 12))})`)
   expect(skillText(unit('nihilego', 2))).toContain('특수공격력의 170%/306%/551%(306)만큼 특수 피해')
   // 강화된 기술도 1성과 같은 문장이고 수치만 다르다.
   expect(skillText(unit('palkia', 1))).toContain('특수공격력의 250%/450%/3200%(250)만큼')
@@ -263,7 +273,7 @@ test('헤비봄버는 자신의 최대 체력만큼 아프다', () => {
   const s = duel(team('golurk'))
   const src = s.fighters[0]
   s.useSkill(src, 1)
-  expect(lost(s, 1)).toBeCloseTo(src.maxHp * SKILLS.golurk.steps[0].ofMaxHp!)
+  expect(lost(s, 1)).toBeCloseTo(src.maxHp * SKILLS.golurk.steps[0].physicalBy!.hp!)
   expect(src.shield).toBeGreaterThan(0)
 })
 
@@ -389,7 +399,45 @@ test('바디프레스는 방어가 높을수록 아프다', () => {
   src.stats.def = 100
   s.useSkill(src, 1)
   const [plain, hard] = damages(s, 1)
-  expect(hard - plain).toBeCloseTo(200)
+  expect(hard - plain).toBeCloseTo(100 * SKILLS.aggron.steps[0].physicalBy!.def!)
+})
+
+test('방어형의 보호막과 회복은 적힌 능력치를 따르고, 별이 오르면 그만큼 커진다', () => {
+  for (const [id, stat] of [['blastoise', 'def'], ['rhyperior', 'def'], ['turtonator', 'def'], ['diancie', 'spDef'], ['scrafty', 'spDef']] as const) {
+    const gain = (star: Star) => {
+      const s = duel(team([id, star]))
+      const [src] = s.fighters
+      s.useSkill(src, 1)
+      const plain = src.shield
+      src.shield = 0
+      src.mods = []
+      src.stats[stat] = 100
+      s.useSkill(src, 1)
+      return src.shield - plain
+    }
+    expect(gain(1), id).toBeGreaterThan(10)
+    expect(gain(2) / gain(1), id).toBeCloseTo(1.8)
+  }
+  const heal = (spDef: number) => {
+    const s = duel(team('pachirisu'))
+    const [src] = s.fighters
+    src.maxHp = 1e5
+    src.hp = 1
+    src.stats.spDef = spDef
+    s.useSkill(src, 1)
+    return src.hp - 1
+  }
+  expect(heal(100) - heal(0)).toBeCloseTo(100 * SKILLS.pachirisu.steps.find((x) => x.healBy)!.healBy!.spDef!)
+  for (const id of ['aurorus', 'swampert', 'clodsire']) {
+    const s = duel(team(id))
+    const [src] = s.fighters
+    s.useSkill(src, 1)
+    const plain = src.shield
+    src.maxHp *= 2
+    src.shield = 0
+    s.useSkill(src, 1)
+    expect(src.shield / plain, id).toBeCloseTo(2)
+  }
 })
 
 test('베놈트랩은 이미 독에 걸려 있던 적만 약하게 한다', () => {
@@ -427,9 +475,11 @@ test('게으름피우기는 3초에 걸쳐, 희망사항은 2초 뒤에 회복�
   slow.fighters[0].hp = 1
   slow.useSkill(slow.fighters[0], 1)
   wait(slow, 1.1)
-  expect(slow.fighters[0].hp - 1).toBeCloseTo(SKILLS.slowbro.steps[0].heal!)
+  const { heal, healBy } = SKILLS.slowbro.steps[0]
+  const once = heal! + healBy!.hp! * slow.fighters[0].maxHp
+  expect(slow.fighters[0].hp - 1).toBeCloseTo(once)
   wait(slow, 2)
-  expect(slow.fighters[0].hp - 1).toBeCloseTo(SKILLS.slowbro.steps[0].heal! * 3)
+  expect(slow.fighters[0].hp - 1).toBeCloseTo(once * 3)
 
   const wish = duel(team('sylveon', MELEE, MELEE, MELEE, MELEE))
   const [src, a, b, c, late] = wish.fighters
@@ -505,7 +555,7 @@ test('트랩셸은 옆에서 때린 적만 다치게 하고 끝없이 되돌리�
   expect(lost(s, far.id)).toBe(0)
   const shield = near.shield
   s.attack(near, src)
-  expect(shield - near.shield).toBeCloseTo(60)
+  expect(shield - near.shield).toBeCloseTo(SKILLS.turtonator.steps[0].thorns!.special)
   wait(s, 3.1)
   const after = near.shield
   s.attack(near, src)
