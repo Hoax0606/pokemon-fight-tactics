@@ -34,7 +34,7 @@ const MODES: Mode[] = [
 ]
 
 export function Title({ user, message, onNew, onSettings }: TitleProps) {
-  const [page, setPage] = useState<'pick' | 'pass' | 'login' | null>(null)
+  const [page, setPage] = useState<'pick' | 'pass' | null>(null)
   // 로비로 돌아오면 들어갈 때 누른 단추에 초점을 돌려준다.
   const [last, setLast] = useState<'pick' | 'pass' | null>(null)
   const [credits, setCredits] = useState(false)
@@ -43,7 +43,8 @@ export function Title({ user, message, onNew, onSettings }: TitleProps) {
     setLast(to)
   }
   const back = () => setPage(null)
-  const login = user.state === 'new' || user.ask || (page === 'login' && user.state === 'guest')
+  const notice = message ?? (user.state === 'in' ? user.error : null)
+  const login = user.state === 'new' || user.ask
   return (
     // Enter 를 누르고 있으면 다음 화면의 단추까지 눌리므로 반복 입력은 버린다.
     <main className="title" onKeyDown={(e) => e.repeat && e.key === 'Enter' && e.preventDefault()}>
@@ -86,7 +87,7 @@ export function Title({ user, message, onNew, onSettings }: TitleProps) {
             </button>
             <nav aria-label="메뉴">
               {user.state !== 'off' && (
-                <button className="tag user" onClick={user.state === 'guest' ? () => setPage('login') : onSettings}>
+                <button className="tag user" onClick={user.state === 'guest' ? account.open : onSettings}>
                   <span>
                     <b>{user.state === 'guest' ? '로그인' : (user.nickname ?? (user.state === 'loading' ? '연결 중' : '연결 안 됨'))}</b>
                   </span>
@@ -110,7 +111,7 @@ export function Title({ user, message, onNew, onSettings }: TitleProps) {
             </nav>
             <Friends />
             <PassCard onOpen={() => go('pass')} autoFocus={last === 'pass'} />
-            {message && <p role="status">{message}</p>}
+            {notice && <p role="status">{notice}</p>}
           </div>
         )}
         <footer>

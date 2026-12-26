@@ -7,13 +7,19 @@ import logo from './logo-wide.png'
 export function Login({ view, onSkip }: { view: AccountView; onSkip: () => void }) {
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
+  /** 가입하는 중인지, 로그인하는 중인지 */
+  const [join, setJoin] = useState(false)
+  const turn = () => {
+    setJoin(!join)
+    account.open()
+  }
   const run = async (f: () => Promise<unknown>) => {
     setBusy(true)
     await f()
     setBusy(false)
   }
   const naming = view.state === 'new'
-  const title = view.state === 'loading' ? '로그인하는 중' : naming ? '닉네임 정하기' : '시작하기'
+  const title = view.state === 'loading' ? '로그인하는 중' : naming ? '닉네임 정하기' : join ? '회원가입' : '로그인'
   const error = (
     <p id="login-error" className="login-error" role="alert">
       {view.error}
@@ -21,7 +27,8 @@ export function Login({ view, onSkip }: { view: AccountView; onSkip: () => void 
   )
   return (
     <section className="login" aria-labelledby="login-title">
-      <img src={logo} alt="Pokemon Fight Tactics" />
+      {/* 가입 칸은 길어서 로고까지 두면 720p 화면을 넘친다. */}
+      {!(join && view.state === 'guest') && <img src={logo} alt="Pokemon Fight Tactics" />}
       <div className="px">
         <div className="px2">
           <header>
@@ -51,24 +58,64 @@ export function Login({ view, onSkip }: { view: AccountView; onSkip: () => void 
               <button className="wide main" disabled={busy}>
                 이 이름으로 시작
               </button>
-              <button type="button" className="wide" disabled={busy} onClick={() => run(() => account.signOut(true))}>
-                로그아웃
+              <button type="button" className="wide" disabled={busy} onClick={() => run(account.cancel)}>
+                가입 그만두기
               </button>
             </form>
           ) : (
-            <div>
+            <form
+              key={String(join)}
+              onSubmit={(e) => {
+                e.preventDefault()
+                const f = new FormData(e.currentTarget)
+                const text = (k: string) => String(f.get(k) ?? '')
+                if (!busy) void run(() => account.enter(text('id'), text('password'), join ? text('again') : undefined))
+              }}
+            >
+              <label>
+                아이디{join && <small>영문, 숫자, 밑줄 4~16자</small>}
+                <input name="id" autoComplete="username" autoCapitalize="none" spellCheck={false} autoFocus required aria-describedby="login-error" />
+              </label>
+              <label>
+                비밀번호{join && <small>8자 이상</small>}
+                <input name="password" type="password" autoComplete={join ? 'new-password' : 'current-password'} required aria-describedby="login-error" />
+              </label>
+              {join && (
+                <label>
+                  비밀번호 확인
+                  <input name="again" type="password" autoComplete="new-password" required aria-describedby="login-error" />
+                </label>
+              )}
               {error}
-              <button className="wide main" disabled={busy} onClick={() => run(() => account.signIn('google'))}>
-                Google로 시작
-              </button>
-              <button className="wide main" disabled={busy} onClick={() => run(() => account.signIn('discord'))}>
-                Discord로 시작
-              </button>
-              <button className="wide" onClick={onSkip}>
-                로그인 없이 하기
-              </button>
-              <p>로그인하면 단축키와 짜 둔 팀을 어느 컴퓨터에서나 그대로 씁니다. 로그인하지 않아도 AI 대전을 할 수 있습니다.</p>
-            </div>
+              {join && <p>비밀번호를 잊으면 찾을 수 없습니다. 가입한 뒤 설정에서 Google을 연결해 두면 Google로 들어올 수 있습니다.</p>}
+              {join ? (
+                <nav>
+                  <button type="button" className="wide" disabled={busy} onClick={turn}>
+                    뒤로
+                  </button>
+                  <button className="wide main" disabled={busy}>
+                    가입하기
+                  </button>
+                </nav>
+              ) : (
+                <>
+                  <button className="wide main" disabled={busy}>
+                    로그인
+                  </button>
+                  <button type="button" className="wide" disabled={busy} onClick={() => run(account.signIn)}>
+                    Google로 시작
+                  </button>
+                  <nav>
+                    <button type="button" className="wide" disabled={busy} onClick={turn}>
+                      회원가입
+                    </button>
+                    <button type="button" className="wide" onClick={onSkip}>
+                      로그인 없이 하기
+                    </button>
+                  </nav>
+                </>
+              )}
+            </form>
           )}
         </div>
       </div>
@@ -77,12 +124,12 @@ export function Login({ view, onSkip }: { view: AccountView; onSkip: () => void 
 }
 
 /** 설정 창의 계정 칸 */
-export function AccountSettings({ view }: { view: AccountView }) {
+export function AccountSettings({ view, playing }: { view: AccountView; playing: boolean }) {
   const [busy, setBusy] = useState(false)
-  const [failed, setFailed] = useState(false)
+  const [failed, setFailed] = useState<string | null>(null)
   const run = async (f: () => Promise<unknown>) => {
     setBusy(true)
-    setFailed(false)
+    setFailed(null)
     await f()
     setBusy(false)
   }
@@ -91,7 +138,10 @@ export function AccountSettings({ view }: { view: AccountView }) {
   }
   const remove = async () => {
     if (!confirm('계정을 삭제하면 닉네임, 계정에 저장한 단축키와 팀이 지워지고 되돌릴 수 없습니다. 삭제할까요?')) return
-    if (!(await account.remove())) setFailed(true)
+    if (!(await account.remove())) setFailed('삭제하지 못했습니다. 잠시 뒤에 다시 해 주세요.')
+  }
+  const link = async () => {
+    if (!(await account.link())) setFailed('Google에 연결하지 못했습니다. 잠시 뒤에 다시 해 주세요.')
   }
   const offline = view.state === 'offline'
   return (
@@ -100,10 +150,19 @@ export function AccountSettings({ view }: { view: AccountView }) {
       <p>
         <b>{view.nickname ?? '닉네임 없음'}</b>
         <span role="status">
-          {failed ? '삭제하지 못했습니다. 잠시 뒤에 다시 해 주세요.' : offline ? `서버에 연결하지 못했습니다.${view.nickname ? ' 바꾼 내용은 연결되면 저장합니다.' : ''}` : view.unsent ? '계정에 저장하는 중' : ''}
+          {failed ?? (offline ? `서버에 연결하지 못했습니다.${view.nickname ? ' 바꾼 내용은 연결되면 저장합니다.' : ''}` : view.unsent ? '계정에 저장하는 중' : view.google ? 'Google 연결됨' : '')}
         </span>
       </p>
+      {/* 연결하려면 게임을 떠나야 해서 판 도중에는 보이지 않는다. */}
+      {view.state === 'in' && !view.google && !playing && (
+        <p>Google을 연결해 두면 비밀번호를 잊어도 Google로 들어올 수 있습니다.</p>
+      )}
       <nav>
+        {view.state === 'in' && !view.google && !playing && (
+          <button disabled={busy} onClick={() => run(link)}>
+            Google 연결
+          </button>
+        )}
         {offline && (
           <button disabled={busy} onClick={() => run(account.retry)}>
             다시 연결

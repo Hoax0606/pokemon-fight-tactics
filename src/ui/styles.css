@@ -460,6 +460,10 @@ kbd { font: inherit; font-size: 12px; padding: 0 5px; border: 1px solid currentC
 .login > .px { width: 480px; filter: drop-shadow(0 12px 0 #02100e8c); }
 .login header { height: 52px; padding: 0 16px; }
 .login :is(form, .px2 > div) { display: grid; gap: 14px; padding: 20px; word-break: keep-all; }
+.login label:has(input) { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; }
+.login label input { width: 100%; }
+.login label small { font: inherit; color: var(--pale); }
+.login form nav { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 14px; }
 .login p { color: var(--pale); }
 .login .px2 > p { padding: 20px; }
 .login .login-error { color: #ffd24a; }

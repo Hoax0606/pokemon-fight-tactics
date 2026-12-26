@@ -1,4 +1,4 @@
-// 로그인: 가짜 서버 응답으로 처음부터 끝까지. 진짜 Google, Discord 창은 사람이 확인한다.
+// 로그인: 가짜 서버 응답으로 처음부터 끝까지. 진짜 Google 창은 사람이 확인한다.
 import { chromium } from 'playwright-core'
 import { menu, ok, reconnect, shot } from './common.mjs'
 
@@ -6,14 +6,14 @@ const b = await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal',
 const errs = new Set()
 const UID = '11111111-1111-4111-8111-111111111111'
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url')
-const user = { id: UID, aud: 'authenticated', role: 'authenticated', email: 'x@example.com', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' }
-const session = () => {
+const user = { id: UID, aud: 'authenticated', role: 'authenticated', email: 'x@example.com', app_metadata: { providers: ['email'] }, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' }
+const session = (google) => {
   const exp = Math.floor(Date.now() / 1000) + 3600
-  return { access_token: `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: UID, exp, role: 'authenticated' })}.sig`, token_type: 'bearer', expires_in: 3600, expires_at: exp, refresh_token: 'r', user }
+  return { access_token: `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: UID, exp, role: 'authenticated' })}.sig`, token_type: 'bearer', expires_in: 3600, expires_at: exp, refresh_token: 'r', user: { ...user, app_metadata: { providers: google ? ['email', 'google'] : ['email'] } } }
 }
 
 /** 새 브라우저 하나와 그 서버. db 를 넘기면 다른 컴퓨터에서 같은 계정을 쓰는 것과 같다. */
-async function visitor(db = { row: null, taken: [], saves: 0, down: false, cancel: false, calls: 0 }) {
+async function visitor(db = { row: null, taken: [], saves: 0, down: false, cancel: false, calls: 0, google: false, users: {} }) {
   const c = await b.newContext({ viewport: { width: 1280, height: 720 } })
   await c.addInitScript(() => { localStorage.setItem('pft:e2e-login', '1'); const wait = setTimeout; window.setTimeout = (f, ms, ...a) => wait(f, ms === 2800 ? 0 : ms, ...a) })
   await c.route('https://account.invalid/**', async (r) => {
@@ -24,11 +24,22 @@ async function visitor(db = { row: null, taken: [], saves: 0, down: false, cance
     const json = (body, status = 200) => r.fulfill({ status, headers, contentType: 'application/json', body: JSON.stringify(body) })
     if (q.method() === 'OPTIONS') return r.fulfill({ status: 204, headers })
     if (path === '/auth/v1/authorize') {
-      db.provider = url.searchParams.get('provider')
+      db.provider = url.searchParams.get('provider'); if (!db.cancel) db.google = true
       const to = `${url.searchParams.get('redirect_to')}?${db.cancel ? 'error=access_denied&error_description=no' : 'code=abc'}`
       return r.fulfill({ contentType: 'text/html', body: `<script>location.replace(${JSON.stringify(to)})</script>` })
     }
-    if (path === '/auth/v1/token') return json(session())
+    if (path === '/auth/v1/user/identities/authorize') return json({ url: `https://account.invalid/auth/v1/authorize?${url.searchParams}` })
+    if (path === '/auth/v1/signup') {
+      const { email, password } = q.postDataJSON()
+      if (db.users[email]) return json({ error_code: 'user_already_exists', msg: 'User already registered' }, 422)
+      db.users[email] = password
+      return json(session(db.google))
+    }
+    if (path === '/auth/v1/token') {
+      const { email, password } = q.postDataJSON()
+      if (url.searchParams.get('grant_type') === 'password' && db.users[email] !== password) return json({ error_code: 'invalid_credentials', msg: 'Invalid login credentials' }, 400)
+      return json(session(db.google))
+    }
     if (path === '/auth/v1/logout') return r.fulfill({ status: 204, headers })
     if (path === '/auth/v1/settings') return json({})
     if (path === '/auth/v1/user') return json(user)
@@ -59,16 +70,16 @@ const rebind = async (p, label, key) => { await p.locator('.settings').getByRole
 await step('로그인 없이', async () => {
   const { c, p, db } = await visitor()
   await p.locator('.login').waitFor(); await shot(p, 'login-start')
-  ok('첫 화면은 로그인 방법 고르기', (await button(p, 'Google로 시작').isVisible()) && (await button(p, 'Discord로 시작').isVisible()))
+  ok('첫 화면은 로그인 방법 고르기', (await button(p, 'Google로 시작').isVisible()) && (await p.getByLabel('비밀번호', { exact: true }).isVisible()))
   await button(p, '로그인 없이 하기').click(); await p.locator('.lobby').waitFor()
   ok('로그인 없이 하면 서버를 부르지 않음', db.calls === 0)
   await p.reload(); await p.locator('.boot').waitFor({ state: 'detached' })
   ok('다음에는 바로 로비', await p.locator('.lobby').isVisible()); await shot(p, 'login-guest')
-  await button(p, '로그인').click(); ok('로비에서 로그인할 수 있음', await button(p, 'Discord로 시작').isVisible())
-  db.down = true; await button(p, 'Discord로 시작').click(); await p.locator('.login-error:not(:empty)').waitFor()
+  await button(p, '로그인').click(); ok('로비에서 로그인할 수 있음', await button(p, 'Google로 시작').isVisible())
+  db.down = true; await button(p, 'Google로 시작').click(); await p.locator('.login-error:not(:empty)').waitFor()
   ok('서버가 멈췄으면 게임을 떠나지 않고 알림', p.url() === process.env.URL); await shot(p, 'login-down')
-  db.down = false; db.cancel = true; await button(p, 'Discord로 시작').click(); await p.getByText('로그인하지 못했습니다').waitFor()
-  ok('취소하고 돌아오면 이유를 알리고 주소를 정리', p.url() === process.env.URL && db.provider === 'discord')
+  db.down = false; db.cancel = true; await button(p, 'Google로 시작').click(); await p.getByText('로그인하지 못했습니다').waitFor()
+  ok('취소하고 돌아오면 이유를 알리고 주소를 정리', p.url() === process.env.URL && db.provider === 'google')
   await p.locator('.boot').waitFor({ state: 'detached' }); await button(p, '로그인 없이 하기').click(); await menu(p, 'AI 대전')
   ok('손님도 AI 대전', await p.locator('.game').isVisible()); await c.close()
 })
@@ -108,6 +119,30 @@ await step('처음 로그인', async () => {
   p.once('dialog', (d) => d.dismiss()); await button(p, '계정 삭제').click(); ok('삭제를 취소하면 그대로', !db.deleted)
   p.once('dialog', (d) => d.accept()); await button(p, '계정 삭제').click(); await p.locator('.account').waitFor({ state: 'detached' }); await p.keyboard.press('Escape')
   ok('삭제하면 시작 화면', db.deleted && (await p.locator('.login').isVisible())); await one.c.close()
+})
+const type = async (p, ...values) => { for (const [i, v] of values.entries()) await p.locator('.login input').nth(i).fill(v); await p.keyboard.press('Enter') }
+await step('아이디로 가입', async () => {
+  const { c, p, db } = await visitor()
+  const says = (t) => p.locator('.login-error', { hasText: t }).waitFor()
+  db.users['bamtol@id.pft.invalid'] = 'dotori1234'
+  await type(p, 'bamtol', 'wrong'); await says('맞지 않습니다'); await shot(p, 'login-wrong')
+  ok('틀려도 쓴 아이디는 남음', (await p.locator('.login input').first().inputValue()) === 'bamtol')
+  await button(p, '회원가입').click(); ok('가입으로 바꾸면 앞의 오류를 지움', !(await p.locator('.login-error').textContent()))
+  await type(p, 'bamtol', 'dotori1234', 'dotori1234'); await says('이미'); await shot(p, 'login-join')
+  const box = await p.locator('.login > .px').boundingBox(); ok(`가입 창이 720p 화면 안에 있음 ${Math.round(box.y + box.height)}`, box.y >= 0 && box.y + box.height <= 692)
+  await p.setViewportSize({ width: 1920, height: 1080 }); await shot(p, 'login-join-1080'); await p.setViewportSize({ width: 1280, height: 720 })
+  await type(p, 'Chorok_1', 'dotori1234', 'dotori1234'); await p.getByLabel(/다른 사람에게/).waitFor()
+  ok('아이디는 소문자로, 이메일이 아닌 주소로 가입', db.users['chorok_1@id.pft.invalid'] === 'dotori1234')
+  await p.getByLabel(/다른 사람에게/).fill('초록모자'); await p.keyboard.press('Enter'); await p.locator('.lobby').waitFor()
+  await button(p, '설정').click(); await shot(p, 'login-link')
+  db.cancel = true; await button(p, 'Google 연결').click(); await p.getByText('Google을 연결하지 못했습니다').waitFor(); await p.locator('.boot').waitFor({ state: 'detached' }); await shot(p, 'login-link-failed')
+  ok('연결을 그만둬도 로그인한 채', (await button(p, '초록모자').isVisible()) && p.url() === process.env.URL)
+  db.cancel = false; await button(p, '설정').click(); await button(p, 'Google 연결').click(); await p.waitForURL((u) => !u.search); await p.locator('.boot').waitFor({ state: 'detached' }); await button(p, '설정').click(); await p.getByText('Google 연결됨').waitFor()
+  ok('연결하면 단추가 사라짐', !(await button(p, 'Google 연결').count())); await shot(p, 'login-linked')
+  await button(p, '로그아웃').click(); await p.locator('.account').waitFor({ state: 'detached' }); await p.keyboard.press('Escape')
+  ok('로그아웃하면 로비', await p.locator('.lobby').isVisible())
+  await button(p, '로그인').click(); await type(p, 'chorok_1', 'dotori1234'); await button(p, '초록모자').waitFor(); ok('아이디로 다시 로그인', true)
+  await c.close()
 })
 ok(`오류 없음 ${[...errs]}`, !errs.size)
 await b.close()

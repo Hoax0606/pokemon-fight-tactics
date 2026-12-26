@@ -1,6 +1,17 @@
-import { createClient, isAuthRetryableFetchError } from '@supabase/supabase-js'
-import { type Api, SESSION, type Saved } from './account'
+import { createClient, isAuthError, isAuthRetryableFetchError } from '@supabase/supabase-js'
+import { type Api, type Entered, SESSION, type Saved } from './account'
 import { PROJECT } from './config'
+
+/** Supabase 는 이메일로만 가입을 받아 아이디를 주소 모양으로 바꾼다. .invalid 는 아무도 가질 수 없는 주소다 (supabase/password.sql). */
+const address = (id: string) => `${id}@id.pft.invalid`
+const REFUSED: Record<string, Entered> = {
+  user_already_exists: 'taken',
+  email_exists: 'taken',
+  invalid_credentials: 'wrong',
+  weak_password: 'weak',
+  over_request_rate_limit: 'busy',
+}
+const google = () => ({ provider: 'google' as const, options: { redirectTo: `${location.origin}/`, queryParams: { prompt: 'select_account' } } })
 
 /** 답이 없는 요청을 끊는 시간(ms) */
 const TIMEOUT = 10_000
@@ -40,13 +51,25 @@ export const client: Api = {
     const r = await limited(`${PROJECT.url}/auth/v1/settings`, { headers: { apikey: PROJECT.key } })
     if (!r.ok) throw new Error(`auth ${r.status}`)
   },
-  async signIn(provider) {
-    must(
-      await db.auth.signInWithOAuth({
-        provider,
-        options: { redirectTo: `${location.origin}/`, ...(provider === 'google' && { queryParams: { prompt: 'select_account' } }) },
-      }),
-    )
+  async signIn() {
+    must(await db.auth.signInWithOAuth(google()))
+  },
+  async enter(id, password, join) {
+    const who = { email: address(id), password }
+    const { data, error } = join ? await db.auth.signUp(who) : await db.auth.signInWithPassword(who)
+    const refused = isAuthError(error) && REFUSED[error.code ?? '']
+    if (refused) return refused
+    must({ error })
+    // 이메일 확인이 켜져 있으면 가입만 되고 들어가지 못한다. Supabase 설정이 잘못된 것이다.
+    if (!data.session) throw new Error('no session')
+    return 'ok'
+  },
+  async link() {
+    must(await db.auth.linkIdentity(google()))
+  },
+  async google() {
+    const { data } = await db.auth.getSession()
+    return !!data.session?.user.app_metadata.providers?.includes('google')
   },
   async signOut() {
     must(await db.auth.signOut({ scope: 'local' }))

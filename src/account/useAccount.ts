@@ -17,6 +17,7 @@ export const account = createAccount({
   enabled: !!PROJECT.url,
   session: has(SESSION),
   returning: back.has('code') || back.has('error'),
+  failed: back.get('error_code') ?? back.get('error'),
   api: () => import('./client').then((m) => m.client),
   // 막힌 저장소는 읽기만 해도 예외가 나므로 쓸 때마다 부른다.
   store: { getItem: (k) => localStorage.getItem(k), setItem: (k, v) => localStorage.setItem(k, v), removeItem: (k) => localStorage.removeItem(k) },

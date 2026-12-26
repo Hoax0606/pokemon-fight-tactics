@@ -1,30 +1,39 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { DEFAULT_KEYS } from '../ui/keys'
-import { type Api, SESSION, type Saved, cleanNickname, createAccount } from './account'
+import { type Api, SESSION, type Saved, cleanId, cleanNickname, createAccount } from './account'
 
 const saved = (reroll: string, team: string[] = []): Saved => ({ keys: { ...DEFAULT_KEYS, reroll }, plans: { active: 0, teams: [team, [], []] } })
 const flush = () => vi.advanceTimersByTimeAsync(0)
 
 /** 서버와 브라우저를 흉내 낸다. */
-function setup({ row = null as { nickname: string; data: unknown } | null, uid = 'u1' as string | null, cache = null as object | null, local = saved('KeyZ'), session = true, returning = false } = {}) {
+function setup({ row = null as { nickname: string; data: unknown } | null, uid = 'u1' as string | null, cache = null as object | null, local = saved('KeyZ'), session = true, returning = false, failed = null as string | null } = {}) {
   const items = new Map<string, string>(cache ? [['pft:account', JSON.stringify(cache)]] : [])
   if (session) items.set(SESSION, '{}')
   let reloads = 0
   const store = { getItem: (k: string) => items.get(k) ?? null, setItem: (k: string, v: string) => void items.set(k, v), removeItem: (k: string) => void items.delete(k) }
-  const server = { row, down: false, saves: [] as Saved[], taken: [] as string[], removed: false, out: 0, left: 0 }
+  const server = { row, down: false, saves: [] as Saved[], taken: [] as string[], removed: false, out: 0, left: 0, google: false, users: new Map<string, string>() }
   const browser = { now: local }
   const up = () => { if (server.down) throw new Error('fetch failed') }
   const api: Api = {
     session: async () => { up(); return uid },
     alive: async () => up(),
     signIn: async () => void server.left++,
+    link: async () => void server.left++,
+    google: async () => server.google,
+    async enter(id, password, join) {
+      up()
+      if (join ? server.users.has(id) : server.users.get(id) !== password) return join ? 'taken' : 'wrong'
+      server.users.set(id, password)
+      uid = 'u1'
+      return 'ok'
+    },
     signOut: async () => void server.out++,
     load: async () => { up(); return server.row },
     create: async (_, nickname, data) => { up(); if (server.row) return 'exists'; if (server.taken.includes(nickname)) return 'taken'; server.row = { nickname, data }; return 'ok' },
     save: async (_, data) => { up(); if (!server.row) return 'gone'; server.saves.push(data); server.row = { ...server.row, data }; return 'ok' },
     remove: async () => { up(); server.removed = true },
   }
-  const account = createAccount({ enabled: true, session, returning, api: async () => api, store, local: { read: () => browser.now, write: (s) => (browser.now = s) }, reload: () => void reloads++ })
+  const account = createAccount({ enabled: true, session, returning, failed, api: async () => api, store, local: { read: () => browser.now, write: (s) => (browser.now = s) }, reload: () => void reloads++ })
   return { account, server, browser, api, items, store, reloads: () => reloads, view: () => account.view(), cached: () => JSON.parse(items.get('pft:account') ?? 'null') }
 }
 
@@ -42,7 +51,7 @@ test('로그인한 적이 없으면 서버를 부르지 않고 시작 화면을 
 
 test('주소와 키가 비어 있으면 로그인이 없는 게임이다', async () => {
   const t = setup()
-  const off = createAccount({ enabled: false, session: false, returning: false, api: async () => t.api, store: { getItem: () => null, setItem() {}, removeItem() {} }, local: { read: () => saved('KeyZ'), write() {} }, reload() {} })
+  const off = createAccount({ enabled: false, session: false, returning: false, failed: null, api: async () => t.api, store: { getItem: () => null, setItem() {}, removeItem() {} }, local: { read: () => saved('KeyZ'), write() {} }, reload() {} })
   await off.start()
   expect(off.view()).toMatchObject({ state: 'off', ask: false })
 })
@@ -324,7 +333,7 @@ test('기다리다가 로그인 없이 하기를 고르면 나중에 로그인 �
   const t = setup({ uid: null, session: false })
   let free = () => {}
   t.api.alive = () => new Promise((done) => (free = done))
-  const going = t.account.signIn('google')
+  const going = t.account.signIn()
   await flush()
   t.account.skip()
   free()
@@ -387,4 +396,90 @@ test('다른 곳에서 지운 계정으로 닉네임을 정하면 시작 화면�
   await t.account.create('초록모자')
   expect(t.view()).toMatchObject({ state: 'guest', ask: true })
   expect(t.items.has(SESSION)).toBe(false)
+})
+
+test('아이디는 영문 소문자, 숫자, 밑줄 4~16자이고 대문자는 소문자로 본다', () => {
+  expect(cleanId(' Bam_Tol1 ')).toBe('bam_tol1')
+  for (const bad of ['', 'abc', 'a'.repeat(17), '밤톨이네', 'a b c d', 'a@b.com', 'a+bcd']) expect(cleanId(bad), bad).toBeNull()
+})
+
+test('아이디로 가입하면 화면을 떠나지 않고 닉네임을 묻는다', async () => {
+  const t = setup({ uid: null, session: false })
+  await t.account.enter('Bamtol', 'chorokmoja', 'chorokmoja')
+  expect(t.server.users.get('bamtol')).toBe('chorokmoja')
+  expect(t.view()).toMatchObject({ state: 'new', error: null })
+})
+
+test('가입할 때 아이디, 비밀번호 길이, 두 번 쓴 비밀번호를 먼저 확인한다', async () => {
+  const t = setup({ uid: null, session: false })
+  const cases = [['a', 'chorokmoja', 'chorokmoja', '4~16자'], ['bamtol', '1234567', '1234567', '8자'], ['bamtol', '가'.repeat(25), '가'.repeat(25), '너무 깁니다'], ['bamtol', 'chorokmoja', 'chorokmojo', '서로 다릅니다']]
+  for (const [id, pw, again, why] of cases) {
+    await t.account.enter(id, pw, again)
+    expect(t.view()).toMatchObject({ state: 'guest', error: expect.stringContaining(why) })
+  }
+  expect(t.server.users.size).toBe(0)
+})
+
+test('이미 있는 아이디, 틀린 비밀번호, 서버 멈춤을 알린다', async () => {
+  const t = setup({ uid: null, session: false })
+  t.server.users.set('bamtol', 'chorokmoja')
+  await t.account.enter('bamtol', 'chorokmoja', 'chorokmoja')
+  expect(t.view().error).toContain('이미')
+  await t.account.enter('bamtol', 'x')
+  expect(t.view().error).toContain('맞지 않습니다')
+  t.server.down = true
+  await t.account.enter('bamtol', 'chorokmoja')
+  expect(t.view()).toMatchObject({ state: 'guest', error: expect.stringContaining('연결') })
+})
+
+test('아이디로 로그인하면 계정 값을 읽고, 로그아웃하면 로비로 간다', async () => {
+  const t = setup({ uid: null, session: false, row: row() })
+  t.server.users.set('bamtol', 'chorokmoja')
+  t.account.open()
+  await t.account.enter('bamtol', 'chorokmoja')
+  expect(t.view()).toMatchObject({ state: 'in', nickname: '밤톨이', ask: false })
+  expect(t.browser.now.keys.reroll).toBe('KeyX')
+  await t.account.signOut()
+  expect(t.view()).toMatchObject({ state: 'guest', ask: false })
+})
+
+test('로그인하는 동안 로그인 없이 하기를 고르면 로그인 정보를 남기지 않는다', async () => {
+  const t = setup({ uid: null, session: false })
+  let free = () => {}
+  t.api.enter = () => new Promise((done) => (free = () => done('ok')))
+  const going = t.account.enter('bamtol', 'chorokmoja')
+  await flush()
+  t.account.skip()
+  free()
+  await going
+  expect(t.view()).toMatchObject({ state: 'guest', ask: false })
+  expect(t.server.out).toBe(1)
+})
+
+test('Google을 연결했는지 알고, 연결하지 못하고 돌아오면 로그인한 채로 이유를 보인다', async () => {
+  const ok = setup({ row: row(), returning: true })
+  ok.server.google = true
+  await ok.account.start()
+  expect(ok.view()).toMatchObject({ state: 'in', google: true, error: null })
+  const no = setup({ row: row(), returning: true, failed: 'access_denied' })
+  await no.account.start()
+  expect(no.view()).toMatchObject({ state: 'in', google: false, error: 'Google을 연결하지 못했습니다.' })
+  await vi.advanceTimersByTimeAsync(10_000)
+  expect(no.view().error).toBeNull()
+  const used = setup({ row: row(), returning: true, failed: 'identity_already_exists' })
+  await used.account.start()
+  expect(used.view().error).toContain('이미')
+})
+
+test('닉네임을 정하다 그만두면 빈 계정을 남기지 않는다', async () => {
+  const t = setup()
+  await t.account.start()
+  await t.account.cancel()
+  expect(t.server.removed).toBe(true)
+  expect(t.view()).toMatchObject({ state: 'guest', ask: true })
+  const off = setup()
+  await off.account.start()
+  off.server.down = true
+  await off.account.cancel()
+  expect(off.view().state).toBe('guest')
 })

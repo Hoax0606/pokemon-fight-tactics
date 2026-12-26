@@ -54,7 +54,7 @@ interface SettingsProps {
 export function SettingsDialog({ user, settings, saveFailed, onChange, onClose, onQuit }: SettingsProps) {
   return (
     <LobbyDialog title="설정" onClose={onClose}>
-      {user.state !== 'off' && user.state !== 'guest' && <AccountSettings view={user} />}
+      {user.state !== 'off' && user.state !== 'guest' && <AccountSettings view={user} playing={!!onQuit} />}
       <fieldset>
         <legend>화질</legend>
         <div>

@@ -6,7 +6,8 @@ export interface Saved {
   keys: Keys
   plans: Plans
 }
-export type Provider = 'google' | 'discord'
+/** 아이디로 들어가려 한 결과. wrong 은 아이디나 비밀번호가 틀림, weak 는 서버가 약하다고 본 비밀번호, busy 는 너무 자주 시도함 */
+export type Entered = 'ok' | 'taken' | 'wrong' | 'weak' | 'busy'
 
 /** 로그인 서버가 하는 일. 닿지 못하면 모두 예외를 던진다. */
 export interface Api {
@@ -14,8 +15,14 @@ export interface Api {
   session(): Promise<string | null>
   /** 서버가 살아 있지 않으면 예외. 게임을 떠나 오류 화면에 갇히지 않게 먼저 묻는다. */
   alive(): Promise<void>
-  /** 로그인 창으로 떠난다. */
-  signIn(by: Provider): Promise<void>
+  /** Google 로그인 창으로 떠난다. */
+  signIn(): Promise<void>
+  /** 아이디로 들어간다. join 이면 가입한다. */
+  enter(id: string, password: string, join: boolean): Promise<Entered>
+  /** 지금 계정에 Google을 연결하러 떠난다. */
+  link(): Promise<void>
+  /** 지금 계정에 Google이 연결돼 있나 */
+  google(): Promise<boolean>
   signOut(): Promise<void>
   load(uid: string): Promise<{ nickname: string; data: unknown } | null>
   /** taken 은 남이 쓰는 이름, exists 는 이 계정이 이미 이름을 정한 것, gone 은 다른 곳에서 지운 계정 */
@@ -32,6 +39,8 @@ export interface AccountView {
   /** 아직 계정에 보내지 못한 변경이 있다. */
   unsent: boolean
   error: string | null
+  /** Google이 연결돼 있다. */
+  google: boolean
   /** 시작 화면을 보여야 한다. */
   ask: boolean
 }
@@ -42,6 +51,8 @@ interface Options {
   session: boolean
   /** 로그인 창에서 막 돌아왔다. */
   returning: boolean
+  /** 돌아왔지만 실패했으면 그 이유의 이름 */
+  failed: string | null
   api: () => Promise<Api>
   store: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
   local: { read: () => Saved; write: (s: Saved) => void }
@@ -61,9 +72,22 @@ export function cleanNickname(raw: string): string | null {
   return /^[가-힣A-Za-z0-9]{2,12}$/.test(name) ? name : null
 }
 
+/** 쓸 수 없는 아이디면 null. 데이터베이스의 규칙과 맞춘다 (supabase/password.sql). */
+export function cleanId(raw: string): string | null {
+  const id = raw.trim().toLowerCase()
+  return /^[a-z0-9_]{4,16}$/.test(id) ? id : null
+}
+
+const REFUSED: Record<Exclude<Entered, 'ok'>, string> = {
+  taken: '이미 있는 아이디입니다. 내 아이디라면 로그인해 주세요.',
+  wrong: '아이디나 비밀번호가 맞지 않습니다.',
+  weak: '너무 쉬운 비밀번호입니다. 다른 비밀번호로 정해 주세요.',
+  busy: '너무 여러 번 시도했습니다. 잠시 뒤에 다시 해 주세요.',
+}
+
 export type Account = ReturnType<typeof createAccount>
 
-export function createAccount({ enabled, session, returning, api, store, local, reload }: Options) {
+export function createAccount({ enabled, session, returning, failed, api, store, local, reload }: Options) {
   const quiet = <T>(f: () => T): T | null => {
     try {
       return f()
@@ -81,6 +105,7 @@ export function createAccount({ enabled, session, returning, api, store, local, 
     nickname: waiting ? (cache()?.nickname ?? null) : null,
     unsent: waiting && !!cache()?.unsent,
     error: null,
+    google: false,
     ask: enabled && (returning || (!session && quiet(() => store.getItem(GUEST)) !== '1')),
   }
   const listeners = new Set<() => void>()
@@ -140,7 +165,7 @@ export function createAccount({ enabled, session, returning, api, store, local, 
     owner = null
     done = version
     clearTimeout(timer)
-    set({ state: 'guest', nickname: null, unsent: false, error, ask })
+    set({ state: 'guest', nickname: null, unsent: false, google: false, error, ask })
   }
 
   /** 서버나 로그인용 파일에 닿지 못해도 이 브라우저에는 아무것도 남기지 않는다. */
@@ -158,15 +183,15 @@ export function createAccount({ enabled, session, returning, api, store, local, 
       const who = await server.session()
       if (mine !== turn) return
       if (!who) return leave(back ? '로그인하지 못했습니다. 다시 해 주세요.' : null, back)
-      const row = await server.load(who)
+      const [row, google] = await Promise.all([server.load(who), server.google()])
       if (mine !== turn) return
       if (owner !== who) done = version
       uid = owner = who
-      if (!row) return set({ state: 'new', nickname: null })
+      if (!row) return set({ state: 'new', nickname: null, google })
       const old = cache()
       // 이 브라우저에서 처음 여는 계정이면, 여기 있던 값은 이 계정의 것이 아니다.
       const mineWins = old?.uid === who && (old.unsent || done !== version)
-      set({ state: 'in', nickname: row.nickname, ask: false })
+      set({ state: 'in', nickname: row.nickname, google, ask: false })
       if (!mineWins) {
         done = version
         const data = row.data as Partial<Saved> | null
@@ -198,6 +223,19 @@ export function createAccount({ enabled, session, returning, api, store, local, 
     return 'ok'
   }
 
+  async function remove(): Promise<boolean> {
+    try {
+      const server = await api()
+      await server.remove()
+      await server.signOut().catch(() => {})
+      forget()
+      leave(null, true)
+      return true
+    } catch {
+      return false
+    }
+  }
+
   return {
     view: () => view,
     subscribe(f: () => void) {
@@ -206,6 +244,10 @@ export function createAccount({ enabled, session, returning, api, store, local, 
     },
     start: async () => {
       if (waiting) await read(returning)
+      if (!failed || view.state !== 'in') return
+      const error = failed === 'identity_already_exists' ? '이미 연결된 Google입니다. 다른 계정에서 쓰고 있을 수 있습니다.' : 'Google을 연결하지 못했습니다.'
+      set({ error })
+      setTimeout(() => view.error === error && set({ error: null }), 10_000)
     },
     async retry() {
       // 로그인하고 돌아오다 끊겼으면 주소에 남은 값으로 처음부터 다시 해야 한다.
@@ -216,21 +258,57 @@ export function createAccount({ enabled, session, returning, api, store, local, 
     sessionChanged(who: string | null) {
       if (owner && who !== owner) void read(false)
     },
+    /** 로비에서 로그인을 누름 */
+    open: () => set({ ask: true, error: null }),
     /** 로그인 없이 하기 */
     skip() {
       turn++
       quiet(() => store.setItem(GUEST, '1'))
       set({ ask: false, error: null })
     },
-    async signIn(by: Provider) {
+    async signIn() {
       const mine = ++turn
       set({ error: null })
       try {
         const server = await api()
         await server.alive()
-        if (mine === turn) await server.signIn(by)
+        if (mine === turn) await server.signIn()
       } catch {
         if (mine === turn) set({ error: LOST })
+      }
+    },
+    /** 아이디로 로그인한다. again 이 있으면 가입한다. */
+    async enter(raw: string, password: string, again?: string) {
+      const join = again !== undefined
+      const id = cleanId(raw)
+      if (!id) return set({ error: '아이디는 영문, 숫자, 밑줄 4~16자입니다.' })
+      if (join && [...password].length < 8) return set({ error: '비밀번호는 8자 이상으로 정해 주세요.' })
+      // 서버가 받는 한도. 한글은 한 글자가 3바이트다.
+      if (join && new TextEncoder().encode(password).length > 72) return set({ error: '비밀번호가 너무 깁니다.' })
+      if (join && password !== again) return set({ error: '두 비밀번호가 서로 다릅니다.' })
+      const mine = ++turn
+      set({ error: null })
+      try {
+        const server = await api()
+        const r = await server.enter(id, password, join)
+        if (mine !== turn) return void (r === 'ok' && (await server.signOut()))
+        if (r !== 'ok') return set({ error: REFUSED[r] })
+      } catch {
+        if (mine === turn) set({ error: LOST })
+        return
+      }
+      set({ ask: true })
+      await read(true)
+    },
+    /** 연결하러 떠나지 못했으면 false */
+    async link(): Promise<boolean> {
+      try {
+        const server = await api()
+        await server.alive()
+        await server.link()
+        return true
+      } catch {
+        return false
       }
     },
     async create(raw: string) {
@@ -270,17 +348,10 @@ export function createAccount({ enabled, session, returning, api, store, local, 
       else void send()
     },
     signOut,
-    async remove(): Promise<boolean> {
-      try {
-        const server = await api()
-        await server.remove()
-        await server.signOut().catch(() => {})
-        forget()
-        leave(null, true)
-        return true
-      } catch {
-        return false
-      }
+    remove,
+    /** 닉네임을 정하다 그만둔다. 빈 계정을 남기면 그 Google을 다른 계정에 연결할 수 없다. */
+    async cancel() {
+      if (!(await remove())) await signOut(true, true)
     },
   }
 }
