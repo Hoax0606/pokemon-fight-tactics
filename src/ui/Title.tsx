@@ -1,7 +1,10 @@
 import { type ReactNode, Suspense, lazy, useEffect, useState } from 'react'
 import { Credits } from './Credits'
+import type { AccountView } from '../account/account'
+import { account } from '../account/useAccount'
 import { Friends } from './Friends'
 import { LobbyIcon, type LobbyIconName } from './LobbyIcon'
+import { Login } from './Login'
 import logo from './logo-wide.png'
 import { Pass, PassCard, passHead } from './Pass'
 import { Recover } from './Recover'
@@ -10,6 +13,7 @@ import { Recover } from './Recover'
 const StartTown = lazy(() => import('../board/StartTown').catch(() => ({ default: () => <></> })))
 
 interface TitleProps {
+  user: AccountView
   message: string | null
   onNew: () => void
   onSettings: () => void
@@ -29,8 +33,8 @@ const MODES: Mode[] = [
   { name: '랭크전', text: '다른 사람들과 등급을 걸고 겨룹니다.', icon: 'trophy', locked: true },
 ]
 
-export function Title({ message, onNew, onSettings }: TitleProps) {
-  const [page, setPage] = useState<'pick' | 'pass' | null>(null)
+export function Title({ user, message, onNew, onSettings }: TitleProps) {
+  const [page, setPage] = useState<'pick' | 'pass' | 'login' | null>(null)
   // 로비로 돌아오면 들어갈 때 누른 단추에 초점을 돌려준다.
   const [last, setLast] = useState<'pick' | 'pass' | null>(null)
   const [credits, setCredits] = useState(false)
@@ -39,6 +43,7 @@ export function Title({ message, onNew, onSettings }: TitleProps) {
     setLast(to)
   }
   const back = () => setPage(null)
+  const login = user.state === 'new' || user.ask || (page === 'login' && user.state === 'guest')
   return (
     // Enter 를 누르고 있으면 다음 화면의 단추까지 눌리므로 반복 입력은 버린다.
     <main className="title" onKeyDown={(e) => e.repeat && e.key === 'Enter' && e.preventDefault()}>
@@ -50,7 +55,15 @@ export function Title({ message, onNew, onSettings }: TitleProps) {
         </Recover>
       </div>
       <div className="hud">
-        {page === 'pick' ? (
+        {login ? (
+          <Login
+            view={user}
+            onSkip={() => {
+              account.skip()
+              back()
+            }}
+          />
+        ) : page === 'pick' ? (
           <Page title="게임 선택" onBack={back}>
             <PickMode onStart={onNew} />
           </Page>
@@ -72,6 +85,13 @@ export function Title({ message, onNew, onSettings }: TitleProps) {
               </span>
             </button>
             <nav aria-label="메뉴">
+              {user.state !== 'off' && (
+                <button className="tag user" onClick={user.state === 'guest' ? () => setPage('login') : onSettings}>
+                  <span>
+                    <b>{user.state === 'guest' ? '로그인' : (user.nickname ?? (user.state === 'loading' ? '연결 중' : '연결 안 됨'))}</b>
+                  </span>
+                </button>
+              )}
               <button className="tag" disabled aria-label="상점 (준비 중)" title="준비 중">
                 <span>
                   <b>상점</b>

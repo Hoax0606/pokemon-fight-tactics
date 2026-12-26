@@ -83,8 +83,8 @@ export function savePlans(p: Plans, store?: Store): boolean {
 }
 
 /** 없는 포켓몬이나 넘치는 수는 버린다. */
-export function loadPlans(store?: Store): Plans {
-  const p = guard<Partial<Plans> | null>(null, () => JSON.parse((store ?? localStorage).getItem(PLANS) ?? 'null'))
+export function checkPlans(saved: unknown): Plans {
+  const p = saved as Partial<Plans> | null | undefined
   const known = new Set(UNITS.map((u) => u.id))
   const teams = Array.from({ length: PLAN_SLOTS }, (_, i) => {
     const team: unknown = Array.isArray(p?.teams) ? p.teams[i] : null
@@ -92,6 +92,9 @@ export function loadPlans(store?: Store): Plans {
   })
   return { active: Math.max(0, [0, 1, 2].indexOf(p?.active ?? 0)), teams }
 }
+
+export const loadPlans = (store?: Store): Plans =>
+  checkPlans(guard<unknown>(null, () => JSON.parse((store ?? localStorage).getItem(PLANS) ?? 'null')))
 
 export function saveSettings(s: Settings, store?: Store): boolean {
   return guard(false, () => {

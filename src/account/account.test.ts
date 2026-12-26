@@ -1,0 +1,390 @@
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { DEFAULT_KEYS } from '../ui/keys'
+import { type Api, SESSION, type Saved, cleanNickname, createAccount } from './account'
+
+const saved = (reroll: string, team: string[] = []): Saved => ({ keys: { ...DEFAULT_KEYS, reroll }, plans: { active: 0, teams: [team, [], []] } })
+const flush = () => vi.advanceTimersByTimeAsync(0)
+
+/** 서버와 브라우저를 흉내 낸다. */
+function setup({ row = null as { nickname: string; data: unknown } | null, uid = 'u1' as string | null, cache = null as object | null, local = saved('KeyZ'), session = true, returning = false } = {}) {
+  const items = new Map<string, string>(cache ? [['pft:account', JSON.stringify(cache)]] : [])
+  if (session) items.set(SESSION, '{}')
+  let reloads = 0
+  const store = { getItem: (k: string) => items.get(k) ?? null, setItem: (k: string, v: string) => void items.set(k, v), removeItem: (k: string) => void items.delete(k) }
+  const server = { row, down: false, saves: [] as Saved[], taken: [] as string[], removed: false, out: 0, left: 0 }
+  const browser = { now: local }
+  const up = () => { if (server.down) throw new Error('fetch failed') }
+  const api: Api = {
+    session: async () => { up(); return uid },
+    alive: async () => up(),
+    signIn: async () => void server.left++,
+    signOut: async () => void server.out++,
+    load: async () => { up(); return server.row },
+    create: async (_, nickname, data) => { up(); if (server.row) return 'exists'; if (server.taken.includes(nickname)) return 'taken'; server.row = { nickname, data }; return 'ok' },
+    save: async (_, data) => { up(); if (!server.row) return 'gone'; server.saves.push(data); server.row = { ...server.row, data }; return 'ok' },
+    remove: async () => { up(); server.removed = true },
+  }
+  const account = createAccount({ enabled: true, session, returning, api: async () => api, store, local: { read: () => browser.now, write: (s) => (browser.now = s) }, reload: () => void reloads++ })
+  return { account, server, browser, api, items, store, reloads: () => reloads, view: () => account.view(), cached: () => JSON.parse(items.get('pft:account') ?? 'null') }
+}
+
+beforeEach(() => void vi.useFakeTimers())
+afterEach(() => void vi.useRealTimers())
+
+test('로그인한 적이 없으면 서버를 부르지 않고 시작 화면을 보인다', async () => {
+  const t = setup({ uid: null, session: false })
+  await t.account.start()
+  expect(t.view()).toMatchObject({ state: 'guest', ask: true })
+  t.account.skip()
+  expect(t.view().ask).toBe(false)
+  expect(t.items.get('pft:guest')).toBe('1')
+})
+
+test('주소와 키가 비어 있으면 로그인이 없는 게임이다', async () => {
+  const t = setup()
+  const off = createAccount({ enabled: false, session: false, returning: false, api: async () => t.api, store: { getItem: () => null, setItem() {}, removeItem() {} }, local: { read: () => saved('KeyZ'), write() {} }, reload() {} })
+  await off.start()
+  expect(off.view()).toMatchObject({ state: 'off', ask: false })
+})
+
+test('처음 로그인하면 닉네임을 묻고 브라우저의 설정을 옮긴다', async () => {
+  const t = setup({ returning: true })
+  void t.account.start()
+  expect(t.view().state).toBe('loading')
+  await flush()
+  expect(t.view().state).toBe('new')
+  await t.account.create('새벽산책')
+  expect(t.server.row).toEqual({ nickname: '새벽산책', data: saved('KeyZ') })
+  expect(t.view()).toMatchObject({ state: 'in', nickname: '새벽산책', error: null })
+})
+
+test('닉네임 규칙에 맞지 않거나 겹치면 이유를 알리고 다시 묻는다', async () => {
+  const t = setup()
+  await t.account.start()
+  t.server.taken.push('밤톨이')
+  await t.account.create('a')
+  expect(t.view()).toMatchObject({ state: 'new', error: expect.stringContaining('2~12자') })
+  await t.account.create('밤톨이')
+  expect(t.view()).toMatchObject({ state: 'new', error: expect.stringContaining('이미') })
+  t.server.down = true
+  await t.account.create('초록모자')
+  expect(t.view()).toMatchObject({ state: 'new', error: expect.stringContaining('연결') })
+})
+
+test('닉네임은 한글, 영문, 숫자 2~12자다', () => {
+  expect(cleanNickname(' 초록모자 ')).toBe('초록모자')
+  expect(cleanNickname('초록모자'.normalize('NFD'))).toBe('초록모자')
+  for (const bad of ['', '가', '가'.repeat(13), 'a b', '<b>', 'ㅋㅋ', '이름!']) expect(cleanNickname(bad), bad).toBeNull()
+})
+
+test('다시 로그인하면 계정 값이 브라우저 값을 이긴다', async () => {
+  const t = setup({ row: { nickname: '밤톨이', data: saved('KeyX') } })
+  await t.account.start()
+  expect(t.browser.now.keys.reroll).toBe('KeyX')
+  expect(t.server.saves).toEqual([])
+})
+
+test('못 보낸 변경이 있으면 브라우저 값이 이기고 다시 보낸다', async () => {
+  const t = setup({ row: { nickname: '밤톨이', data: saved('KeyX') }, cache: { uid: 'u1', nickname: '밤톨이', unsent: true } })
+  await t.account.start()
+  await flush()
+  expect(t.browser.now.keys.reroll).toBe('KeyZ')
+  expect(t.server.saves).toEqual([saved('KeyZ')])
+  expect(t.cached()).toMatchObject({ unsent: false })
+})
+
+test('다른 계정이 못 보낸 변경은 무시한다', async () => {
+  const t = setup({ row: { nickname: '밤톨이', data: saved('KeyX') }, cache: { uid: 'other', nickname: '도토리', unsent: true } })
+  await t.account.start()
+  expect(t.browser.now.keys.reroll).toBe('KeyX')
+  expect(t.server.saves).toEqual([])
+})
+
+test('계정의 값이 망가졌으면 기본값으로 읽는다', async () => {
+  const t = setup({ row: { nickname: '밤톨이', data: { keys: { reroll: 7 }, plans: 'x' } } })
+  await t.account.start()
+  expect(t.browser.now).toEqual({ keys: DEFAULT_KEYS, plans: { active: 0, teams: [[], [], []] } })
+})
+
+test('바꾸고 1초 뒤에 한 번만 보낸다', async () => {
+  const t = setup({ row: { nickname: '밤톨이', data: saved('KeyX') } })
+  await t.account.start()
+  for (const k of ['KeyA', 'KeyB']) { t.browser.now = saved(k); t.account.changed(); await vi.advanceTimersByTimeAsync(500) }
+  expect(t.server.saves).toEqual([])
+  expect(t.cached()).toMatchObject({ unsent: true })
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(t.server.saves).toEqual([saved('KeyB')])
+  expect(t.view().unsent).toBe(false)
+})
+
+test('계정을 읽는 동안 바꾼 것은 잃지 않는다', async () => {
+  const t = setup({ row: { nickname: '밤톨이', data: saved('KeyX') }, cache: { uid: 'u1', nickname: '밤톨이', unsent: false } })
+  const going = t.account.start()
+  expect(t.view()).toMatchObject({ state: 'loading', nickname: '밤톨이' })
+  t.browser.now = saved('KeyN')
+  t.account.changed()
+  await going
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(t.browser.now.keys.reroll).toBe('KeyN')
+  expect(t.server.saves.at(-1)).toEqual(saved('KeyN'))
+})
+
+test('보내는 동안 또 바꾸면 나중 것까지 보내야 다 보낸 것이다', async () => {
+  const t = setup({ row: { nickname: '밤톨이', data: saved('KeyX') } })
+  await t.account.start()
+  let free = () => {}
+  const save = t.api.save
+  t.api.save = (u, d) => new Promise((done) => (free = () => done(save(u, d))))
+  t.browser.now = saved('KeyA'); t.account.changed(); await vi.advanceTimersByTimeAsync(1000)
+  t.browser.now = saved('KeyB'); t.account.changed(); free(); await flush()
+  expect(t.view().unsent).toBe(true)
+  await vi.advanceTimersByTimeAsync(1000); free(); await flush()
+  expect(t.server.saves).toEqual([saved('KeyA'), saved('KeyB')])
+  expect(t.view().unsent).toBe(false)
+})
+
+test('서버가 멈춰도 게임은 되고, 돌아오면 보낸다', async () => {
+  const t = setup({ row: { nickname: '밤톨이', data: saved('KeyX') }, cache: { uid: 'u1', nickname: '밤톨이', unsent: false } })
+  t.server.down = true
+  await t.account.start()
+  expect(t.view()).toMatchObject({ state: 'offline', nickname: '밤톨이', ask: false })
+  t.browser.now = saved('KeyN'); t.account.changed(); await vi.advanceTimersByTimeAsync(1000)
+  t.server.down = false
+  await t.account.retry()
+  await flush()
+  expect(t.view()).toMatchObject({ state: 'in', unsent: false })
+  expect(t.server.saves).toEqual([saved('KeyN')])
+})
+
+test('서버가 답하지 않으면 5초 뒤에 놓아주고, 늦은 답도 받는다', async () => {
+  const t = setup({ row: { nickname: '밤톨이', data: saved('KeyX') }, returning: true })
+  let free = () => {}
+  t.api.session = () => new Promise((done) => (free = () => done('u1')))
+  void t.account.start()
+  await vi.advanceTimersByTimeAsync(4900)
+  expect(t.view().state).toBe('loading')
+  await vi.advanceTimersByTimeAsync(200)
+  expect(t.view().state).toBe('offline')
+  free(); await flush()
+  expect(t.view().state).toBe('in')
+})
+
+test('로그인 창에서 취소하고 돌아오면 이유를 보인다', async () => {
+  const t = setup({ uid: null, session: false, returning: true })
+  await t.account.start()
+  expect(t.view()).toMatchObject({ state: 'guest', ask: true, error: '로그인하지 못했습니다. 다시 해 주세요.' })
+})
+
+test('로그인이 만료됐으면 조용히 손님으로 돌아간다', async () => {
+  const t = setup({ uid: null, session: true, cache: { uid: 'u1', nickname: '밤톨이', unsent: false } })
+  await t.account.start()
+  expect(t.view()).toMatchObject({ state: 'guest', nickname: null })
+})
+
+test('로그아웃은 못 보낸 것을 먼저 보내고, 안 되면 묻는다', async () => {
+  const t = setup({ row: { nickname: '밤톨이', data: saved('KeyX') } })
+  await t.account.start()
+  t.browser.now = saved('KeyN'); t.account.changed()
+  t.server.down = true
+  expect(await t.account.signOut()).toBe('unsent')
+  expect(t.view().state).toBe('in')
+  t.server.down = false
+  expect(await t.account.signOut()).toBe('ok')
+  expect(t.server.saves).toEqual([saved('KeyN')])
+  expect(t.view()).toMatchObject({ state: 'guest', nickname: null })
+  expect(t.browser.now).toEqual(saved('KeyN'))
+  await vi.advanceTimersByTimeAsync(2000)
+  expect(t.server.saves).toHaveLength(1)
+})
+
+test('로그인 정보를 다 지운 뒤에야 손님이 된다', async () => {
+  const t = setup({ row: { nickname: '밤톨이', data: saved('KeyX') } })
+  await t.account.start()
+  let free = () => {}
+  t.api.signOut = () => new Promise((done) => (free = done))
+  const going = t.account.signOut()
+  await flush()
+  expect(t.view().state).toBe('in')
+  free()
+  await going
+  expect(t.view().state).toBe('guest')
+})
+
+test('계정 삭제에 실패하면 로그인한 채로 남는다', async () => {
+  const t = setup({ row: { nickname: '밤톨이', data: saved('KeyX') } })
+  await t.account.start()
+  t.server.down = true
+  expect(await t.account.remove()).toBe(false)
+  expect(t.view().state).toBe('in')
+  t.server.down = false
+  expect(await t.account.remove()).toBe(true)
+  expect(t.server.removed).toBe(true)
+  expect(t.view().state).toBe('guest')
+})
+
+const mine = { uid: 'u1', nickname: '밤톨이' }
+const row = () => ({ nickname: '밤톨이', data: saved('KeyX') })
+
+test('지난번에 못 보낸 것이 있으면 연결이 안 된 채 로그아웃할 때도 묻는다', async () => {
+  const t = setup({ row: row(), cache: { ...mine, unsent: true } })
+  t.server.down = true
+  await t.account.start()
+  expect(await t.account.signOut()).toBe('unsent')
+  expect(t.cached()).toMatchObject({ unsent: true })
+})
+
+test('로그인이 만료돼도 못 보낸 변경은 다시 로그인했을 때 살아난다', async () => {
+  const t = setup({ row: row(), uid: null, cache: { ...mine, unsent: true } })
+  await t.account.start()
+  expect(t.view().state).toBe('guest')
+  t.api.session = async () => 'u1'
+  await t.account.retry()
+  await flush()
+  expect(t.server.saves).toEqual([saved('KeyZ')])
+})
+
+test('이 브라우저에서 처음 여는 계정은, 읽기 전에 바꾼 것이 계정을 덮지 않는다', async () => {
+  const t = setup({ row: row() })
+  t.server.down = true
+  await t.account.start()
+  t.browser.now = saved('KeyN'); t.account.changed()
+  t.server.down = false
+  await t.account.retry()
+  await vi.advanceTimersByTimeAsync(2000)
+  expect(t.server.saves).toEqual([])
+  expect(t.browser.now.keys.reroll).toBe('KeyX')
+})
+
+test('브라우저가 저장을 못 해도 끊긴 동안 바꾼 것을 보낸다', async () => {
+  const t = setup({ row: row(), cache: { ...mine, unsent: false } })
+  t.server.down = true
+  await t.account.start()
+  t.store.setItem = () => { throw new Error('quota') }
+  t.browser.now = saved('KeyN'); t.account.changed()
+  t.server.down = false
+  await t.account.retry()
+  await flush()
+  expect(t.server.saves).toEqual([saved('KeyN')])
+})
+
+test('로그인용 파일을 못 받아도 로그아웃하면 로그인 정보가 남지 않는다', async () => {
+  const t = setup({ row: row() })
+  await t.account.start()
+  t.api.signOut = async () => { throw new Error('chunk') }
+  await t.account.signOut()
+  expect(t.items.has(SESSION)).toBe(false)
+})
+
+test('다른 탭에서 계정을 바꾸면 그 계정으로 따라가고, 앞 계정의 변경을 섞지 않는다', async () => {
+  const t = setup({ row: row() })
+  await t.account.start()
+  t.browser.now = saved('KeyA'); t.account.changed()
+  t.api.session = async () => 'u2'
+  t.server.row = { nickname: '도토리', data: saved('KeyD') }
+  t.items.set('pft:account', JSON.stringify({ uid: 'u2', nickname: '도토리', unsent: false }))
+  t.account.sessionChanged('u1')
+  expect(t.view().state).toBe('in')
+  t.account.sessionChanged('u2')
+  await vi.advanceTimersByTimeAsync(2000)
+  expect(t.view()).toMatchObject({ state: 'in', nickname: '도토리' })
+  expect(t.server.saves).toEqual([])
+  expect(t.browser.now.keys.reroll).toBe('KeyD')
+})
+
+test('다른 곳에서 지운 계정이면 저장했다고 하지 않고 다시 확인한다', async () => {
+  const t = setup({ row: row() })
+  await t.account.start()
+  t.server.row = null
+  t.browser.now = saved('KeyA'); t.account.changed()
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(t.view().state).toBe('new')
+})
+
+test('노는 동안 로그인이 만료되면 손님으로 바꾸고 변경은 남긴다', async () => {
+  const t = setup({ row: row() })
+  await t.account.start()
+  t.api.save = async () => { throw new Error('jwt expired') }
+  t.api.session = async () => null
+  t.browser.now = saved('KeyA'); t.account.changed()
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(t.view().state).toBe('guest')
+  expect(t.cached()).toMatchObject({ uid: 'u1', unsent: true })
+})
+
+test('닉네임을 이미 정한 계정이면 다시 묻지 않고 들어간다', async () => {
+  const t = setup()
+  await t.account.start()
+  t.server.row = row()
+  await t.account.create('초록모자')
+  await flush()
+  expect(t.view()).toMatchObject({ state: 'in', nickname: '밤톨이' })
+})
+
+test('기다리다가 로그인 없이 하기를 고르면 나중에 로그인 창으로 끌려가지 않는다', async () => {
+  const t = setup({ uid: null, session: false })
+  let free = () => {}
+  t.api.alive = () => new Promise((done) => (free = done))
+  const going = t.account.signIn('google')
+  await flush()
+  t.account.skip()
+  free()
+  await going
+  expect(t.server.left).toBe(0)
+})
+
+test('로그인하고 돌아오는 길에 끊겼으면 다시 연결할 때 화면을 새로 연다', async () => {
+  const t = setup({ returning: true })
+  t.server.down = true
+  await t.account.start()
+  await t.account.retry()
+  expect(t.reloads()).toBe(0)
+  t.server.down = false
+  await t.account.retry()
+  expect(t.reloads()).toBe(1)
+})
+
+test('만료된 채 로그아웃을 눌러도 못 보낸 변경의 표시는 남는다', async () => {
+  const t = setup({ row: row() })
+  await t.account.start()
+  t.api.save = async () => { throw new Error('jwt expired') }
+  t.api.session = async () => null
+  t.browser.now = saved('KeyA'); t.account.changed()
+  expect(await t.account.signOut()).toBe('ok')
+  expect(t.view().state).toBe('guest')
+  expect(t.cached()).toMatchObject({ uid: 'u1', unsent: true })
+})
+
+test('끊긴 채 시작한 탭의 변경이 다른 탭에서 로그인한 계정에 섞이지 않는다', async () => {
+  const t = setup({ row: row(), cache: { ...mine, unsent: false } })
+  t.server.down = true
+  await t.account.start()
+  t.items.set('pft:account', JSON.stringify({ uid: 'u2', nickname: '도토리', unsent: false }))
+  t.browser.now = saved('KeyA'); t.account.changed()
+  expect(t.cached()).toMatchObject({ uid: 'u2', unsent: false })
+  t.server.down = false
+  t.api.session = async () => 'u2'
+  t.server.row = { nickname: '도토리', data: saved('KeyD') }
+  await t.account.retry()
+  await vi.advanceTimersByTimeAsync(2000)
+  expect(t.server.saves).toEqual([])
+  expect(t.browser.now.keys.reroll).toBe('KeyD')
+})
+
+test('저장할 줄이 없다는 답이 이어져도 끝없이 되풀이하지 않는다', async () => {
+  const t = setup({ row: row() })
+  await t.account.start()
+  let tries = 0
+  t.api.save = async () => { if (++tries > 20) throw new Error('loop'); return 'gone' }
+  t.browser.now = saved('KeyA'); t.account.changed()
+  await vi.advanceTimersByTimeAsync(5000)
+  expect(tries).toBeLessThan(4)
+})
+
+test('다른 곳에서 지운 계정으로 닉네임을 정하면 시작 화면으로 돌아간다', async () => {
+  const t = setup()
+  await t.account.start()
+  t.api.create = async () => 'gone'
+  await t.account.create('초록모자')
+  expect(t.view()).toMatchObject({ state: 'guest', ask: true })
+  expect(t.items.has(SESSION)).toBe(false)
+})

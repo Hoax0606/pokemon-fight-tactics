@@ -1,0 +1,113 @@
+// 로그인: 가짜 서버 응답으로 처음부터 끝까지. 진짜 Google, Discord 창은 사람이 확인한다.
+import { chromium } from 'playwright-core'
+import { menu, ok, reconnect, shot } from './common.mjs'
+
+const b = await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal', '--enable-gpu'] })
+const errs = new Set()
+const UID = '11111111-1111-4111-8111-111111111111'
+const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url')
+const user = { id: UID, aud: 'authenticated', role: 'authenticated', email: 'x@example.com', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' }
+const session = () => {
+  const exp = Math.floor(Date.now() / 1000) + 3600
+  return { access_token: `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: UID, exp, role: 'authenticated' })}.sig`, token_type: 'bearer', expires_in: 3600, expires_at: exp, refresh_token: 'r', user }
+}
+
+/** 새 브라우저 하나와 그 서버. db 를 넘기면 다른 컴퓨터에서 같은 계정을 쓰는 것과 같다. */
+async function visitor(db = { row: null, taken: [], saves: 0, down: false, cancel: false, calls: 0 }) {
+  const c = await b.newContext({ viewport: { width: 1280, height: 720 } })
+  await c.addInitScript(() => { localStorage.setItem('pft:e2e-login', '1'); const wait = setTimeout; window.setTimeout = (f, ms, ...a) => wait(f, ms === 2800 ? 0 : ms, ...a) })
+  await c.route('https://account.invalid/**', async (r) => {
+    const q = r.request(), url = new URL(q.url()), path = url.pathname
+    db.calls++
+    if (db.down) return r.abort()
+    const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }
+    const json = (body, status = 200) => r.fulfill({ status, headers, contentType: 'application/json', body: JSON.stringify(body) })
+    if (q.method() === 'OPTIONS') return r.fulfill({ status: 204, headers })
+    if (path === '/auth/v1/authorize') {
+      db.provider = url.searchParams.get('provider')
+      const to = `${url.searchParams.get('redirect_to')}?${db.cancel ? 'error=access_denied&error_description=no' : 'code=abc'}`
+      return r.fulfill({ contentType: 'text/html', body: `<script>location.replace(${JSON.stringify(to)})</script>` })
+    }
+    if (path === '/auth/v1/token') return json(session())
+    if (path === '/auth/v1/logout') return r.fulfill({ status: 204, headers })
+    if (path === '/auth/v1/settings') return json({})
+    if (path === '/auth/v1/user') return json(user)
+    if (path === '/rest/v1/rpc/delete_me') { db.row = null; db.deleted = true; return r.fulfill({ status: 204, headers }) }
+    if (path === '/rest/v1/profiles') {
+      if (q.method() === 'GET') return json(db.row ? [db.row] : [])
+      const body = q.postDataJSON()
+      if (q.method() === 'POST') {
+        if (db.taken.includes(body.nickname)) return json({ code: '23505', message: 'duplicate key value violates unique constraint "profiles_nickname"' }, 409)
+        db.row = { nickname: body.nickname, data: body.data }
+        return r.fulfill({ status: 201, headers })
+      }
+      db.saves++; db.row.data = body.data
+      return json([{ id: UID }])
+    }
+    return json({ message: path }, 404)
+  })
+  const p = await c.newPage()
+  p.on('pageerror', (e) => errs.add(`PAGE ${e.message}`))
+  await p.goto(process.env.URL)
+  await p.locator('.boot').waitFor({ state: 'detached' })
+  return { c, p, db, read: (k) => p.evaluate((k) => JSON.parse(localStorage.getItem(k)), k) }
+}
+const step = async (name, f) => { try { await f() } catch (e) { ok(`${name}: ${e.message.split('\n')[0]}`, false) } }
+const button = (p, name) => p.getByRole('button', { name, exact: true })
+const rebind = async (p, label, key) => { await p.locator('.settings').getByRole('button', { name: new RegExp(label) }).click(); await p.keyboard.press(key) }
+
+await step('로그인 없이', async () => {
+  const { c, p, db } = await visitor()
+  await p.locator('.login').waitFor(); await shot(p, 'login-start')
+  ok('첫 화면은 로그인 방법 고르기', (await button(p, 'Google로 시작').isVisible()) && (await button(p, 'Discord로 시작').isVisible()))
+  await button(p, '로그인 없이 하기').click(); await p.locator('.lobby').waitFor()
+  ok('로그인 없이 하면 서버를 부르지 않음', db.calls === 0)
+  await p.reload(); await p.locator('.boot').waitFor({ state: 'detached' })
+  ok('다음에는 바로 로비', await p.locator('.lobby').isVisible()); await shot(p, 'login-guest')
+  await button(p, '로그인').click(); ok('로비에서 로그인할 수 있음', await button(p, 'Discord로 시작').isVisible())
+  db.down = true; await button(p, 'Discord로 시작').click(); await p.locator('.login-error:not(:empty)').waitFor()
+  ok('서버가 멈췄으면 게임을 떠나지 않고 알림', p.url() === process.env.URL); await shot(p, 'login-down')
+  db.down = false; db.cancel = true; await button(p, 'Discord로 시작').click(); await p.getByText('로그인하지 못했습니다').waitFor()
+  ok('취소하고 돌아오면 이유를 알리고 주소를 정리', p.url() === process.env.URL && db.provider === 'discord')
+  await p.locator('.boot').waitFor({ state: 'detached' }); await button(p, '로그인 없이 하기').click(); await menu(p, 'AI 대전')
+  ok('손님도 AI 대전', await p.locator('.game').isVisible()); await c.close()
+})
+
+await step('처음 로그인', async () => {
+  const one = await visitor(); const { p, db } = one
+  await button(p, '로그인 없이 하기').click(); await button(p, '설정').click()
+  ok('손님의 설정에는 계정 칸이 없음', !(await p.locator('.account').count()))
+  await rebind(p, '상점 새로고침', 'z'); await p.keyboard.press('Escape')
+  await button(p, '로그인').click(); await button(p, 'Google로 시작').click(); await p.getByLabel(/다른 사람에게/).waitFor(); await p.locator('.boot').waitFor({ state: 'detached' })
+  ok('주소에 로그인 값이 남지 않음', p.url() === process.env.URL); await shot(p, 'login-name')
+  await p.getByLabel(/다른 사람에게/).fill('a!'); await button(p, '이 이름으로 시작').click(); await p.getByText('2~12자로 정해').waitFor()
+  db.taken = ['밤톨이']; await p.getByLabel(/다른 사람에게/).fill('밤톨이'); await button(p, '이 이름으로 시작').click(); await p.getByText('이미 다른 사람이').waitFor()
+  ok('겹치면 쓴 이름을 남겨 둠', (await p.getByLabel(/다른 사람에게/).inputValue()) === '밤톨이')
+  await p.setViewportSize({ width: 1920, height: 1080 }); await shot(p, 'login-taken'); await p.setViewportSize({ width: 1280, height: 720 })
+  await p.getByLabel(/다른 사람에게/).fill('새벽에걷는초록모자들아'); await p.keyboard.press('Enter'); await p.locator('.lobby').waitFor()
+  ok('쓰던 단축키가 계정으로 옮겨짐', db.row.data.keys.reroll === 'KeyZ' && db.row.nickname === '새벽에걷는초록모자들아'); await shot(p, 'login-lobby')
+
+  const two = await visitor(db); await button(two.p, 'Google로 시작').click(); await two.p.locator('.lobby').waitFor(); await two.p.locator('.boot').waitFor({ state: 'detached' })
+  ok('다른 컴퓨터에서도 같은 단축키', (await two.read('pft:settings')).keys.reroll === 'KeyZ')
+  await button(two.p, '설정').click(); await shot(two.p, 'login-settings'); await rebind(two.p, '상점 새로고침', 'x'); await two.p.waitForTimeout(1500)
+  ok('바꾸면 계정에 한 번 저장', db.row.data.keys.reroll === 'KeyX' && db.saves === 1); await two.c.close()
+
+  await p.reload(); await p.locator('.boot').waitFor({ state: 'detached' }); await p.waitForFunction(() => JSON.parse(localStorage['pft:settings']).keys.reroll === 'KeyX')
+  ok('계정 값이 브라우저 값을 이김', true)
+  await menu(p, 'AI 대전'); db.down = true; await p.reload(); await reconnect(p)
+  ok('서버가 멈춰도 하던 판으로 돌아옴', await p.locator('.game').isVisible())
+  await p.evaluate(() => localStorage.removeItem('pft:match')); await p.reload(); await p.locator('.boot').waitFor({ state: 'detached' })
+  ok('서버가 멈춰도 바로 로비', await p.locator('.lobby').isVisible())
+  await button(p, '설정').click().catch(() => {}); await button(p, '다시 연결').waitFor({ timeout: 40000 }); await shot(p, 'login-offline')
+  await rebind(p, '상점 새로고침', 'v'); db.down = false; await button(p, '다시 연결').click(); await p.waitForTimeout(1500)
+  ok('연결되면 못 보낸 것을 보냄', db.row.data.keys.reroll === 'KeyV')
+  await button(p, '로그아웃').click(); await p.locator('.account').waitFor({ state: 'detached' }); await p.keyboard.press('Escape')
+  ok('로그아웃하면 손님', (await button(p, '로그인').isVisible()) && (await p.evaluate(() => localStorage.getItem('pft:session') === null)))
+
+  await button(p, '로그인').click(); await button(p, 'Google로 시작').click(); await p.locator('.lobby').waitFor(); await p.locator('.boot').waitFor({ state: 'detached' }); await button(p, '설정').click()
+  p.once('dialog', (d) => d.dismiss()); await button(p, '계정 삭제').click(); ok('삭제를 취소하면 그대로', !db.deleted)
+  p.once('dialog', (d) => d.accept()); await button(p, '계정 삭제').click(); await p.locator('.account').waitFor({ state: 'detached' }); await p.keyboard.press('Escape')
+  ok('삭제하면 시작 화면', db.deleted && (await p.locator('.login').isVisible())); await one.c.close()
+})
+ok(`오류 없음 ${[...errs]}`, !errs.size)
+await b.close()

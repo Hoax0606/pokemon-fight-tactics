@@ -10,6 +10,8 @@ import { interest } from './game/economy'
 import { freeSpot } from './game/units'
 import { nextFoes, replay } from './game/match'
 import type { Player, Fight, Command, MatchState, Side, Star, TypeId, Unit } from './game/types'
+import { account, useAccount } from './account/useAccount'
+import type { AccountView } from './account/account'
 import { type Plans, type Settings, clearMatch, loadMatch, loadPlans, loadSettings, savePlans, saveSettings } from './save/save'
 import { Kbd, KeysContext } from './ui/Kbd'
 import { actionOf } from './ui/keys'
@@ -59,11 +61,22 @@ export function App() {
   const { view, dispatch, saveFailed } = useMatch()
   const { match } = view
   const [settings, setSettings] = useState(() => loadSettings())
+  const [plans, setPlans] = useState(() => loadPlans())
+  const user = useAccount((s) => {
+    setSettings((now) => ({ ...now, keys: s.keys }))
+    setPlans(s.plans)
+  })
   const [open, setOpen] = useState(false)
   const [boot, enter] = useCurtain(hasWebGL)
   const change = (s: Settings) => {
     setSettings(s)
     saveSettings(s)
+    if (s.keys !== settings.keys) account.changed()
+  }
+  const plan = (p: Plans) => {
+    setPlans(p)
+    savePlans(p)
+    account.changed()
   }
   // 튕기거나 새로고침했으면 로비를 거치지 않고 하던 판으로 돌아간다.
   const [rejoined, setRejoined] = useState(false)
@@ -94,7 +107,7 @@ export function App() {
       </main>
     )
   else if (boot === 'closed') screen = null
-  else if (!match) screen = <Start start={start} settings={() => setOpen(true)} />
+  else if (!match) screen = <Start user={user} start={start} settings={() => setOpen(true)} />
   else if (match.phase === 'over')
     screen = (
       <>
@@ -112,6 +125,8 @@ export function App() {
         dispatch={dispatch}
         settings={settings}
         onSettings={change}
+        plans={plans}
+        plan={plan}
         openSettings={() => setOpen(true)}
       />
     )
@@ -121,6 +136,7 @@ export function App() {
       {boot !== 'gone' && <Loading leaving={boot === 'leaving'} onReady={ready} />}
       {open && (
         <SettingsDialog
+          user={user}
           saveFailed={saveFailed}
           settings={settings}
           onChange={change}
@@ -161,10 +177,11 @@ function Backdrop({ quality }: { quality: Settings['quality'] }) {
   )
 }
 
-function Start({ start, settings }: { start: () => void; settings: () => void }) {
+function Start({ user, start, settings }: { user: AccountView; start: () => void; settings: () => void }) {
   const [saved] = useState(() => loadMatch())
   return (
     <Title
+      user={user}
       message={saved === 'broken' ? '저장된 판을 불러올 수 없습니다. 새 판을 시작해 주세요.' : null}
       onNew={start}
       onSettings={settings}
@@ -203,12 +220,14 @@ interface GameProps {
   dispatch: (a: Action) => void
   settings: Settings
   onSettings: (s: Settings) => void
+  plans: Plans
+  plan: (p: Plans) => void
   openSettings: () => void
   /** 튕겼다가 돌아온 판 */
   rejoined: boolean
 }
 
-function Game({ rejoined, match, view, saveFailed, dispatch, settings, onSettings, openSettings }: GameProps) {
+function Game({ rejoined, match, view, saveFailed, dispatch, settings, onSettings, plans, plan, openSettings }: GameProps) {
   const [curtain, lift] = useCurtain()
   const waiting = curtain === 'closed'
   const [drawn, setDrawn] = useState(false)
@@ -231,11 +250,6 @@ function Game({ rejoined, match, view, saveFailed, dispatch, settings, onSetting
   /** 방금 누른 것으로 닫힌 창. 같은 유닛을 다시 우클릭한 것이면 또 열지 않는다. */
   const closed = useRef<{ at: number; target: Target | null }>({ at: -1, target: null })
   const [planning, setPlanning] = useState(false)
-  const [plans, setPlans] = useState(() => loadPlans())
-  const plan = (p: Plans) => {
-    setPlans(p)
-    savePlans(p)
-  }
   /** 창을 닫으면 고른 것도 놓는다. 남겨 두면 보이지 않는 유닛이 E 로 팔린다. */
   const dismiss = () => {
     setInspecting(false)

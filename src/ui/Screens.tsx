@@ -1,3 +1,5 @@
+import type { AccountView } from '../account/account'
+import { AccountSettings } from './Login'
 import { TOOLS } from '../dev/tools'
 import { KeySettings } from './KeySettings'
 import { useEffect, useRef } from 'react'
@@ -41,6 +43,7 @@ export function ResultScreen({ players, onNew, onQuit }: { players: Player[]; on
 const QUALITY = { auto: '자동', high: '높음', low: '낮음' } as const
 
 interface SettingsProps {
+  user: AccountView
   saveFailed: boolean
   settings: Settings
   onChange: (s: Settings) => void
@@ -48,9 +51,10 @@ interface SettingsProps {
   onQuit?: () => void
 }
 
-export function SettingsDialog({ settings, saveFailed, onChange, onClose, onQuit }: SettingsProps) {
+export function SettingsDialog({ user, settings, saveFailed, onChange, onClose, onQuit }: SettingsProps) {
   return (
     <LobbyDialog title="설정" onClose={onClose}>
+      {user.state !== 'off' && user.state !== 'guest' && <AccountSettings view={user} />}
       <fieldset>
         <legend>화질</legend>
         <div>
