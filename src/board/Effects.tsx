@@ -6,7 +6,9 @@ import { unitDef } from '../data/units'
 import type { BattleEvent, TypeId } from '../game/types'
 import { TYPE_COLORS } from './art'
 import { type At, Particles, type ParticlesApi } from './Particles'
+import { HitNumbers, type HitNumbersApi } from './HitNumbers'
 import { evolveScene, levelScene, synergyScene } from './evolve'
+import { hitNumbers } from './hits'
 import type { UnitView } from './player'
 import { SkillFx, type SkillFxApi } from './SkillFx'
 import { windUp } from './skillScenes'
@@ -40,6 +42,7 @@ interface Props {
 export function Effects({ max, world, ref }: Props) {
   const particles = useRef<ParticlesApi>(null)
   const skills = useRef<SkillFxApi>(null)
+  const numbers = useRef<HitNumbersApi>(null)
   const flash = useRef<THREE.MeshBasicMaterial>(null)
   const shake = useRef(0)
   /** 번쩍임이 1초에 옅어지는 양 */
@@ -58,10 +61,12 @@ export function Effects({ max, world, ref }: Props) {
       if (queue.current.views !== views) {
         queue.current = { views, list: [] }
         skills.current!.clear()
+        numbers.current!.clear()
         flash.current!.opacity = shake.current = 0
       }
       const { list } = queue.current
       for (let i = list.length - 1; i >= 0; i--) if (list[i].tick <= tick) list.splice(i, 1)[0].run()
+      numbers.current!.show(hitNumbers(events), views)
       const p = particles.current!
       for (const e of events) {
         if (e.k === 'field') {
@@ -132,6 +137,7 @@ export function Effects({ max, world, ref }: Props) {
       </mesh>
       <SkillFx ref={skills} />
       <Particles ref={particles} max={max} />
+      <HitNumbers ref={numbers} />
     </>
   )
 }

@@ -30,7 +30,7 @@ function stressFight(): Fight {
       const target = (id + PER_SIDE) % (PER_SIDE * 2)
       if ((t + id * 3) % 15 === 0) {
         events.push({ t, k: 'attack', id, target, miss: false })
-        events.push({ t, k: 'hp', id: target, hp: 300 + ((t * 37 + id * 91) % 700), shield: 0, delta: -50, crit: false })
+        events.push({ t, k: 'hp', id: target, hp: 300 + ((t * 37 + id * 91) % 700), shield: 0, delta: -50, crit: false, by: { from: id, cause: 'attack', kind: 'physical', amount: 50 } })
       }
       if ((t + id * 7) % 60 === 0) events.push({ t, k: 'cast', id, targets: [0, 1, 2, 3, 4].map((n) => (id < PER_SIDE ? PER_SIDE : 0) + ((id + n) % PER_SIDE)) })
     }

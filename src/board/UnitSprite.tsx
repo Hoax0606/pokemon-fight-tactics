@@ -5,7 +5,7 @@ import { CONFIG } from '../data/config'
 import { unitDef } from '../data/units'
 import type { ItemId, Star } from '../game/types'
 import { skillOf } from '../game/units'
-import { BENCH_Z, sameSpot } from './coords'
+import { BENCH_STEP, BENCH_Z, sameSpot } from './coords'
 import { ART_SIZE, barArt, barScale, INK, LARGE, SMALL } from './healthBar'
 import { EVOLVE, type Look, evolveLook } from './evolve'
 import { type UnitView, sizeOf } from './player'
@@ -142,6 +142,7 @@ const FILL = { a: ['#3fcf5a', '#9af5a6'], b: ['#ef4a3c', '#ff9a8e'] }
 
 /**
  * 체력바. 카메라와 거리에 상관없이 화면 픽셀에 맞춰 그려 선이 번지지 않는다.
+ * 벤치에서는 싸우지 않으므로 든 아이템만 머리 위에 남긴다.
  * 세로줄은 체력 300마다 하나라 체력이 많을수록 촘촘하다. 양 끝 마개가 별을 나타낸다: 동 1성, 은 2성, 금 3성.
  */
 const barMaterial = (side: 'a' | 'b', star: Star, items: ItemId[]) =>
@@ -151,11 +152,11 @@ const barMaterial = (side: 'a' | 'b', star: Star, items: ItemId[]) =>
     depthWrite: false,
     uniforms: {
       uScreen: screen, uLarge: large, uScale: scale, uArt: { value: artOf(star, items) },
-      uHp: { value: 1 }, uShield: { value: 0 }, uMana: { value: 0 }, uMaxHp: { value: 1 },
+      uBench: { value: false }, uHp: { value: 1 }, uShield: { value: 0 }, uMana: { value: 0 }, uMaxHp: { value: 1 },
     },
     vertexShader: `
       uniform vec2 uScreen;
-      uniform bool uLarge;
+      uniform bool uLarge, uBench;
       uniform float uScale;
       varying vec2 vPx;
       void main() {
@@ -163,17 +164,19 @@ const barMaterial = (side: 'a' | 'b', star: Star, items: ItemId[]) =>
         vec2 mid = floor((at.xy / at.w * 0.5 + 0.5) * uScreen + 0.5);
         // 막대 몸통의 왼쪽 위가 (0, 0) 이고 아래로 갈수록 y 가 커진다.
         vPx = vec2(${pick((s) => s.area[0])}, ${pick((s) => s.area[1])}) + vec2(position.x + 0.5, 0.5 - position.y) * vec2(${pick((s) => s.area[2])}, ${pick((s) => s.area[3])});
-        vec2 px = mid + vec2(vPx.x - ${pick((s) => Math.floor(s.w / 2))}, ${pick((s) => s.rise)} - vPx.y) * uScale;
+        vec2 px = mid + vec2(vPx.x - ${pick((s) => Math.floor(s.w / 2))}, ${pick((s) => s.rise)} - (uBench ? ${pick((s) => s.h)} : 0.0) - vPx.y) * uScale;
         gl_Position = vec4(px / uScreen * 2.0 - 1.0, 0.0, 1.0);
       }`,
     fragmentShader: `
       varying vec2 vPx;
-      uniform bool uLarge;
+      uniform bool uLarge, uBench;
       uniform sampler2D uArt;
       uniform float uHp, uShield, uMana, uMaxHp;
       float near(float v) { return floor(v + 0.5); }
       void main() {
         vec2 p = floor(vPx);
+        // 막대 위 가운데는 아이템, 양옆은 별 마개다.
+        if (uBench && (p.y >= 0.0 || abs(p.x / ${pick((s) => s.w)} - 0.5) > 0.33)) discard;
         vec2 cell = p - vec2(${pick((s) => s.area[0])}, ${pick((s) => s.area[1])});
         vec4 c = texelFetch(uArt, ivec2(cell) + ivec2(0, uLarge ? ${SMALL.area[3]} : 0), 0);
         if (c.a < 0.5) {
@@ -321,6 +324,7 @@ export function UnitSprite({ view, now, selected = false, lit = false, onPointer
     i.visible = !!status
     if (status) i.material = statusMaterial(status)
     const u = bars.uniforms
+    u.uBench.value = !now && Math.abs(view.z) > BENCH_Z - BENCH_STEP / 2
     u.uMaxHp.value = view.maxHp
     u.uHp.value = view.hp / view.maxHp
     u.uShield.value = view.shield / view.maxHp
