@@ -4,13 +4,13 @@ export const VITAMINS: VitaminId[] = ['hp', 'atk', 'def', 'spAtk', 'spDef', 'atk
 
 /** atkSpeed는 비율, mana는 시작 기력이다. [임시] */
 export const VITAMIN_STATS: Record<VitaminId, number> = {
-  hp: 150,
+  hp: 120,
   atk: 10,
-  def: 20,
-  spAtk: 10,
-  spDef: 20,
-  atkSpeed: 0.1,
-  mana: 15,
+  def: 12,
+  spAtk: 20,
+  spDef: 65,
+  atkSpeed: 0.08,
+  mana: 20,
 }
 
 export const ITEM_NAMES: Record<VitaminId, string> = {

@@ -235,7 +235,11 @@ export class Sim {
     if (shield > 0) {
       dst.shield = 0
       this.emitHp(dst, 0)
-      this.addShield(src, shield, { from: src.id, cause: 'skill' })
+      // 새로 만든 보호막이 아니라서 연장전에도 줄이지 않는다.
+      if (src.alive) {
+        src.shield += shield
+        this.emitHp(src, 0, false, { from: src.id, cause: 'skill' }, 'shield', shield)
+      }
     }
     if (!dst.alive || this.has(dst, 'immune')) return
     this.addMod(src, key, { stat: 'atk', add: this.statOf(dst, 'atk') * ratio })
@@ -283,13 +287,28 @@ export class Sim {
     this.emit({ k: 'hp', id: f.id, hp: f.hp, shield: f.shield, delta, crit, by })
   }
 
+  /** 연장전에 들어간 뒤 몇 번째 1초인지. 연장전이 아니면 0 */
+  private get overtime(): number {
+    return this.tick < OVERTIME ? 0 : 1 + Math.floor((this.tick - OVERTIME) / CONFIG.tickRate)
+  }
+  private get frenzy(): number {
+    let grown = 1
+    for (let i = this.overtime; i > 0; i--) grown *= CONFIG.overtimeGrow
+    return grown
+  }
+  private get mending(): number {
+    return 1 - Math.min(CONFIG.overtimeHealCutMax, CONFIG.overtimeHealCut * this.overtime)
+  }
+
   addShield(dst: Fighter, amount: number, source: Source): void {
+    amount *= this.mending
     if (!dst.alive || amount <= 0) return
     dst.shield += amount
     this.emitHp(dst, 0, false, source, 'shield', amount)
   }
 
   heal(dst: Fighter, amount: number, source: Source): void {
+    amount *= this.mending
     this.eachSynergy(other(dst.side), (e, tier) => (amount *= e.foeHeal?.(this, tier, dst) ?? 1))
     const gained = Math.min(amount, dst.maxHp - dst.hp)
     if (!dst.alive || gained <= 0) return
@@ -308,7 +327,7 @@ export class Sim {
       return 0
     }
     // 반사 피해는 이미 연장전 배율이 들어간 값에서 나온다.
-    let amount = this.tick >= OVERTIME && kind !== 'reflect' ? raw * CONFIG.overtimeMult : raw
+    let amount = kind === 'reflect' ? raw : raw * this.frenzy
     if (src) this.eachEffect(src, (e, tier) => (amount *= e.damage?.(tier, dst) ?? 1))
     if (kind === 'physical') amount *= 100 / (100 + this.statOf(dst, 'def') * (1 - pierce))
     if (kind === 'special') amount *= 100 / (100 + this.statOf(dst, 'spDef') * (1 - pierce))
@@ -369,7 +388,7 @@ export class Sim {
     const slow = this.has(f, 'slow') ? f.statuses.slow!.power : 0
     let haste = 1
     this.eachEffect(f, (e, tier) => (haste += e.haste?.(tier, f) ?? 0))
-    const speed = this.statOf(f, 'atkSpeed') * haste * (1 - slow) * (this.tick >= OVERTIME ? CONFIG.overtimeMult : 1)
+    const speed = this.statOf(f, 'atkSpeed') * haste * (1 - slow) * this.frenzy
     return Math.max(1, Math.round(CONFIG.tickRate / Math.min(MAX_ATTACK_SPEED, speed)))
   }
 

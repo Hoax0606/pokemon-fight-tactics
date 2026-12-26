@@ -3,8 +3,8 @@ import type { UnitView } from './player'
 
 /** 야생은 이미 서 있고, 내 맵에서는 상대가, 상대 맵에서는 내가 볼에 들어갔다 나온다. */
 export type EntranceKind = 'wild' | 'home' | 'away'
-/** 볼에 넣기, 옮겨 가기, 볼에서 꺼내기, 시작 알림. back 은 상대 맵에서 돌아오기 */
-export type Stage = 'leave' | 'go' | 'arrive' | 'fight' | 'back'
+/** 볼에 넣기, 옮겨 가기, 볼에서 꺼내기, 마주 서서 기다리기, 시작 알림. back 은 상대 맵에서 돌아오기 */
+export type Stage = 'leave' | 'go' | 'arrive' | 'ready' | 'fight' | 'back'
 
 /** 누구 맵에서 싸우는지는 보이는 것만 다르다. 승부에는 영향이 없다. */
 export const entranceOf = ({ b, seed }: Fight, calm: boolean): EntranceKind => (b === null || calm ? 'wild' : seed % 2 ? 'away' : 'home')
@@ -14,6 +14,8 @@ const OUT = 0.9
 /** 여러 마리가 한꺼번에 움직이지 않게 두는 간격 */
 const GAP = 0.05
 const SKY = 9
+/** 다 나온 뒤 싸우기 전에 마주 서 있는 시간 */
+const READY = 1.5
 const clamp = (x: number) => Math.min(1, Math.max(0, x))
 
 function pose(v: UnitView, out: number, size: number, y: number, open: boolean): void {
@@ -52,9 +54,9 @@ export class Entering {
     const n = Math.max(1, this.movers.length)
     const out = 0.1 + outTime(n)
     this.steps =
-      kind === 'wild' ? [['fight', 0.8]]
-      : kind === 'home' ? [['arrive', out - 0.3], ['fight', 0.8]]
-      : [['leave', (n - 1) * GAP + IN], ['go', 0.5], ['arrive', out], ['fight', 0.6]]
+      kind === 'wild' ? [['ready', READY], ['fight', 0.8]]
+      : kind === 'home' ? [['arrive', out], ['ready', READY], ['fight', 0.8]]
+      : [['leave', (n - 1) * GAP + IN], ['go', 0.5], ['arrive', out], ['ready', READY], ['fight', 0.8]]
     this.left = this.steps.reduce((sum, [, s]) => sum + s, 0)
     this.pose()
   }
@@ -78,11 +80,10 @@ export class Entering {
 
   private pose(): void {
     const { stage, movers, foes, t } = this
-    if (this.done) for (const v of movers) pose(v, 1, 0, 0, false)
+    if (this.done || stage === 'ready' || stage === 'fight') for (const v of movers) pose(v, 1, 0, 0, false)
     else if (stage === 'leave') for (let i = 0; i < movers.length; i++) goIn(movers[i], t - i * GAP)
     else if (stage === 'go') for (const v of movers) pose(v, 0, 0, 0, false)
-    // 시작을 알리는 동안에도 마지막 볼은 마저 열린다.
-    else comeOutAll(movers, t - 0.1 + (stage === 'fight' ? (this.steps[this.at - 1]?.[1] ?? 0) : 0))
+    else comeOutAll(movers, t - 0.1)
     const hidden = stage === 'leave' || stage === 'go'
     if (movers !== foes) for (const v of foes) v.out = hidden ? 0 : 1
   }

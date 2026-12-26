@@ -1,8 +1,8 @@
 // 직접 해 보고 정한 화면: 야생 미리 보기, 상점 설명, 아이템 끌기와 분리기, 아이템 고르기, 레벨 업, 관전, 연장전
-import { menu, ok, open, shot } from './common.mjs'
+import { menu, ok, open, reconnect, shot } from './common.mjs'
 const { b, p, errs } = await open()
 const save = () => p.evaluate(() => JSON.parse(localStorage['pft:match']))
-const load = async (f) => { await p.evaluate(`{const s=JSON.parse(localStorage['pft:match']);(${f})(s);localStorage['pft:match']=JSON.stringify(s)}`); await p.reload(); await menu(p, '이어하기'); await p.waitForSelector('canvas'); await p.waitForTimeout(800) }
+const load = async (f) => { await p.evaluate(`{const s=JSON.parse(localStorage['pft:match']);(${f})(s);localStorage['pft:match']=JSON.stringify(s)}`); await p.reload(); await reconnect(p); await p.waitForSelector('canvas'); await p.waitForTimeout(800) }
 const step = async (n, f) => { try { await f() } catch (e) { ok(`${n}: ${e.message.split('\n')[0].slice(0, 120)}`, false) } }
 const HEAD = `const me=s.players[0];s.nextUid=5000;const ids=Object.keys(s.pool);const u=(uid,d,star,pos,items=[])=>({uid,defId:ids[d],star,items,pos});const B=(row,col)=>({zone:'board',row,col});const S=(slot)=>({zone:'bench',slot});`
 await menu(p, 'AI 대전'); await p.waitForSelector('canvas'); await p.waitForTimeout(800)
@@ -46,10 +46,10 @@ await step('상대 맵으로 가기', async () => {
 await load(`s=>{${HEAD}s.round=4;me.level=3;me.gold=49;me.streak=0;me.items=[];me.units=[0,1,2].map(i=>u(900+i,60,3,B(0,i*2)))}`)
 await step('승리 골드와 이자', async () => {
   const gold = async () => +(await p.locator('.gold > b').innerText())
-  await p.getByRole('button', { name: '전투 시작' }).click(); await p.locator('.toast', { hasText: '승리' }).waitFor({ timeout: 35000 }); const t = Date.now()
+  await p.getByRole('button', { name: '전투 시작' }).click(); await p.locator('.notice', { hasText: '승리' }).waitFor({ state: 'attached', timeout: 35000 }); const t = Date.now()
   ok('이기면 먼저 1골드', (await gold()) === 50 && (await p.locator('.battle-timer').count()) === 1); await shot(p, 'fb-win')
-  await p.locator('.timer').waitFor({ timeout: 6000 }); const text = await p.locator('.toast').innerText()
-  ok(`${Date.now() - t}ms 뒤 이자 5: ${text}`, text.includes('이자 5') && (await gold()) > 55 && Date.now() - t > 1200)
+  await p.locator('.timer').waitFor({ timeout: 6000 }); const seen = await p.locator('.toast').innerText()
+  ok(`${Date.now() - t}ms 뒤 이자가 들어오고 골드 알림은 없음`, seen === '' && (await gold()) > 55 && Date.now() - t > 1200)
 })
 await load(`s=>{${HEAD}s.round=6;me.items=[];me.offer=['hp','mana','def'];me.units=[u(900,0,2,B(0,3))]}`)
 await step('아이템 고르기', async () => { await shot(p, 'fb-offer'); await p.locator('.offer button').nth(1).click(); await p.waitForTimeout(100); ok('하나를 고름', (await save()).players[0].items.join() === 'mana' && !(await p.locator('.offer').count())); await p.getByRole('button', { name: '다음' }).click(); await p.locator('.timer').waitFor({ timeout: 3000 }) })
@@ -59,7 +59,10 @@ await step('관전과 연장전', async () => {
   ok('전투가 시작되면 내 전투', (await p.locator('.banner').innerText()).startsWith('나'))
   await p.locator('.players button:not([data-me="true"]):not([data-foe="true"])').first().click(); await p.waitForTimeout(500); await shot(p, 'fb-watch')
   ok('다른 사람의 전투를 봄: ' + (await p.locator('.banner').innerText()).replace(/\s+/g, ' '), !(await p.locator('.banner').innerText()).startsWith('나'))
-  await p.getByRole('button', { name: '내 보드로' }).click(); await p.locator('.meter-sides button').nth(1).click(); await p.waitForTimeout(2500)
+  const other = p.locator('.players button:not([data-me="true"]):not([data-foe="true"])').first(), banner = () => p.locator('.banner').innerText()
+  await p.keyboard.press('Space'); await p.waitForTimeout(180); await shot(p, 'fb-clouds'); await p.waitForTimeout(900); ok('스페이스로 내 맵에 돌아옴', (await banner()).startsWith('나')); await shot(p, 'fb-clouds-gone')
+  await other.click(); await p.waitForTimeout(80); await p.keyboard.press('Space'); await p.waitForTimeout(900); ok('옮기는 중에 스페이스를 눌러도 내 맵', (await banner()).startsWith('나') && (await p.locator('.clouds').getAttribute('data-shut')) === 'false')
+  await p.locator('.meter-sides button').nth(1).click(); await p.waitForTimeout(2500)
   await p.waitForFunction(() => +document.querySelectorAll('.meter-sides button b')[1]?.textContent.replace(/,/g, '') > 0, null, { timeout: 8000 }).catch(() => {})
   await p.mouse.move(901, 188); await p.waitForTimeout(100); ok('상대 받침대에 상대 이자 설명', /^(?!나).+ · 이자 \+\d/.test(await p.locator('.interest-tip').innerText().catch(() => ''))); await shot(p, 'fb-interest-foe'); await p.mouse.move(640, 60)
   ok('상대가 준 피해가 보임', +(await p.locator('.meter-sides button b').nth(1).innerText()).replace(/,/g, '') > 0 && (await p.locator('.meter li').count()) >= 3)

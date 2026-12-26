@@ -1,8 +1,8 @@
 // 검수에서 찾은 문제가 다시 생기지 않는지 본다.
-import { menu, ok, open, shot } from './common.mjs'
+import { menu, ok, open, reconnect, shot } from './common.mjs'
 const { b, p, errs } = await open()
 const save = () => p.evaluate(() => JSON.parse(localStorage['pft:match']))
-const load = async (f) => { await p.evaluate(`{const s=JSON.parse(localStorage['pft:match']);(${f})(s);localStorage['pft:match']=JSON.stringify(s)}`); await p.reload(); await menu(p, '이어하기'); await p.waitForSelector('canvas'); await p.waitForTimeout(700) }
+const load = async (f) => { await p.evaluate(`{const s=JSON.parse(localStorage['pft:match']);(${f})(s);localStorage['pft:match']=JSON.stringify(s)}`); await p.reload(); await reconnect(p); await p.waitForSelector('canvas'); await p.waitForTimeout(700) }
 const team = `s=>{const me=s.players[0];s.round=4;me.level=9;me.gold=50;me.items=['hp'];s.nextUid=5000;const ids=Object.keys(s.pool);const u=(uid,d,row,col,items=[])=>({uid,defId:ids[d],star:1,items,pos:{zone:'board',row,col}});me.units=[u(900,0,0,3,['hp+atk','def+def','mana']),u(901,2,1,2),u(902,4,1,3)];for(const q of s.players.slice(1))q.units=[0,1].map(i=>({...u(1000+q.id*9+i,2,0,2+i),star:2}))}`
 const step = async (n, f) => { try { await f() } catch (e) { ok(`${n}: ${e.message.split('\n')[0].slice(0, 90)}`, false) } }
 await menu(p, 'AI 대전'); await p.waitForSelector('canvas'); await p.waitForTimeout(400)
@@ -68,38 +68,81 @@ await step('낮은 화면', async () => {
 })
 await step('저장 막힘', async () => {
   await p.evaluate(() => { Storage.prototype.setItem = () => { throw new Error('막힘') } }); await p.locator('button.card:not(.empty)').first().click(); await p.waitForTimeout(150)
-  await p.getByRole('button', { name: '설정' }).click(); ok('저장이 막히면 나가기 전에 알림', await p.locator('dialog').getByText('이어할 수 없습니다').count()); await p.keyboard.press('Escape')
+  await p.getByRole('button', { name: '설정' }).click(); ok('저장이 막히면 나가기 전에 알림', await p.locator('dialog').getByText('다시 접속할 수 없습니다').count()); await p.keyboard.press('Escape')
 })
 await step('창 줄이기', async () => {
   const was = p.viewportSize()
   await p.setViewportSize({ width: 1920, height: 1080 }); await p.waitForTimeout(400)
   await p.setViewportSize({ width: 1280, height: 720 }); await p.waitForTimeout(400)
-  const right = await p.evaluate(() => Math.max(...[...document.querySelectorAll('.stage, .stage canvas, .panel')].map((e) => e.getBoundingClientRect().right)))
+  const right = await p.evaluate(() => Math.max(...[...document.querySelectorAll('.stage, .stage canvas:not(.clouds *), .panel')].map((e) => e.getBoundingClientRect().right)))
   ok(`창을 줄이면 화면이 따라옴 ${right}`, right <= 1280)
   await p.setViewportSize(was)
 })
 await step('그래픽 끊김', async () => { await p.evaluate(() => document.querySelector('canvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()); await p.waitForTimeout(300); ok('그래픽 끊김 안내', await p.getByText('그래픽 연결이 끊겼습니다').count()); ok('끊겨도 상점과 설정과 다시 불러오기를 누를 수 있음', await p.evaluate(() => ['.reroll', '.topbar [aria-label="설정"]', '.lost .btn'].every((q) => { const e = document.querySelector(q), r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) }))) })
-await step('새 게임 확인', async () => { await p.reload(); const r = (await save()).round; let asked = false; p.on('dialog', (d) => { asked = true; d.dismiss() }); await menu(p, 'AI 대전'); await p.waitForTimeout(300); ok('새 게임 전 확인, 저장 유지', asked && (await save()).round === r) })
-await step('파일 못 받음', async () => { await p.route('**/Board-*.js', (r) => r.abort()); await p.reload(); await menu(p, '이어하기'); await p.waitForTimeout(700); ok('보드 파일 실패 안내', await p.getByRole('button', { name: '다시 불러오기' }).count()) })
+await step('기권', async () => {
+  const c = await b.newContext(); const q = await c.newPage(); q.on('pageerror', (e) => errs.add(`PAGE ${e.message}`)); const saved = () => q.evaluate(() => !!localStorage['pft:match'])
+  await q.goto(process.env.URL); await menu(q, 'AI 대전'); let yes = false; q.on('dialog', (d) => (yes ? d.accept() : d.dismiss()))
+  const give = async () => { await q.getByRole('button', { name: '설정' }).click(); await q.getByRole('button', { name: '기권하고 나가기' }).click() }
+  await give(); ok('기권을 취소하면 판이 남음', (await saved()) && (await q.locator('.game').count()) === 1)
+  await q.keyboard.press('Escape'); await q.getByRole('button', { name: '전투 시작' }).click(); await q.getByRole('button', { name: /^전투 속도/ }).waitFor(); yes = true; await give(); await q.waitForSelector('.lobby'); await q.reload(); await q.waitForSelector('.lobby'); ok('전투 중에 기권해도 로비로 가고 다시 접속하지 않음', !(await saved())); await c.close()
+})
+await step('로딩 화면', async () => {
+  const boot = async (act) => {
+    const q = await b.newPage(); q.on('pageerror', (e) => errs.add(`PAGE ${e.message}`)); await q.route(/\/assets\/\d{4}.*\.png$/, act)
+    const t = Date.now(); await q.goto(process.env.URL, { waitUntil: 'commit' }); await q.waitForSelector('.boot'); const early = await q.locator('.lobby').count()
+    await q.waitForSelector('.lobby', { timeout: 20000 }); const secs = (Date.now() - t) / 1000
+    await q.waitForSelector('.boot', { state: 'detached' }); await q.close(); return { early, secs }
+  }
+  const [fine, broken, stuck] = await Promise.all([boot((r) => r.continue()), boot((r) => r.abort()), boot(() => {})])
+  ok(`로딩 화면이 먼저 나오고 로비로 넘어감 (${fine.secs.toFixed(1)}초)`, !fine.early && fine.secs < 6)
+  ok(`그림을 못 받아도 로비로 넘어감 (${broken.secs.toFixed(1)}초)`, !broken.early && broken.secs < 6)
+  ok(`그림이 멈춰도 15초 뒤 넘어감 (${stuck.secs.toFixed(1)}초)`, stuck.secs > 14 && stuck.secs < 18)
+})
+await step('판에 들어가는 화면', async () => {
+  const q = await b.newPage({ viewport: { width: 1280, height: 720 } }); q.on('pageerror', (e) => errs.add(`PAGE ${e.message}`)); await q.goto(process.env.URL); await q.waitForSelector('.boot', { state: 'detached' })
+  await q.locator('.play').click(); await q.getByRole('button', { name: 'AI 대전' }).click(); await q.waitForSelector('.versus')
+  const me = () => q.evaluate(() => JSON.stringify(JSON.parse(localStorage['pft:match']).players[0])); const before = await me()
+  ok('여덟 명이 나옴', (await q.locator('.versus li').count()) === 8 && (await q.locator('.versus .portrait').count()) === 8)
+  await q.waitForTimeout(1500); await q.keyboard.press('d'); await q.keyboard.press('f')
+  ok('로딩 중에는 단축키가 안 먹음', (await me()) === before && (await q.locator('.versus[data-leaving=false]').count()) === 1)
+  ok('내 준비가 끝남', (await q.locator('.versus [data-set=true]').count()) === 8)
+  await q.waitForSelector('.versus', { state: 'detached' }); const left = await q.locator('.progress').innerText()
+  ok(`준비 시간은 로딩이 끝난 뒤부터 (${left.replace(/\s+/g, ' ')})`, /\b(30|29)\b/.test(left)); await q.close()
+})
+await step('보드가 늦게 올 때', async () => {
+  // 15초 한도를 1.5초로 줄여서 본다.
+  const q = await b.newPage(); await q.addInitScript(() => { const wait = setTimeout; window.setTimeout = (f, ms, ...a) => wait(f, ms === 15000 ? 1500 : ms, ...a) })
+  let send; const held = new Promise((k) => (send = k)); await q.route('**/Board-*.js', async (r) => { await held; await r.continue() })
+  await q.goto(process.env.URL, { waitUntil: 'commit' }); await q.waitForSelector('.boot', { state: 'detached' }); await q.locator('.play').click(); await q.getByRole('button', { name: 'AI 대전' }).click()
+  await q.waitForSelector('.versus'); await q.waitForSelector('.versus', { state: 'detached', timeout: 8000 }); await q.waitForTimeout(1200)
+  ok('보드가 없으면 갇히지 않고, 준비 시간도 안 감', !(await q.locator('.progress').innerText()).includes('초'))
+  send(); await q.waitForSelector('canvas'); await q.waitForFunction(() => document.querySelector('.progress').innerText.includes('초'), null, { timeout: 5000 }); ok('보드가 오면 준비 시간 시작', true); await q.close()
+})
+await step('파일 못 받음', async () => { await p.route('**/Board-*.js', (r) => r.abort()); await p.reload(); await p.getByRole('button', { name: '다시 불러오기' }).waitFor({ timeout: 20000 }); ok('보드 파일 실패 안내', true)
+  // 저장이 따로인 새 창에서, 멈춘 판을 버리고 빠져나온다.
+  const c = await b.newContext(); const q = await c.newPage(); await q.goto(process.env.URL); await menu(q, 'AI 대전'); await q.route('**/Board-*.js', (r) => r.abort()); await q.reload()
+  let yes = false; q.on('dialog', (d) => (yes ? d.accept() : d.dismiss())); const give = q.getByRole('button', { name: '기권하고 처음 화면으로' }); const saved = () => q.evaluate(() => !!localStorage['pft:match'])
+  await give.click({ timeout: 20000 }); ok('멈춘 화면에서 기권을 취소하면 판이 남음', await saved()); yes = true; await give.click(); await q.waitForSelector('.lobby', { timeout: 20000 }); ok('멈춘 판을 버리고 로비로', !(await saved())); await c.close() })
 await step('로비 키보드', async () => {
   const q = await b.newPage({ viewport: { width: 1280, height: 720 } })
   await q.goto(process.env.URL); await q.waitForSelector('.lobby')
   const focus = () => q.evaluate(() => document.activeElement.innerText)
-  ok('로비에서 플레이에 초점', (await focus()).startsWith('플레이'))
-  await q.keyboard.press('Enter'); await q.waitForSelector('.pick')
-  ok('모드는 세 개', (await q.locator('.pick li b').allInnerTexts()).join() === 'AI 대전,일반전,랭크전')
-  ok('게임 선택에서 AI 대전에 초점', (await focus()).startsWith('AI 대전'))
-  ok('준비 중 모드는 못 누름', (await q.locator('.pick li button:disabled').count()) === 2)
+  ok('처음에는 초점 테두리가 없음', (await q.locator(':focus-visible').count()) === 0); await q.keyboard.press('Tab')
+  ok('Tab 을 누르면 플레이부터', (await focus()).startsWith('플레이'))
+  await q.keyboard.press('Enter'); await q.waitForSelector('.modes')
+  ok('모드는 세 개', (await q.locator('.modes h2').allInnerTexts()).join() === 'AI 대전,일반전,랭크전')
+  ok('게임 선택에서 AI 대전에 초점', (await focus()) === '시작')
+  ok('준비 중 모드는 못 누름', (await q.locator('.modes button:disabled').count()) === 2)
   await q.mouse.click(5, 300); await q.keyboard.press('Escape')
   ok('Esc 로 로비에 돌아와 플레이에 초점', (await focus()).startsWith('플레이'))
   await q.keyboard.press('Enter'); await q.getByRole('button', { name: '뒤로' }).click(); ok('뒤로 단추로 로비에 돌아옴', await q.locator('.lobby').isVisible())
-  await q.locator('.play').click(); await q.waitForSelector('.pick'); await q.keyboard.press('Enter'); await q.waitForSelector('.shop'); ok('Enter 로 AI 대전 시작', true)
+  await q.locator('.play').click(); await q.waitForSelector('.modes'); await q.keyboard.press('Enter'); await q.waitForSelector('.shop'); ok('Enter 로 AI 대전 시작', true)
   await q.close()
 })
-const lobby = async (o, before = () => {}, quiet = false) => {
+const lobby = async (o, before = () => {}, quiet = false, query = '') => {
   const c = await b.newContext(o); const q = await c.newPage()
   if (!quiet) { q.on('pageerror', (e) => errs.add(`PAGE ${e.message}`)); q.on('console', (m) => m.type() === 'error' && errs.add(m.text().slice(0, 300))) }
-  await before(q); await q.goto(process.env.URL); await q.waitForTimeout(1500); return q
+  await before(q); await q.goto(process.env.URL + query); await q.waitForSelector('.lobby'); await q.waitForSelector('.boot', { state: 'detached' }); await q.waitForTimeout(500); return q
 }
 await step('로비 배경이 깨져도 메뉴 유지', async () => {
   const q = await lobby({}, (q) => q.addInitScript(() => { delete CanvasRenderingContext2D.prototype.putImageData }), true)
@@ -137,86 +180,103 @@ await step('로비 해상도 상한 (배율이 안 떨어질 때)', async () => 
   await q.context().close()
 })
 await step('로비 크기', async () => {
-  const q = await lobby({ viewport: { width: 1280, height: 720 } })
+  const q = await lobby({ viewport: { width: 1280, height: 720 } }, () => {}, false, '?friends=1')
   // 도트 하나가 화면에서 몇 px 인가
   const dot = async (width, height) => { await q.setViewportSize({ width, height }); await q.waitForTimeout(250); return q.evaluate(() => { const c = document.querySelector('.town canvas'); return (c.getBoundingClientRect().width / c.width) * c.getContext('2d').getTransform().a }) }
+  const box = (sel) => q.evaluate((sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round) }, sel)
+  const at = async (name, sel, want) => { const got = await box(sel); ok(`시안 자리: ${name} ${got}`, got.every((v, i) => Math.abs(v - want[i]) <= 1)) }
+  await at('로고', '.lobby h1 img', [14, 10, 348, 84]); await at('플레이', '.play', [888, 550, 372, 124]); await at('친구 창', '.friends', [1032, 74, 232, 212]); await at('상점', '.lobby nav button', [938, 14, 94, 48])
+  await q.locator('.play').click(); await at('첫 카드', '.modes li', [196, 148, 280, 404]); await at('시작', '.start-match', [212, 468, 248, 64]); await q.keyboard.press('Escape')
+  await q.locator('.pass-card').click(); await at('첫 보상', '.rewards li', [40, 200, 140, 196]); await at('받기', '.rewards .claim', [510, 340, 112, 44]); await at('주간 임무', '.missions', [40, 416, 1200, 244]); await q.keyboard.press('Escape')
+  await q.getByRole('button', { name: '설정' }).click(); await at('설정 창', '.settings', [410, 168, 460, 314]); await at('닫기', '.settings .close', [816, 178, 44, 44]); await q.keyboard.press('Escape')
   const sizes = []; for (const h of [720, 800, 880, 960, 1040, 1080]) sizes.push(await dot(Math.round((h * 16) / 9), h))
   ok(`창을 키우면 마을이 조금씩 커짐 ${sizes.map((d) => d.toFixed(2))}`, sizes.every((d, i) => !i || (d > sizes[i - 1] && d - sizes[i - 1] < 0.3)))
-  for (const [w, h] of [[1600, 900], [1100, 620], [1024, 576], [960, 540]]) {
-    const d = await dot(w, h) // 빨간 지붕 집의 오른쪽 끝은 640×360 도트 화면에서 x 458 이다.
-    ok(`${w}x${h} 친구 창과 플레이가 집을 안 가림`, await q.evaluate((house) => ['.friends', '.play'].every((x) => document.querySelector(x).getBoundingClientRect().left >= house), w / 2 + (458 - 320) * d))
-  }
-  for (const [w, h] of [[1280, 720], [1440, 810], [1780, 960], [1920, 1080], [2560, 1440]]) {
-    await dot(w, h)
-    const part = await q.evaluate(() => ['.friends', '.main'].map((x) => +(document.querySelector(x).getBoundingClientRect().width / innerWidth).toFixed(3)))
-    ok(`${w}x${h} 친구 창과 큰 단추가 화면 폭의 20% 이하 ${part}`, part.every((v) => v <= 0.2))
-    ok(`${w}x${h} 친구 추가가 한 줄`, await q.evaluate(() => { const b = document.querySelector('.friends button'), r = document.createRange(); r.selectNodeContents(b); return new Set([...r.getClientRects()].map((c) => c.top)).size === 1 }))
-  }
-  const panel = async (w, h) => { await dot(w, h); return q.evaluate(() => document.querySelector('.friends').getBoundingClientRect().width) }
-  ok('2560 모니터에서 전체 화면을 켜고 꺼도 창 크기가 같음', (await panel(2560, 1290)) === (await panel(2560, 1440)))
-  for (const [w, h] of [[1280, 720], [960, 540], [390, 700]]) {
-    await dot(w, h)
-    ok(`${w}x${h} 큰 단추의 글자가 한 줄이고 안 넘침`, await q.evaluate(() => { const b = document.querySelector('.main'), t = b.querySelector('small').getBoundingClientRect(); return t.height < 30 && b.scrollWidth <= b.clientWidth && b.scrollHeight <= b.clientHeight && t.bottom <= b.getBoundingClientRect().bottom - 6 }))
-  }
-  for (const [w, h] of [[2560, 1440], [1920, 950], [1600, 900], [1280, 720], [1100, 620], [960, 540], [1093, 500]]) {
-    const d = await dot(w, h) // 파란 지붕 집의 굴뚝 꼭대기는 640×360 도트 화면에서 y 47 이다.
-    ok(`${w}x${h} 로고가 집을 안 가림`, await q.evaluate((house) => { const i = document.querySelector('.title h1 img'); const r = i?.getBoundingClientRect(); return !!r && i.naturalWidth > 0 && r.top >= 0 && r.height >= 40 && r.bottom <= house }, h / 2 + (47 - 180) * d))
+  for (const [w, h] of [[1920, 1080], [1785, 968], [1600, 900], [1280, 720], [1100, 620], [960, 540], [2560, 1440], [1280, 1000]]) {
+    const d = await dot(w, h) // 빨간 지붕 집의 오른쪽 끝은 640×360 도트 화면에서 x 482, 파란 지붕 집의 굴뚝 꼭대기는 y 69, 연구소의 바닥은 y 228 이다.
+    ok(`${w}x${h} 로고의 도트와 마을의 도트가 같은 크기`, Math.abs((await box('.lobby h1 img'))[2] / 174 - d) < 0.02)
+    const part = (await box('.play'))[2] / w; ok(`${w}x${h} 플레이가 너무 크지 않음 ${part.toFixed(3)}`, part <= (w >= 1600 ? 0.24 : 0.3))
+    ok(`${w}x${h} 친구 창, 플레이, 로고가 집을 안 가림`, await q.evaluate(([x, y, lab]) => { const r = (s) => document.querySelector(s).getBoundingClientRect(); return r('.friends').left >= x && r('.play').top >= lab && r('.lobby h1 img').bottom <= y }, [w / 2 + (482 - 320) * d, h / 2 + (69 - 180) * d, h / 2 + (228 - 180) * d]))
   }
   const big = await dot(2560, 1440); ok(`큰 창에서도 도트가 3px 를 안 넘음 ${big}`, big <= 3.001)
   await q.context().close()
 })
-await step('게임 선택 카드 크기', async () => {
-  const q = await lobby({ viewport: { width: 1280, height: 720 } })
-  await q.locator('.play').click()
-  for (const [width, height] of [[1280, 720], [1440, 810], [1780, 960], [1920, 1080], [2560, 1440]]) {
-    await q.setViewportSize({ width, height }); await q.waitForTimeout(150)
-    const [w, h, fits] = await q.evaluate(() => { const r = [...document.querySelectorAll('.pick li button')].map((x) => x.getBoundingClientRect()); return [(r[2].right - r[0].left) / innerWidth, r[0].height / innerHeight, [...document.querySelectorAll('.pick li button')].every((x) => x.scrollHeight <= x.clientHeight)] })
-    ok(`${width}x${height} 카드 셋이 폭 60%, 높이 50% 이하이고 안 넘침 ${w.toFixed(2)},${h.toFixed(2)}`, w <= 0.6 && h <= 0.5 && fits)
-  }
-  await q.context().close()
-})
-await step('로비 확대', async () => {
-  const saved = await p.evaluate(() => localStorage['pft:match'])
-  const long = saved.replace(/"round":\d+/, '"round":999')
-  for (const [width, height] of [[960, 540], [1280, 720], [1920, 1080]]) {
-    const q = await lobby({ viewport: { width, height } }, (q) => q.addInitScript((m) => localStorage.setItem('pft:match', m), long))
-    ok(`${width}x${height} 라운드 숫자가 길어도 이어하기가 안 넘침`, await q.evaluate(() => { const b = document.querySelector('.resume'), t = b?.querySelector('small'); return !!t && t.textContent.startsWith('999') && t.getBoundingClientRect().height < 30 && b.scrollWidth <= b.clientWidth && b.scrollHeight <= b.clientHeight }))
-    await q.context().close()
-  }
-  for (const [width, height] of [[640, 360], [853, 480], [960, 540], [1024, 640], [1024, 576], [1093, 500], [1280, 1000]]) {
-    // 이어하기까지 있어 창이 가장 높은 때를 본다.
-    const q = await lobby({ viewport: { width, height } }, (q) => q.addInitScript((m) => localStorage.setItem('pft:match', m), saved))
+await step('로비 창이 안 겹침', async () => {
+  for (const [width, height] of [[640, 360], [960, 540], [1024, 640], [1093, 500], [1280, 720], [1280, 1000], [2560, 1080]]) {
+    const q = await lobby({ viewport: { width, height } }, () => {}, false, '?friends=1')
+    // 1280×720 의 0.75 배보다 작은 창은 스크롤한다. 그래도 겹치거나 닿을 수 없는 것은 없어야 한다.
     const clean = (boxes) => q.evaluate((boxes) => {
       const r = (e) => e.getBoundingClientRect()
-      const hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
-      const all = [...document.querySelectorAll(boxes)]
-      return all.length > 2 && all.every((a, i) => r(a).left >= 0 && r(a).right <= innerWidth && a.scrollWidth <= a.clientWidth && a.scrollHeight <= a.clientHeight && all.every((b, j) => i === j || !hit(r(a), r(b))))
+      const hit = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5
+      const all = [...document.querySelectorAll(boxes)], m = document.querySelector('.title'); m.scrollTo(0, 0)
+      return all.length > 2 && all.every((a, i) => r(a).left >= 0 && r(a).top >= 0 && r(a).right <= m.scrollWidth + 0.5 && r(a).bottom <= m.scrollHeight + 0.5 && all.every((b, j) => i === j || !hit(r(a), r(b))))
     }, boxes)
-    ok(`${width}x${height} 로비 창이 안 잘리고 안 겹침`, (await q.locator('.resume').count()) && (await clean('.title h1, .lobby-top button, .friends, .lobby button, .title > footer')))
-    if (width > 480) ok(`${width}x${height} 로고와 설정이 한 줄`, await q.evaluate(() => { const [a, b] = ['.title h1 img', '.lobby-top button'].map((x) => document.querySelector(x).getBoundingClientRect()); return b.height < 60 && a.right < b.left && a.top < b.bottom && b.top < a.bottom }))
-    await q.locator('.play').click()
-    ok(`${width}x${height} 게임 선택 카드가 안 잘리고 안 겹침`, await clean('.pick h1, .pick header button, .pick li button'))
-    const last = q.locator('.pick li button').last(); await last.scrollIntoViewIfNeeded()
-    ok(`${width}x${height} 마지막 카드까지 볼 수 있음`, await last.evaluate((e) => { const c = e.getBoundingClientRect(), f = document.querySelector('.title > footer').getBoundingClientRect(); return c.bottom <= innerHeight + 1 && (c.bottom <= f.top || f.bottom <= c.top) }))
+    await q.locator('.more').click()
+    ok(`${width}x${height} 로비 창이 안 잘리고 안 겹침`, await clean('.lobby h1, .lobby nav button, .friends, .play, .pass-card, .hud > footer'))
+    ok(`${width}x${height} 스크롤은 창이 작을 때만`, await q.evaluate(() => { const m = document.querySelector('.title'); return m.scrollWidth > m.clientWidth === innerWidth < 960 && m.scrollHeight > m.clientHeight === innerHeight < 540 }))
+    await q.locator('.play').click(); ok(`${width}x${height} 게임 선택 카드가 안 잘리고 안 겹침`, await clean('.page h1, .page header button, .modes li, .hud > footer')); await q.keyboard.press('Escape')
+    await q.locator('.pass-card').click(); ok(`${width}x${height} 패스 화면이 안 잘리고 안 겹침`, await clean('.page h1, .page header button, .pass-level, .rewards li, .missions, .hud > footer'))
     await q.context().close()
   }
 })
-await step('로비에서 하던 판', async () => {
-  const saved = await p.evaluate(() => localStorage['pft:match'])
-  const q = await lobby({}, (q) => q.addInitScript((m) => localStorage.setItem('pft:match', m), saved))
-  const focus = () => q.evaluate(() => document.activeElement.className)
-  ok('하던 판이 있으면 이어하기에 초점', (await focus()).includes('resume'))
-  await q.locator('.play').focus(); await q.keyboard.down('Enter'); await q.waitForSelector('.pick')
-  let asked = false; q.on('dialog', (d) => { asked = true; d.dismiss() })
+await step('단추 끝을 눌러도 눌림', async () => {
+  const q = await lobby({ viewport: { width: 1280, height: 720 } })
+  const edge = async (sel, to) => { for (const side of ['위', '아래']) { await q.mouse.move(640, 400); const r = await q.locator(sel).boundingBox(); await q.mouse.move(r.x + r.width / 2, side === '위' ? r.y + 1 : r.y + r.height - 1); await q.waitForTimeout(80); await q.mouse.down(); await q.waitForTimeout(80); await q.mouse.up(); await q.waitForTimeout(150); const hit = await q.locator(to).count(); ok(`${sel} ${side}쪽 끝`, hit); if (hit && to !== '.versus') await q.keyboard.press('Escape'); await q.waitForTimeout(50) } }
+  await edge('.play', '.modes'); await edge('.pass-card', '.rewards'); await edge('.lobby nav button:last-child', '.settings')
+  await q.locator('.play').click(); const r = await q.locator('.start-match').boundingBox(); await q.mouse.move(r.x + 100, r.y + 1); await q.mouse.down(); await q.waitForTimeout(80); await q.mouse.up(); await q.waitForTimeout(300); ok('시작 위쪽 끝', (await q.locator('.modes').count()) === 0)
+  await q.context().close()
+})
+await step('낮은 창의 설정과 제작자', async () => {
+  const q = await lobby({ viewport: { width: 640, height: 360 } })
+  for (const name of ['제작자', '설정']) { await q.getByRole('button', { name }).click(); ok(`${name} 창이 화면 안에 다 들어옴`, await q.evaluate(() => { const r = document.querySelector('.settings .px').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight })); await q.keyboard.press('Escape') }
+  await q.context().close()
+})
+await step('친구 창', async () => {
+  const q = await lobby({}, () => {}, false, '?friends=1'); const more = q.locator('.friends .more')
+  ok('접으면 접속한 친구만', (await q.locator('.friends li').count()) === 3); ok('접어도 상태를 글자로 알림', (await q.locator('.friends li').first().textContent()).includes('접속 중'))
+  await more.click(); ok('펼치면 모두', (await q.locator('.friends li').count()) === 5 && (await more.innerText()) === '오프라인 접기' && (await more.getAttribute('aria-expanded')) === 'true')
+  await q.evaluate(() => { const u = document.querySelector('.friends ul'); for (let i = 0; i < 30; i++) u.append(u.firstChild.cloneNode(true)); u.querySelector('b').textContent = '아주아주아주아주긴닉네임입니다' })
+  ok('친구가 많으면 목록만 스크롤되고 플레이에 안 닿음', await q.evaluate(() => { const u = document.querySelector('.friends ul'); return u.scrollHeight > u.clientHeight && document.querySelector('.friends').getBoundingClientRect().bottom < document.querySelector('.play').getBoundingClientRect().top }))
+  ok('긴 이름은 한 줄로 줄임', await q.evaluate(() => { const b = document.querySelector('.friends b'); return b.scrollWidth > b.clientWidth && b.clientHeight <= 24 })); await q.context().close()
+  const r = await lobby({}); ok('진짜 친구 목록은 비어 있음', (await r.locator('.friends').innerText()).includes('아직 친구가')); await r.context().close()
+})
+await step('재접속', async () => {
+  const c = await b.newContext(); await c.addInitScript((m) => localStorage.setItem('pft:match', m), await p.evaluate(() => localStorage['pft:match'])); const q = await c.newPage()
+  let lobbies = 0; await q.exposeFunction('sawLobby', () => lobbies++); await q.addInitScript(() => new MutationObserver(() => document.querySelector('.lobby') && sawLobby()).observe(document, { childList: true, subtree: true }))
+  await q.goto(process.env.URL); await q.waitForSelector('.versus'); ok('다시 접속한다고 알림', (await q.locator('.versus h1').innerText()).includes('다시 접속')); await reconnect(q); ok('로비를 거치지 않고 하던 판으로', lobbies === 0 && (await q.locator('.shop').count()) === 1); await c.close()
+})
+await step('눌러 끌기', async () => {
+  // 누르자마자 떼면 그 자리에서 놓은 것이다. 뗀 뒤에 마우스를 움직여도 따라오지 않는다.
+  const q = await lobby({}); await menu(q, 'AI 대전'); await q.waitForSelector('canvas'); await q.waitForTimeout(900)
+  const [x, y] = [381, 515]; await q.mouse.move(x, y); await q.waitForTimeout(100)
+  await q.evaluate(([x, y]) => { const c = document.elementFromPoint(x, y); for (const [t, buttons] of [['pointerdown', 1], ['pointerup', 0]]) c.dispatchEvent(new PointerEvent(t, { bubbles: true, clientX: x, clientY: y, button: 0, buttons, pointerId: 1 })) }, [x, y])
+  await q.waitForTimeout(150); await q.mouse.move(560, 420, { steps: 5 }); await q.waitForTimeout(100)
+  ok('짧게 눌렀다 떼면 마우스를 따라오지 않음', !(await q.locator('.sell-zone').isVisible()))
+  await q.mouse.click(1000, 90); await q.mouse.move(x, y); await q.mouse.down(); await q.mouse.move(560, 420, { steps: 5 }); await q.waitForTimeout(100)
+  ok('누른 채로 끌면 따라옴', await q.locator('.sell-zone').isVisible())
+  // 창 밖에서 떼어 뗀 것을 못 들은 경우
+  await q.evaluate(() => window.dispatchEvent(new PointerEvent('pointermove', { clientX: 640, clientY: 650, buttons: 0 }))); await q.waitForTimeout(100)
+  ok('뗀 것을 놓치면 팔지 않고 제자리로', !(await q.locator('.sell-zone').isVisible()) && JSON.parse(await q.evaluate(() => localStorage['pft:match'])).players[0].units[0]?.pos.zone === 'bench')
+  await q.mouse.up(); await q.mouse.move(x, y); await q.mouse.down(); await q.mouse.move(560, 420, { steps: 5 }); await q.mouse.move(625, 400, { steps: 3 }); await q.mouse.up(); await q.waitForTimeout(150)
+  ok('떼는 순간 그 칸에 놓임', !(await q.locator('.sell-zone').isVisible()) && JSON.parse(await q.evaluate(() => localStorage['pft:match'])).players[0].units[0].pos.zone === 'board')
+  await q.context().close()
+})
+await step('로비 초점', async () => {
+  const q = await lobby({}); const focus = () => q.evaluate(() => document.activeElement.className)
+  await q.locator('.play').focus(); await q.keyboard.down('Enter'); await q.waitForSelector('.modes')
   await q.keyboard.down('Enter'); await q.waitForTimeout(200); await q.keyboard.up('Enter')
-  ok('Enter 를 누르고 있어도 한 화면만 넘어감', !asked && (await q.locator('.pick').isVisible()))
+  ok('Enter 를 누르고 있어도 한 화면만 넘어감', await q.locator('.modes').isVisible())
   await q.keyboard.press('Escape'); ok('돌아오면 누르던 플레이에 초점', (await focus()).includes('play'))
-  await q.getByRole('button', { name: '설정' }).click(); ok('설정 제목은 제목 글꼴', await q.locator('.settings h2').evaluate((e) => getComputedStyle(e).fontFamily.includes('Galmuri11')))
+  await q.getByRole('button', { name: '설정' }).focus(); await q.keyboard.press('Enter'); await q.waitForSelector('.settings')
+  ok('키보드로 연 창의 닫기에 초점 테두리가 보임', await q.evaluate(() => { const e = document.activeElement; return e.matches('.settings .close') && getComputedStyle(e).outlineStyle === 'solid' }))
+  await q.keyboard.press('Escape'); ok('닫으면 설정 단추로 초점이 돌아옴', (await q.evaluate(() => document.activeElement.innerText)) === '설정'); await q.waitForSelector('.settings', { state: 'detached' }); await q.keyboard.press('Enter')
+  ok('설정 제목은 제목 글꼴', await q.locator('.settings h2').evaluate((e) => getComputedStyle(e).fontFamily.includes('Galmuri11')))
+  await q.keyboard.press('Escape'); await q.locator('.pass-card').focus(); await q.keyboard.press('Enter'); await q.waitForSelector('.rewards'); ok('패스에서는 뒤로에 초점', (await q.evaluate(() => document.activeElement.innerText)) === '뒤로')
+  await q.keyboard.press('Escape'); ok('돌아오면 패스 카드에 초점', (await focus()).includes('pass-card'))
   await q.context().close()
 })
 await step('로비 안내', async () => {
   const q = await lobby({}, (q) => q.addInitScript(() => localStorage.setItem('pft:match', 'x')))
-  ok('깨진 저장 안내', (await q.locator('.lobby p').innerText()).includes('불러올 수 없')); await q.context().close()
+  ok('깨진 저장 안내', (await q.locator('.lobby > p').innerText()).includes('불러올 수 없')); await q.context().close()
 })
 const odd = [...errs].filter((e) => !/Failed to load|ERR_FAILED|dynamically imported|Context Lost/.test(e))
 ok(`오류 없음 ${odd}`, !odd.length)

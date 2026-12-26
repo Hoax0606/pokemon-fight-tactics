@@ -31,11 +31,6 @@ export function textureOf(dex: string): Texture {
   return texture
 }
 
-/** 상대 유닛이 늦게 나타나지 않게 나머지 그림을 브라우저에 받아 둔다. */
-export function warmUp() {
-  for (const url of Object.values(SHEET_URLS)) void fetch(url, { priority: 'low' }).then((r) => r.blob()).catch(() => {})
-}
-
 /** 장마다 크기가 달라 꼭짓점을 직접 옮기는 판 */
 export function cellGeometry(): BufferGeometry {
   const geometry = new PlaneGeometry(1, 1)

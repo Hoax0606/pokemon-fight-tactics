@@ -27,8 +27,8 @@ export const SKILLS: Record<string, Skill> = {
   },
   cacturne: {
     name: '바늘미사일', mana: 60,
-    text: '물리 피해 {p45}짜리 바늘 5발. 대상이 쓰러지면 남은 바늘은 다음 적에게',
-    steps: [{ aim: 'target', physical: 45, volley: 5 }],
+    text: '물리 피해 {p40}짜리 바늘 5발. 대상이 쓰러지면 남은 바늘은 다음 적에게',
+    steps: [{ aim: 'target', physical: 40, volley: 5 }],
   },
   bellossom: {
     name: '기가드레인', mana: 70,
@@ -107,8 +107,8 @@ export const SKILLS: Record<string, Skill> = {
   },
   chatot: {
     name: '수다', mana: 80,
-    text: '대상과 주변 1칸의 적에게 특수 피해 {s80}, 1초 기절',
-    steps: [{ aim: 'splash', special: 80, status: { name: 'stun', secs: 1 } }],
+    text: '대상과 주변 1칸의 적에게 특수 피해 {s110}, 1초 기절',
+    steps: [{ aim: 'splash', special: 110, status: { name: 'stun', secs: 1 } }],
   },
   'porygon-z': {
     name: '트라이어택', mana: 70,
@@ -129,7 +129,7 @@ export const SKILLS: Record<string, Skill> = {
     steps: [{ aim: 'self', shield: 230 }, { aim: 'around', status: { name: 'slow', secs: 3, power: 0.2 } }],
   },
   venomoth: {
-    name: '수면가루', mana: 90,
+    name: '수면가루', mana: 75,
     text: '대상과 주변 1칸의 적에게 특수 피해 {s90}, 1.5초 기절',
     steps: [{ aim: 'splash', special: 90, status: { name: 'stun', secs: 1.5 } }],
   },
@@ -149,7 +149,7 @@ export const SKILLS: Record<string, Skill> = {
     steps: [{ aim: 'target', physical: 120 }, { aim: 'self', shield: 170 }],
   },
   seismitoad: {
-    name: '지진', mana: 90,
+    name: '지진', mana: 70,
     text: '주변 2칸의 적에게 물리 피해 {p155}, 0.5초 기절',
     steps: [{ aim: 'around', n: 2, physical: 155, status: { name: 'stun', secs: 0.5 } }],
   },
@@ -170,8 +170,8 @@ export const SKILLS: Record<string, Skill> = {
   },
   palkia: {
     name: '공간절단', mana: 120,
-    text: '적이 가장 많은 가로 2줄에 특수 피해 {s280}, 1초 기절',
-    steps: [{ aim: 'rows', special: 280, status: { name: 'stun', secs: 1 } }],
+    text: '적이 가장 많은 가로 2줄에 특수 피해 {s250}, 1초 기절',
+    steps: [{ aim: 'rows', special: 250, status: { name: 'stun', secs: 1 } }],
   },
   jynx: {
     name: '악마의키스', mana: 100,
@@ -180,8 +180,8 @@ export const SKILLS: Record<string, Skill> = {
   },
   blastoise: {
     name: '껍질에숨기', mana: 80,
-    text: '자신에게 {s300} 보호막, 4초간 방어 +30',
-    steps: [{ aim: 'self', shield: 300, mods: [{ stat: 'def', add: 30, secs: 4 }] }],
+    text: '자신에게 {s270} 보호막, 4초간 방어 +30',
+    steps: [{ aim: 'self', shield: 270, mods: [{ stat: 'def', add: 30, secs: 4 }] }],
   },
   pelipper: {
     name: '순풍', mana: 60,
@@ -195,9 +195,9 @@ export const SKILLS: Record<string, Skill> = {
   },
   armarouge: {
     name: '아머캐논', mana: 70,
-    text: '대상에게 특수 피해 {s240}. 4초간 자신의 방어 · 특수방어 -10',
+    text: '대상에게 특수 피해 {s210}. 4초간 자신의 방어 · 특수방어 -10',
     steps: [
-      { aim: 'target', special: 240 },
+      { aim: 'target', special: 210 },
       { aim: 'self', mods: [{ stat: 'def', add: -10, secs: 4 }, { stat: 'spDef', add: -10, secs: 4 }] },
     ],
   },
@@ -231,10 +231,10 @@ export const SKILLS: Record<string, Skill> = {
   },
   scovillain: {
     name: '하바네로엑기스', mana: 80,
-    text: '대상과 주변 1칸의 적에게 특수 피해 {s140}, 3초 화상, 5초간 방어 · 특수방어 -30',
+    text: '대상과 주변 1칸의 적에게 특수 피해 {s190}, 3초 화상, 5초간 방어 · 특수방어 -20',
     steps: [{
-      aim: 'splash', special: 140, status: { name: 'burn', secs: 3 },
-      mods: [{ stat: 'def', add: -30, secs: 5 }, { stat: 'spDef', add: -30, secs: 5 }],
+      aim: 'splash', special: 190, status: { name: 'burn', secs: 3 },
+      mods: [{ stat: 'def', add: -20, secs: 5 }, { stat: 'spDef', add: -20, secs: 5 }],
     }],
   },
   incineroar: {
@@ -255,8 +255,8 @@ export const SKILLS: Record<string, Skill> = {
   },
   slowbro: {
     name: '게으름피우기', mana: 70,
-    text: '3초에 걸쳐 자신의 체력 {s380} 회복',
-    steps: [{ aim: 'self', heal: 380 / 3, repeat: { times: 3, secs: 1 } }],
+    text: '3초에 걸쳐 자신의 체력 {s300} 회복',
+    steps: [{ aim: 'self', heal: 300 / 3, repeat: { times: 3, secs: 1 } }],
   },
   venusaur: {
     name: '씨뿌리기', mana: 70,
@@ -274,8 +274,8 @@ export const SKILLS: Record<string, Skill> = {
   },
   sylveon: {
     name: '희망사항', mana: 80,
-    text: '2초 뒤 가장 다친 아군 3마리의 체력 {s195} 회복',
-    steps: [{ aim: 'lowAllies', n: 3, heal: 195, delay: 2, late: true }],
+    text: '2초 뒤 가장 다친 아군 3마리의 체력 {s150} 회복, {s70} 보호막',
+    steps: [{ aim: 'lowAllies', n: 3, heal: 150, shield: 70, delay: 2, late: true }],
   },
   mimikyu: {
     name: '치근거리기', mana: 70,
@@ -309,8 +309,8 @@ export const SKILLS: Record<string, Skill> = {
   },
   scrafty: {
     name: '탁쳐서떨구기', mana: 70,
-    text: '대상에게 물리 피해 {p120}, 기력 20 깎음. 자신에게 {s160} 보호막',
-    steps: [{ aim: 'target', physical: 120, mana: -20 }, { aim: 'self', shield: 160 }],
+    text: '대상에게 물리 피해 {p120}, 기력 20 깎음. 자신에게 {s130} 보호막',
+    steps: [{ aim: 'target', physical: 120, mana: -20 }, { aim: 'self', shield: 130 }],
   },
   pachirisu: {
     name: '날따름', mana: 70,
@@ -319,15 +319,15 @@ export const SKILLS: Record<string, Skill> = {
   },
   dhelmise: {
     name: '앵커샷', mana: 80,
-    text: '4칸 안의 가장 먼 적을 앞으로 끌어와 물리 피해 {p170}, 1초 기절',
-    steps: [{ aim: 'hook', n: 4, move: 'pull', physical: 170, status: { name: 'stun', secs: 1 } }],
+    text: '4칸 안의 가장 먼 적을 앞으로 끌어와 물리 피해 {p220}, 1초 기절',
+    steps: [{ aim: 'hook', n: 4, move: 'pull', physical: 220, status: { name: 'stun', secs: 1 } }],
   },
   dragonite: {
     name: '역린', mana: 100,
-    text: '3초간 날뛰며 0.5초마다 옆 칸의 적에게 물리 피해 {p125}. 그동안 상태이상 면역, 끝나면 자신이 1초 기절',
+    text: '3초간 날뛰며 0.5초마다 옆 칸의 적에게 물리 피해 {p150}. 그동안 상태이상 면역, 끝나면 자신이 1초 기절',
     steps: [
       { aim: 'self', status: { name: 'immune', secs: 3 }, busy: 3, lock: 3 },
-      { aim: 'anyNear', move: 'leap', physical: 125, repeat: { times: 6, secs: 0.5 }, perSecond: true, late: true, whileAlive: true },
+      { aim: 'anyNear', move: 'leap', physical: 150, repeat: { times: 6, secs: 0.5 }, perSecond: true, late: true, whileAlive: true },
       { aim: 'self', status: { name: 'stun', secs: 1 }, delay: 3 },
     ],
   },

@@ -18,7 +18,6 @@ import { Effects, type EffectsApi } from './Effects'
 import { Field } from './Field'
 import { Interest, type InterestProps } from './Interest'
 import { AutoScale, QUALITY, pixelRatio } from './quality'
-import { warmUp } from './sprites'
 import { WIND } from './skillScenes'
 import { CAMERA_TILT, UnitSprite, calm } from './UnitSprite'
 
@@ -67,6 +66,8 @@ export interface BoardProps {
   /** 보드 옆 받침대로 보여 줄 이자 */
   interest?: InterestProps
   onDone: () => void
+  /** 첫 장면을 그렸다. */
+  onDrawn?: () => void
   /** 양옆에서 패널이 가리는 폭(px) */
   side?: number
 }
@@ -138,19 +139,13 @@ function follow(tip: HTMLElement, view: UnitView, camera: THREE.Camera, size: { 
 }
 const TIP_GAP = 44
 
-interface Drag {
-  uid: number
-  x: number
-  y: number
-}
-
 type IdleProps = Omit<BoardProps, 'speed' | 'quality' | 'onDone' | 'onLog' | 'onResult' | 'onStage' | 'entrance' | 'abroad' | 'interest' | 'side' | 'own' | 'pad'> & { side: number; pad: Pad }
 
 function Idle({ units, foes = NONE, room, fight, selected, onMove, onSelect, onHover, onDrag, onDropOut, tip, pointed, side, pad, returned }: IdleProps) {
   const { camera, gl, size } = useThree()
   const shown = useMemo(() => units.filter((u) => !fight || u.pos.zone === 'bench'), [units, fight])
   const views = useMemo(() => new Map([...shown.map((u) => [u.uid, viewOfUnit(u)] as const), ...foes.map((u) => [u.uid, viewOfFoe(u)] as const)]), [shown, foes])
-  const [drag, setDrag] = useState<Drag | null>(null)
+  const release = useRef<(() => void) | null>(null)
   const placement = useRef<PlacementApi>(null)
   const latest = useRef({ views, shown, fight, onMove, onSelect, onDrag, onDropOut })
   latest.current = { views, shown, fight, onMove, onSelect, onDrag, onDropOut }
@@ -166,8 +161,13 @@ function Idle({ units, foes = NONE, room, fight, selected, onMove, onSelect, onH
     if (tip?.current && view) follow(tip.current, view, camera, size, side, pad)
   })
 
-  useEffect(() => {
-    if (!drag) return
+  useEffect(() => () => release.current?.(), [])
+  // 누르는 순간에 바로 듣는다. 그린 뒤에 들으면 그 사이에 뗀 것을 놓쳐 유닛이 마우스에 붙는다.
+  const grab = (uid: number) => (e: ThreeEvent<PointerEvent>) => {
+    if (e.button !== 0) return
+    e.stopPropagation()
+    release.current?.()
+    const start = { x: e.clientX, y: e.clientY }
     const ray = new THREE.Raycaster()
     const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
     const hit = new THREE.Vector3()
@@ -182,54 +182,47 @@ function Idle({ units, foes = NONE, room, fight, selected, onMove, onSelect, onH
       return inside && ray.ray.intersectPlane(ground, hit) ? hit : null
     }
     const reset = () => {
-      const unit = latest.current.shown.find((u) => u.uid === drag.uid)
-      const view = latest.current.views.get(drag.uid)
+      const unit = latest.current.shown.find((u) => u.uid === uid)
+      const view = latest.current.views.get(uid)
       if (unit && view) Object.assign(view, posToWorld(unit.pos))
     }
     const move = (e: PointerEvent) => {
-      if (!moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) {
+      // 창 밖에서 떼면 pointerup 이 오지 않는다. 어디에 놓았는지 모르므로 제자리로 돌린다.
+      if (!(e.buttons & 1)) return cancel()
+      if (!moved && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 6) {
         moved = true
-        latest.current.onDrag?.(drag.uid)
+        latest.current.onDrag?.(uid)
       }
       const p = at(e)
-      const view = latest.current.views.get(drag.uid)
+      const view = latest.current.views.get(uid)
       if (!moved || !p || !view || !latest.current.onMove) return
       Object.assign(view, { x: p.x, z: p.z })
       const to = worldToPos(p.x, p.z)
-      const unit = latest.current.shown.find((u) => u.uid === drag.uid)
+      const unit = latest.current.shown.find((u) => u.uid === uid)
       placement.current?.show(to?.zone === 'board' && unit ? { r: ROWS / 2 + to.row, c: to.col } : null, unit ? unitStats(unit).range : 0)
     }
     const up = (e: PointerEvent) => {
       const { shown, onMove, onSelect, onDropOut } = latest.current
       const p = at(e)
       const to = p && worldToPos(p.x, p.z)
-      const unit = shown.find((u) => u.uid === drag.uid)
-      reset()
-      if (!moved) onSelect({ on: 'unit', id: drag.uid })
-      else if (onDropOut?.(drag.uid, e.clientX, e.clientY)) setDrag(null)
-      else if (to && unit && onMove && !samePos(unit.pos, to)) onMove(drag.uid, to)
-      setDrag(null)
+      const unit = shown.find((u) => u.uid === uid)
+      cancel()
+      if (!moved) onSelect({ on: 'unit', id: uid })
+      else if (!onDropOut?.(uid, e.clientX, e.clientY) && to && unit && onMove && !samePos(unit.pos, to)) onMove(uid, to)
     }
-    const cancel = () => {
-      reset()
-      setDrag(null)
-    }
+    const cancel = () => release.current?.()
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', up)
     window.addEventListener('pointercancel', cancel)
-    return () => {
+    release.current = () => {
+      release.current = null
+      reset()
       placement.current?.show(null, 0)
       latest.current.onDrag?.(null)
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)
       window.removeEventListener('pointercancel', cancel)
     }
-  }, [drag, camera, gl])
-
-  const grab = (uid: number) => (e: ThreeEvent<PointerEvent>) => {
-    if (e.button !== 0) return
-    e.stopPropagation()
-    setDrag({ uid, x: e.clientX, y: e.clientY })
   }
   return (
     <>
@@ -350,12 +343,11 @@ function Resolution({ quality, onChange }: { quality: Settings['quality']; onCha
   return null
 }
 
-export default function Board({ fight, own = fight, speed, quality, onDone, onResult, entrance, onStage, abroad = false, interest, side = 236, pad = NO_PAD, onLog, ...rest }: BoardProps) {
+export default function Board({ fight, own = fight, speed, quality, onDone, onDrawn, onResult, entrance, onStage, abroad = false, interest, side = 236, pad = NO_PAD, onLog, ...rest }: BoardProps) {
   const [dpr, setDpr] = useState(1)
   const world = useRef<THREE.Group>(null)
   const effects = useRef<EffectsApi>(null)
   const [lost, setLost] = useState(false)
-  useEffect(warmUp, [])
   return (
     <>
       <Canvas
@@ -366,6 +358,8 @@ export default function Board({ fight, own = fight, speed, quality, onDone, onRe
         onCreated={({ gl }) => {
           gl.domElement.addEventListener('webglcontextlost', () => setLost(true))
           gl.domElement.addEventListener('webglcontextrestored', () => setLost(false))
+          // 첫 장면에서 셰이더를 만드느라 멈칫한다. 그것까지 끝난 뒤에 알린다.
+          requestAnimationFrame(() => requestAnimationFrame(() => onDrawn?.()))
         }}
       >
         <FitCamera side={side} pad={pad} />

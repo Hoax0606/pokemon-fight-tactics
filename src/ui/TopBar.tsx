@@ -111,6 +111,8 @@ function Track({ match }: { match: MatchState }) {
 
 interface Props {
   match: MatchState
+  /** 로딩 화면이 가리고 있거나 보드가 아직 없다. 준비 시간은 그 뒤부터 센다. */
+  waiting: boolean
   log: BattleLog | null
   speed: 1 | 2
   onSpeed: () => void
@@ -119,7 +121,7 @@ interface Props {
   onSettings: () => void
 }
 
-export function TopBar({ match, log, speed, onSpeed, onBegin, onNext, onSettings }: Props) {
+export function TopBar({ match, waiting, log, speed, onSpeed, onBegin, onNext, onSettings }: Props) {
   const { round, phase } = match
   const kind = roundKind(round)
   const { stage, step } = stageOf(round)
@@ -130,7 +132,7 @@ export function TopBar({ match, log, speed, onSpeed, onBegin, onNext, onSettings
           {stage}-{step}
         </p>
         <Track key={`stage${stage}`} match={match} />
-        {phase === 'battle' ? <BattleClock log={log} /> : kind !== 'item' && <Countdown key={round} onZero={onBegin} />}
+        {phase === 'battle' ? <BattleClock log={log} /> : kind !== 'item' && !waiting && <Countdown key={round} onZero={onBegin} />}
       </div>
       <div className="action">
         {phase === 'battle' ? (

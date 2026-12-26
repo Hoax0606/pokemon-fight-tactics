@@ -1,20 +1,11 @@
-import { useEffect, useRef } from 'react'
 import license from '../assets/types/LICENSE?raw'
 import { CREDITS } from '../data/credits'
 import { unitDef } from '../data/units'
-import { PixelIcon } from './PixelIcon'
+import { LobbyDialog } from './LobbyDialog'
 
 export function Credits({ onClose }: { onClose: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => ref.current?.showModal(), [])
   return (
-    <dialog ref={ref} className="settings credits" onClose={onClose} aria-labelledby="credits-title">
-      <header>
-        <h2 id="credits-title">그림 제작자</h2>
-        <button className="btn square" onClick={() => ref.current?.close()} aria-label="닫기">
-          <PixelIcon name="close" />
-        </button>
-      </header>
+    <LobbyDialog title="그림 제작자" className="credits" onClose={onClose}>
       <p>
         포켓몬 그림은{' '}
         <a href="https://sprites.pmdcollab.org/" target="_blank" rel="noreferrer">
@@ -60,6 +51,6 @@ export function Credits({ onClose }: { onClose: () => void }) {
           ))}
         </tbody>
       </table>
-    </dialog>
+    </LobbyDialog>
   )
 }

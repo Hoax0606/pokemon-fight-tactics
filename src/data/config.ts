@@ -41,7 +41,7 @@ export const CONFIG = {
   /** 별 1, 2, 3에 들어간 마릿수 */
   starCopies: [1, 3, 9],
   /** 반복 주기별 패배 피해. 0은 처음 야생 3라운드, 마지막 값이 상한이다. [임시] */
-  lossBase: [0, 2, 3, 4, 5, 6, 8],
+  lossBase: [0, 2, 3, 4, 4, 5, 7],
 
   starMult: 1.8, // [임시]
   /** 코스트별 3성 배율. 모으기 어려운 4 · 5코스트는 훨씬 세다. [임시] */
@@ -55,9 +55,12 @@ export const CONFIG = {
   moveTicks: 15, // [임시]
   /** 기술로 날아가거나 끌려가는 시간 */
   skillMoveTicks: 8, // [임시]
-  battleSeconds: 30, // [임시]
-  overtimeSeconds: 15, // [임시]
-  overtimeMult: 2, // [임시]
+  /** 연장전은 롤토체스와 같다 (2026-12-26 확인). 1초마다 피해와 공격 속도는 곱으로 늘고, 회복과 보호막은 줄어든다. */
+  battleSeconds: 30,
+  overtimeSeconds: 15,
+  overtimeGrow: 1.1,
+  overtimeHealCut: 0.1,
+  overtimeHealCutMax: 0.7,
   prepSeconds: 30, // [임시]
   /** 야생을 이기면 하나는 반드시 나오고, 이 확률로 하나 더 나온다. [임시] */
   dropSecondChance: 0.2,

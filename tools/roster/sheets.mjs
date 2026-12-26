@@ -5,20 +5,19 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { chromium } from 'playwright-core'
 
 const at = (path) => new URL(path, import.meta.url)
-const anim = (name, w, h, frames) => [name, { file: `${name}-Anim.png`, w, h, frames }]
-// 상점에 없고 야생으로만 나온다.
-const RATTATA = {
-  names: ['꼬렛'],
-  mons: [{
-    name: '꼬렛', folder: '0019', by: [['CHUNSOFT', 'Unspecified']],
-    anims: Object.fromEntries([anim('Idle', 32, 32, 8), anim('Walk', 48, 40, 7), anim('Attack', 64, 72, 10), anim('Hurt', 56, 56, 2)]),
-  }],
+const ANIMS = ['Idle', 'Walk', 'Attack', 'Hurt']
+// 상점에 없고 야생으로만 나온다. src/data/units.ts 의 WILDS 와 맞춘다.
+const WILDS = { 꼬렛: '0019', 구구: '0016', 깨비드릴조: '0022', 레트라: '0020', 골뱃: '0042', 딱구리: '0076', 피죤투: '0018', 갸라도스: '0130' }
+const people = new Map((await readFile(at('sprites/credit_names.txt'), 'utf8')).split('\n').map((l) => l.split('\t')).map(([name, id]) => [id, name]))
+/** 지금 쓰는 그림(wanted)을 그린 사람과 이용 조건 */
+async function drawnBy(path, wanted) {
+  const rows = (await readFile(at(`sprites/${path}`), 'utf8')).split('\n').map((l) => l.split('\t'))
+  return rows.filter(([, , state, , what]) => state === 'CUR' && wanted.some((w) => what.split(',').includes(w))).map(([, id, , license]) => [people.get(id) || id.replace(/<@!?(\d+)>/, 'Discord $1'), license])
 }
-const lines = [...JSON.parse(await readFile(at('season1.json'), 'utf8')), RATTATA]
+const lines = [...JSON.parse(await readFile(at('season1.json'), 'utf8')), ...(await Promise.all(Object.entries(WILDS).map(wildLine)))]
 // 원거리 포켓몬은 공격할 때 앞으로 뛰어나가지 않게 그림을 제자리로 당긴다. 사거리를 바꾸면 다시 실행한다.
 const units = await readFile(at('../../src/data/units.ts'), 'utf8')
 const far = new Set([...units.matchAll(/'([^']+)', 'far'/g)].flatMap((m) => m[1].split(' ').map((form) => form.split(':')[1])))
-const ANIMS = ['Idle', 'Walk', 'Attack', 'Hurt']
 
 /** 장마다 끝나는 시각(1/60초). 다른 동작의 복사본이면 원래 동작의 것을 읽는다. */
 function ends(xml, name) {
@@ -27,6 +26,17 @@ function ends(xml, name) {
   if (copy) return ends(xml, copy[1])
   let sum = 0
   return [...block.matchAll(/<Duration>(\d+)<\/Duration>/g)].map((m) => (sum += +m[1]))
+}
+
+/** 그림의 크기와 제작자를 받아 둔 폴더에서 읽는다. */
+async function wildLine([name, folder]) {
+  const xml = await readFile(at(`sprites/${folder}/AnimData.xml`), 'utf8')
+  const size = (block, tag) => Number(block.match(new RegExp(`<${tag}>(\\d+)<`))[1])
+  const anims = Object.fromEntries(ANIMS.map((anim) => {
+    const block = xml.match(/<Anim>[\s\S]*?<\/Anim>/g).find((b) => b.includes(`<Name>${anim}</Name>`))
+    return [anim, { file: `${anim}-Anim.png`, w: size(block, 'FrameWidth'), h: size(block, 'FrameHeight'), frames: ends(xml, anim).length }]
+  }))
+  return { names: [name], mons: [{ name, folder, anims, by: await drawnBy(`${folder}/credits.txt`, ANIMS) }] }
 }
 
 /** 브라우저 안에서 돈다. 방향마다 한 줄로 늘어놓고 빈 테두리를 잘라, 키 큰 줄부터 빈 곳에 채운다. */
@@ -113,8 +123,8 @@ async function packFaces({ list, cols, side }) {
 /** 이자 받침대에 올리는 나옹 금 조각상. 정면으로 선 첫 장의 색만 금빛으로 바꾼다. 이마의 금화가 가장 밝다. */
 async function statue(src) {
   const GOLD = {
-    '0,0,0': '4a2a0a', '119,63,0': '7a4610', '167,95,31': '9a5c12', '183,135,39': 'b87a1c', '215,191,103': 'd99a26', '255,247,159': 'f7c440', '255,255,255': 'ffe9a0',
-    '255,247,0': 'fffbe0', '223,183,0': 'ffe88a', '231,63,103': 'a8641a', '255,143,175': 'c8841d', '255,151,71': 'e0a030', '223,119,31': 'a8641a',
+    '0,0,0': '6b3d08', '119,63,0': 'a5650f', '167,95,31': 'c98412', '183,135,39': 'e09c18', '215,191,103': 'f7bd2a', '255,247,159': 'ffdc4a', '255,255,255': 'fff3b0',
+    '255,247,0': 'fffde8', '223,183,0': 'fff0a0', '231,63,103': 'cf8a1a', '255,143,175': 'e8a820', '255,151,71': 'f7c038', '223,119,31': 'cf8a1a',
   }
   const out = new OffscreenCanvas(20, 20)
   const ctx = out.getContext('2d')
@@ -129,13 +139,6 @@ async function statue(src) {
   ctx.putImageData(image, 0, 0)
   const bytes = new Uint8Array(await (await out.convertToBlob({ type: 'image/png' })).arrayBuffer())
   return btoa(Array.from(bytes, (c) => String.fromCharCode(c)).join(''))
-}
-
-/** 지금 초상화(Normal)를 그린 사람과 이용 조건 */
-const people = new Map((await readFile(at('sprites/credit_names.txt'), 'utf8')).split('\n').map((l) => l.split('\t')).map(([name, id]) => [id, name]))
-async function faceBy(folder) {
-  const rows = (await readFile(at(`sprites/${folder}/portrait-credits.txt`), 'utf8')).split('\n').map((l) => l.split('\t'))
-  return rows.filter(([, , state, , what]) => state === 'CUR' && what.split(',').includes('Normal')).map(([, id, , license]) => [people.get(id) || id.replace(/<@!?(\d+)>/, 'Discord $1'), license])
 }
 
 const browser = await chromium.launch({ channel: 'chrome' })
@@ -164,7 +167,7 @@ const folders = Object.fromEntries(mons.map((m) => [m.folder.replace('/', '-'), 
 const faces = await Promise.all(Object.keys(folders).sort().map(async (id) => `data:image/png;base64,${await readFile(at(`sprites/${folders[id]}/portrait.png`), 'base64')}`))
 await writeFile(at('../../src/assets/sprites/faces.png'), Buffer.from(await page.evaluate(packFaces, { list: faces, cols: 12, side: 40 }), 'base64'))
 await writeFile(at('../../src/assets/sprites/statue.png'), Buffer.from(await page.evaluate(statue, `data:image/png;base64,${await readFile(at('sprites/0052/Idle-Anim.png'), 'base64')}`), 'base64'))
-for (const m of mons) m.by = [...m.by, ...(await faceBy(m.folder))]
+for (const m of mons) m.by = [...m.by, ...(await drawnBy(`${m.folder}/portrait-credits.txt`, ['Normal']))]
 await browser.close()
 // 게임 안 제작자 화면에 쓰는 자료
 const names = [...new Set(lines.map((l) => l.names.at(-1)))]

@@ -7,9 +7,11 @@ import type { BattleLog } from './game/battleLog'
 import { interest } from './game/economy'
 import { replay } from './game/match'
 import type { Player, Fight, Command, MatchState, Side, Star, Unit } from './game/types'
-import { type Settings, loadMatch, loadSettings, saveSettings } from './save/save'
+import { type Settings, clearMatch, loadMatch, loadSettings, saveSettings } from './save/save'
 import { Items, Offer, REMOVER } from './ui/Items'
 import { LevelUp } from './ui/LevelUp'
+import { Loading } from './ui/Loading'
+import { MatchLoading } from './ui/MatchLoading'
 import { Meter } from './ui/Meter'
 import { Players, nameOf } from './ui/Players'
 import { InterestTip } from './ui/InterestTip'
@@ -18,13 +20,14 @@ import { Shop } from './ui/Shop'
 import { Synergies } from './ui/Synergies'
 import { Title } from './ui/Title'
 import { Trip } from './ui/Trip'
+import { Clouds } from './ui/Clouds'
 import { TopBar } from './ui/TopBar'
 import { type Entry, type Target, UnitInfo, UnitList, same, useLog } from './ui/UnitInfo'
+import { useCurtain } from './ui/useCurtain'
 import { type Action, type MatchView, useMatch } from './useMatch'
 
-// 3D는 커서 따로 받는다. 시작 화면을 먼저 보여 주고 그동안 미리 받는다.
-const loadBoard = () => import('./board/Board')
-const Board = lazy(loadBoard)
+// 3D는 커서 따로 받는다. 로딩 화면(preload.ts)에서 미리 받아 둔다.
+const Board = lazy(() => import('./board/Board'))
 
 const hasWebGL = (() => {
   try {
@@ -35,21 +38,46 @@ const hasWebGL = (() => {
 })()
 const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0]
 
+/** 로비의 배율. --town 은 마을(StartTown)과 로고, --zoom 은 단추와 창이다. 1280×720 이 1 이다.
+    단추와 창까지 마을만큼 키우면 너무 커 보여서, 아주 큰 창에서만 1.5 배로 키운다. */
+const fitZoom = () => {
+  const town = Math.floor(Math.min(1.5, Math.max(0.75, Math.min(innerWidth / 1280, innerHeight / 720))) * 1e4) / 1e4
+  const { style } = document.documentElement
+  style.setProperty('--town', `${town}`)
+  style.setProperty('--zoom', `${innerWidth >= 2400 && innerHeight >= 1200 ? 1.5 : Math.min(1, town)}`)
+}
+fitZoom()
+addEventListener('resize', fitZoom)
+
 export function App() {
   const { view, dispatch, saveFailed } = useMatch()
   const { match } = view
   const [settings, setSettings] = useState(() => loadSettings())
   const [open, setOpen] = useState(false)
-  useEffect(() => void loadBoard().catch(() => {}), []) // 실패는 보드를 열 때 Recover가 알린다.
+  const [boot, enter] = useCurtain(hasWebGL)
   const change = (s: Settings) => {
     setSettings(s)
     saveSettings(s)
   }
+  // 튕기거나 새로고침했으면 로비를 거치지 않고 하던 판으로 돌아간다.
+  const [rejoined, setRejoined] = useState(false)
+  const ready = () => {
+    const saved = loadMatch()
+    if (typeof saved === 'object') {
+      setRejoined(true)
+      dispatch({ t: 'load', match: saved })
+    }
+    enter()
+  }
   const quit = () => {
     setOpen(false)
+    clearMatch()
     dispatch({ t: 'quit' })
   }
-  const start = () => dispatch({ t: 'new', seed: newSeed() })
+  const start = () => {
+    setRejoined(false)
+    dispatch({ t: 'new', seed: newSeed() })
+  }
 
   let screen
   if (!hasWebGL)
@@ -59,7 +87,8 @@ export function App() {
         <p>브라우저 설정에서 하드웨어 가속을 켜거나 최신 Chrome, Edge, Firefox, Safari로 열어 주세요.</p>
       </main>
     )
-  else if (!match) screen = <Start start={start} load={(m) => dispatch({ t: 'load', match: m })} settings={() => setOpen(true)} />
+  else if (boot === 'closed') screen = null
+  else if (!match) screen = <Start start={start} settings={() => setOpen(true)} />
   else if (match.phase === 'over')
     screen = (
       <>
@@ -70,6 +99,7 @@ export function App() {
   else
     screen = (
       <Game
+        rejoined={rejoined}
         match={match}
         view={view}
         saveFailed={saveFailed}
@@ -82,6 +112,7 @@ export function App() {
   return (
     <>
       {screen}
+      {boot !== 'gone' && <Loading leaving={boot === 'leaving'} onReady={ready} />}
       {open && (
         <SettingsDialog
           saveFailed={saveFailed}
@@ -124,23 +155,23 @@ function Backdrop({ quality }: { quality: Settings['quality'] }) {
   )
 }
 
-function Start({ start, load, settings }: { start: () => void; load: (m: MatchState) => void; settings: () => void }) {
+function Start({ start, settings }: { start: () => void; settings: () => void }) {
   const [saved] = useState(() => loadMatch())
   return (
     <Title
-      savedRound={typeof saved === 'object' ? saved.round : null}
       message={saved === 'broken' ? '저장된 판을 불러올 수 없습니다. 새 판을 시작해 주세요.' : null}
-      onNew={() => {
-        const lose = typeof saved === 'object'
-        if (!lose || confirm(`${saved.round}라운드까지 진행한 판이 지워집니다. 새 게임을 시작할까요?`)) start()
-      }}
-      onLoad={() => typeof saved === 'object' && load(saved)}
+      onNew={start}
       onSettings={settings}
     />
   )
 }
 
-/** 결과와 거절 이유를 3초 동안 보여 준다. */
+/** 보드가 금방 그려져도 누구와 싸우는지 볼 시간(ms)과, 보드를 기다리는 한도 */
+const [MEET, GIVE_UP] = [2800, 15_000]
+/** 구름이 화면을 다 덮는 시간(ms). styles.css 의 .clouds 와 맞춘다. */
+const CLOUDS = 360
+
+/** 거절한 이유를 3초 동안 보여 준다. 결과는 화면 읽는 도구에만 알린다. */
 function Toast({ view }: { view: MatchView }) {
   const [hidden, setHidden] = useState<MatchView | null>(null)
   useEffect(() => {
@@ -148,9 +179,14 @@ function Toast({ view }: { view: MatchView }) {
     return () => clearTimeout(id)
   }, [view])
   return (
-    <p className="toast" data-failed={!!view.error} role="status">
-      {hidden !== view && (view.error ?? view.notice)}
-    </p>
+    <>
+      <p className="toast" data-failed={!!view.error} role="status">
+        {hidden !== view && view.error}
+      </p>
+      <p className="sr notice" role="status">
+        {view.notice}
+      </p>
+    </>
   )
 }
 
@@ -162,9 +198,22 @@ interface GameProps {
   settings: Settings
   onSettings: (s: Settings) => void
   openSettings: () => void
+  /** 튕겼다가 돌아온 판 */
+  rejoined: boolean
 }
 
-function Game({ match, view, saveFailed, dispatch, settings, onSettings, openSettings }: GameProps) {
+function Game({ rejoined, match, view, saveFailed, dispatch, settings, onSettings, openSettings }: GameProps) {
+  const [curtain, lift] = useCurtain()
+  const waiting = curtain === 'closed'
+  const [drawn, setDrawn] = useState(false)
+  const [met, setMet] = useState(false)
+  useEffect(() => {
+    const ids = [setTimeout(setMet, MEET, true), setTimeout(lift, GIVE_UP)]
+    return () => ids.forEach(clearTimeout)
+  }, [lift])
+  useEffect(() => {
+    if (drawn && met) lift()
+  }, [drawn, met, lift])
   const [selected, setSelected] = useState<Target | null>(null)
   const [hovered, setHovered] = useState<Target | null>(null)
   const [dragging, setDragging] = useState<number | null>(null)
@@ -181,6 +230,30 @@ function Game({ match, view, saveFailed, dispatch, settings, onSettings, openSet
     setRound(match.round)
     setViewing(0)
   }
+  // 다른 맵으로 옮겨 보는 동안 구름이 화면을 덮는다.
+  const [cloudy, setCloudy] = useState(false)
+  const flight = useRef(0)
+  const visit = (id: number) => {
+    if (id === viewing && !cloudy) return
+    clearTimeout(flight.current)
+    const land = () => {
+      setCloudy(false)
+      setViewing(id)
+      if (id !== 0) setReturned(false)
+      setSelected(null)
+    }
+    if (calm.matches) return land()
+    setCloudy(true)
+    flight.current = window.setTimeout(land, CLOUDS)
+  }
+  // 옮기는 중에 전투나 라운드가 바뀌면 그만두고 내 맵에 남는다.
+  useEffect(
+    () => () => {
+      clearTimeout(flight.current)
+      setCloudy(false)
+    },
+    [match.round, match.phase],
+  )
   const me = match.players[0]
   const own = match.phase === 'battle' ? (match.fights.find((f) => f.a === 0) ?? null) : null
   const seen = own && viewing !== 0 ? (match.fights.find((f) => f.a === viewing || (f.b === viewing && !f.ghost)) ?? own) : own
@@ -269,12 +342,16 @@ function Game({ match, view, saveFailed, dispatch, settings, onSettings, openSet
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('dialog[open]')) return
+      if (waiting || e.repeat || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('dialog[open]')) return
       // 한글 입력 상태에서도 되도록 글자가 아니라 자판 위치로 본다.
       if (e.code === 'KeyD') send({ t: 'reroll' })
       else if (e.code === 'KeyF') send({ t: 'buyXp' })
       else if (e.code === 'KeyE') sell(dragging === null ? unit : held)
-      else if (e.code === 'Escape') {
+      else if (e.code === 'Space' && (viewing !== 0 || cloudy)) {
+        // 방금 누른 플레이어 단추가 다시 눌리지 않게 한다.
+        e.preventDefault()
+        visit(0)
+      } else if (e.code === 'Escape') {
         setPicked(null)
         setSelected(null)
       }
@@ -287,13 +364,16 @@ function Game({ match, view, saveFailed, dispatch, settings, onSettings, openSet
   const item = match.phase === 'prep' && roundKind(match.round) === 'item'
   const versus = fight && (fight.b === null ? '야생 포켓몬' : `${nameOf(match.players[fight.b])}${fight.ghost ? '의 복제' : ''}`)
   const back = (
-    <button className="btn" onClick={() => setViewing(0)}>
-      내 보드로
+    <button className="btn" onClick={() => visit(0)}>
+      내 보드로 <kbd>Space</kbd>
     </button>
   )
   return (
-    <div className="game">
+    <>
+    {curtain !== 'gone' && <MatchLoading rejoined={rejoined} match={match} ready={drawn} leaving={curtain === 'leaving'} />}
+    <div className="game" inert={waiting}>
       <TopBar
+        waiting={waiting || !drawn}
         match={match}
         log={log}
         speed={settings.battleSpeed}
@@ -338,8 +418,10 @@ function Game({ match, view, saveFailed, dispatch, settings, onSettings, openSet
             }}
             onResult={() => dispatch({ t: 'result' })}
             onDone={() => dispatch({ t: 'finish' })}
+            onDrawn={() => setDrawn(true)}
           />
         </Suspense>
+        <Clouds shut={cloudy} />
         <Trip stage={seen === own ? stage : null} foe={own ? (own.b === null ? '야생 포켓몬' : nameOf(match.players[own.b])) : ''} />
         <aside className="left">
           <Synergies units={units} />
@@ -360,11 +442,7 @@ function Game({ match, view, saveFailed, dispatch, settings, onSettings, openSet
             players={match.players}
             viewing={shown.id}
             foe={own?.b ?? null}
-            onView={(id) => {
-              setViewing(id)
-              if (id !== 0) setReturned(false)
-              setSelected(null)
-            }}
+            onView={visit}
           />
           <UnitList
             entries={entries}
@@ -410,5 +488,6 @@ function Game({ match, view, saveFailed, dispatch, settings, onSettings, openSet
       </div>
       <Shop me={me} send={send} selling={held && held.uid >= 0 ? held : null} />
     </div>
+    </>
   )
 }

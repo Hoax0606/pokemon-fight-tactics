@@ -7,7 +7,7 @@ export const nameOf = (p: Player) => p.ai ?? '나'
 const streakText = (n: number) => (Math.abs(n) < 2 ? '' : `${Math.abs(n)}${n > 0 ? '연승' : '연패'}`)
 
 /** 얼굴로 쓸 대표 포켓몬. 보드에서 별과 코스트가 가장 높은 유닛이다. */
-const faceOf = (p: Player) =>
+export const faceOf = (p: Player) =>
   p.units
     .filter((u) => u.pos.zone === 'board')
     .sort((a, b) => b.star - a.star || unitDef(b.defId).cost - unitDef(a.defId).cost || a.uid - b.uid)[0]

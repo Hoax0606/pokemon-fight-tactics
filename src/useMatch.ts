@@ -1,6 +1,5 @@
 import { useEffect, useReducer, useState } from 'react'
 import { roundKind } from './data/config'
-import { interest } from './game/economy'
 import { apply, payWins } from './game/match'
 import type { Command, MatchState } from './game/types'
 import { clearMatch, saveMatch } from './save/save'
@@ -33,8 +32,6 @@ export function summarize(prev: MatchState, next: MatchState): string {
   if (after.hp < before.hp) parts.push(`체력 -${before.hp - after.hp}`)
   const items = after.items.length - before.items.length
   if (items > 0) parts.push(`아이템 ${items}개 획득`)
-  const income = after.gold - before.gold
-  if (income > 0) parts.push(`수입 ${income}골드 (이자 ${interest(before.gold)})`)
   return parts.filter(Boolean).join(' · ')
 }
 
@@ -57,8 +54,7 @@ export function matchReducer(s: MatchView, a: Action): MatchView {
   if (a.t === 'result') {
     if (paid === match) return s
     const fight = match.fights.find((f) => f.a === HUMAN)
-    const gold = paid.players[HUMAN].gold - match.players[HUMAN].gold
-    return show(paid, [fight && RESULT[fight.result.winner], gold && `${gold}골드 획득`].filter(Boolean).join(' · '))
+    return show(paid, fight ? RESULT[fight.result.winner] : null)
   }
   const next = proceed(paid)
   return show(next, summarize(paid, next))

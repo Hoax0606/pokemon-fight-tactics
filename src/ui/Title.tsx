@@ -1,26 +1,24 @@
-import { Suspense, lazy, useEffect, useState } from 'react'
+import { type ReactNode, Suspense, lazy, useEffect, useState } from 'react'
 import { Credits } from './Credits'
 import { Friends } from './Friends'
-import logo from './logo.png'
-import { type IconName, PixelIcon } from './PixelIcon'
+import { LobbyIcon, type LobbyIconName } from './LobbyIcon'
+import logo from './logo-wide.png'
+import { Pass, PassCard, passHead } from './Pass'
 import { Recover } from './Recover'
 
 // 배경을 받지 못해도 메뉴는 그대로 쓸 수 있어야 한다.
 const StartTown = lazy(() => import('../board/StartTown').catch(() => ({ default: () => <></> })))
 
 interface TitleProps {
-  /** 이어할 판의 라운드. 없으면 null */
-  savedRound: number | null
   message: string | null
   onNew: () => void
-  onLoad: () => void
   onSettings: () => void
 }
 
 interface Mode {
   name: string
   text: string
-  icon: IconName
+  icon: LobbyIconName
   /** 온라인 서버가 있어야 열리는 모드 */
   locked?: boolean
 }
@@ -31,15 +29,16 @@ const MODES: Mode[] = [
   { name: '랭크전', text: '다른 사람들과 등급을 걸고 겨룹니다.', icon: 'trophy', locked: true },
 ]
 
-export function Title({ savedRound, message, onNew, onLoad, onSettings }: TitleProps) {
-  const [picking, setPicking] = useState(false)
-  const [returned, setReturned] = useState(false)
+export function Title({ message, onNew, onSettings }: TitleProps) {
+  const [page, setPage] = useState<'pick' | 'pass' | null>(null)
+  // 로비로 돌아오면 들어갈 때 누른 단추에 초점을 돌려준다.
+  const [last, setLast] = useState<'pick' | 'pass' | null>(null)
   const [credits, setCredits] = useState(false)
-  const resume = savedRound !== null
-  const back = () => {
-    setPicking(false)
-    setReturned(true)
+  const go = (to: 'pick' | 'pass') => {
+    setPage(to)
+    setLast(to)
   }
+  const back = () => setPage(null)
   return (
     // Enter 를 누르고 있으면 다음 화면의 단추까지 눌리므로 반복 입력은 버린다.
     <main className="title" onKeyDown={(e) => e.repeat && e.key === 'Enter' && e.preventDefault()}>
@@ -50,66 +49,118 @@ export function Title({ savedRound, message, onNew, onLoad, onSettings }: TitleP
           </Suspense>
         </Recover>
       </div>
-      {picking ? (
-        <PickMode onStart={onNew} onBack={back} />
-      ) : (
-        <>
-          <header className="lobby-top">
+      <div className="hud">
+        {page === 'pick' ? (
+          <Page title="게임 선택" onBack={back}>
+            <PickMode onStart={onNew} />
+          </Page>
+        ) : page === 'pass' ? (
+          <Page {...passHead} onBack={back} autoFocus>
+            <Pass />
+          </Page>
+        ) : (
+          <div className="lobby">
             <h1>
               <img src={logo} alt="Pokemon Fight Tactics" />
             </h1>
-            <button onClick={() => setCredits(true)}>제작자</button>
-            <button onClick={onSettings}>설정</button>
-          </header>
-          <div className="lobby">
-            {message && <p role="status">{message}</p>}
-            {resume && (
-              <button className="resume main" onClick={onLoad} autoFocus={!returned}>
-                <PixelIcon name="swords" />
-                이어하기 <small>{savedRound}라운드부터</small>
-              </button>
-            )}
-            <button className={resume ? 'play' : 'play main'} onClick={() => setPicking(true)} autoFocus={!resume || returned}>
-              {!resume && <PixelIcon name="swords" />}
-              플레이 {!resume && <small>게임 모드 고르기</small>}
+            <button className="play" onClick={() => go('pick')} autoFocus={last === 'pick'}>
+              <span>
+                <span>
+                  <span>플레이</span>
+                </span>
+              </span>
             </button>
+            <nav aria-label="메뉴">
+              <button className="tag" disabled aria-label="상점 (준비 중)" title="준비 중">
+                <span>
+                  <b>상점</b>
+                </span>
+              </button>
+              <button className="tag" onClick={() => setCredits(true)}>
+                <span>
+                  <b>제작자</b>
+                </span>
+              </button>
+              <button className="tag" onClick={onSettings}>
+                <span>
+                  <b>설정</b>
+                </span>
+              </button>
+            </nav>
+            <Friends />
+            <PassCard onOpen={() => go('pass')} autoFocus={last === 'pass'} />
+            {message && <p role="status">{message}</p>}
           </div>
-          <Friends />
-        </>
-      )}
+        )}
+        <footer>
+          이 게임은 비공식, 비영리 팬게임입니다. Nintendo, Game Freak, The Pokémon Company와 관련이 없으며 이들의 승인을 받지
+          않았습니다.
+        </footer>
+      </div>
       {credits && <Credits onClose={() => setCredits(false)} />}
-      <footer>
-        이 게임은 비공식, 비영리 팬게임입니다. Nintendo, Game Freak, The Pokémon Company와 관련이 없으며 이들의 승인을 받지
-        않았습니다.
-      </footer>
     </main>
   )
 }
 
-function PickMode({ onStart, onBack }: { onStart: () => void; onBack: () => void }) {
+interface PageProps {
+  title: string
+  note?: string
+  action?: ReactNode
+  onBack: () => void
+  /** 화면에 누를 것이 없으면 뒤로 단추에 초점을 준다 */
+  autoFocus?: boolean
+  children: ReactNode
+}
+
+/** 로비에서 들어가는 화면. 마을을 어둡게 깔고, Esc 로 돌아간다. */
+function Page({ title, note, action, onBack, autoFocus, children }: PageProps) {
   useEffect(() => {
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && onBack()
     addEventListener('keydown', esc)
     return () => removeEventListener('keydown', esc)
   }, [onBack])
   return (
-    <section className="pick" aria-labelledby="pick-title">
+    <section className="page" aria-labelledby="page-title">
       <header>
-        <button onClick={onBack}>뒤로</button>
-        <h1 id="pick-title">게임 선택</h1>
+        <button className="tag" onClick={onBack} autoFocus={autoFocus}>
+          <span>
+            <b>뒤로</b>
+          </span>
+        </button>
+        <h1 id="page-title">{title}</h1>
+        {note && <span>{note}</span>}
+        {action}
       </header>
-      <ul>
-        {MODES.map((m) => (
-          <li key={m.name}>
-            <button disabled={m.locked} onClick={onStart} autoFocus={!m.locked}>
-              <PixelIcon name={m.icon} />
-              <b>{m.name}</b>
-              <span>{m.text}</span>
-              <strong>{m.locked ? '개발 중' : '시작'}</strong>
-            </button>
-          </li>
-        ))}
-      </ul>
+      <div>{children}</div>
     </section>
+  )
+}
+
+function PickMode({ onStart }: { onStart: () => void }) {
+  return (
+    <ul className="modes">
+      {MODES.map((m) => (
+        <li key={m.name} data-locked={m.locked}>
+          <div className="px">
+            <div className="px2">
+              <h2>{m.name}</h2>
+              <div>
+                <LobbyIcon name={m.icon} width={80} />
+              </div>
+              <p>{m.text}</p>
+              {m.locked ? (
+                <button className="soon px2" disabled aria-label={`${m.name} 개발 중`}>
+                  개발 중
+                </button>
+              ) : (
+                <button className="start-match" onClick={onStart} autoFocus aria-label={`${m.name} 시작`}>
+                  시작
+                </button>
+              )}
+            </div>
+          </div>
+        </li>
+      ))}
+    </ul>
   )
 }

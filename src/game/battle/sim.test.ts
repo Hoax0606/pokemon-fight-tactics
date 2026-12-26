@@ -1,8 +1,9 @@
 import { expect, test } from 'vitest'
 import { CONFIG } from '../../data/config'
+import { VITAMIN_STATS } from '../../data/items'
 import { UNITS } from '../../data/units'
 import { Rng } from '../rng'
-import { Sim, simulate } from './sim'
+import { Sim, seconds, simulate } from './sim'
 import { randomTeam, team, violations } from './testkit'
 
 const MELEE = UNITS[0].id
@@ -75,6 +76,39 @@ test('방어 100이면 피해가 절반이고 true 피해는 줄지 않는다', 
   expect(hp - dst.hp).toBeCloseTo(250)
 })
 
+test('연장전에는 1초마다 피해와 공격 속도가 1.1배씩 늘고, 회복과 보호막은 10%씩 70%까지 줄어든다', () => {
+  const at = (secs: number) => {
+    const s = new Sim(team(MELEE), team(MELEE), 1, false)
+    const [src, dst] = s.fighters
+    const pace = s.attackTicks(src)
+    Object.assign(dst, { hp: 1e5, maxHp: 1e6 })
+    s.tick = seconds(CONFIG.battleSeconds + secs)
+    s.hit(src, dst, 100, 'true')
+    const damage = 1e5 - dst.hp
+    s.heal(dst, 100, { from: null, cause: 'skill' })
+    const healed = dst.hp - (1e5 - damage)
+    s.addShield(dst, 100, { from: null, cause: 'skill' })
+    return { damage, healed, shield: dst.shield, speed: pace / s.attackTicks(src) }
+  }
+  expect(at(-1)).toEqual({ damage: 100, healed: 100, shield: 100, speed: 1 })
+  expect(at(0).damage).toBeCloseTo(110)
+  expect(at(0).healed).toBeCloseTo(90)
+  expect(at(5).damage).toBeCloseTo(100 * 1.1 ** 6)
+  expect(at(5).speed).toBeCloseTo(1.1 ** 6, 0)
+  expect(at(3).shield).toBeCloseTo(60)
+  expect(at(14).healed).toBeCloseTo(30)
+  expect(at(14).shield).toBeCloseTo(30)
+})
+
+test('연장전에도 빼앗은 보호막은 줄지 않는다', () => {
+  const s = new Sim(team(MELEE), team(MELEE), 1, false)
+  const [a, b] = s.fighters
+  s.tick = seconds(CONFIG.battleSeconds + 10)
+  b.shield = 100
+  s.steal(a, b, 'x', 0)
+  expect([a.shield, b.shield]).toEqual([100, 0])
+})
+
 test('보호막이 HP보다 먼저 줄어든다', () => {
   const s = new Sim(team(MELEE), team(MELEE), 1, false)
   const [src, dst] = s.fighters
@@ -99,9 +133,9 @@ test('별과 아이템이 능력치를 올린다', () => {
   const setup = team([MELEE, 2])
   setup.units[0].items = ['hp+atk', 'mana']
   const [f] = new Sim(setup, team(MELEE), 1, false).fighters
-  expect(f.maxHp).toBeCloseTo(UNITS[0].stats.hp * CONFIG.starMult + 150)
-  expect(f.stats.atk).toBeCloseTo(UNITS[0].stats.atk * CONFIG.starMult + 10)
-  expect(f.mana).toBe(15)
+  expect(f.maxHp).toBeCloseTo(UNITS[0].stats.hp * CONFIG.starMult + VITAMIN_STATS.hp)
+  expect(f.stats.atk).toBeCloseTo(UNITS[0].stats.atk * CONFIG.starMult + VITAMIN_STATS.atk)
+  expect(f.mana).toBe(VITAMIN_STATS.mana)
 })
 
 test('기절한 유닛은 움직이지 않는다', () => {
@@ -123,9 +157,9 @@ test('기준 전투의 결과가 의도 없이 바뀌지 않는다', () => {
   })
   expect(summary).toMatchInlineSnapshot(`
     [
-      "b 0:4 552",
-      "b 0:5 246",
-      "b 0:2 634",
+      "b 0:4 517",
+      "b 0:6 203",
+      "b 0:2 778",
     ]
   `)
 })

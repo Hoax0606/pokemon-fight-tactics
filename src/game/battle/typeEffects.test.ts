@@ -155,13 +155,13 @@ test('비행: 기본 공격을 확률로 피하고 6단계는 적 뒤에서 시�
 })
 
 test('강철: 방어가 오르고 6단계는 피해를 한 번만 반사한다', () => {
-  expect(setup('steel', 2).own[0].stats).toMatchObject({ def: 20, spDef: 20 })
+  expect(setup('steel', 2).own[0].stats).toMatchObject({ def: val('steel', 1), spDef: val('steel', 1) })
   const s = new Sim(of('steel', 6), of('steel', 6), 1)
   const [a, b] = [s.team('a')[0], s.team('b')[0]]
   s.hit(a, b, 100, 'true')
   near(1000 - b.hp, 100)
   near(1000 - a.hp, 100 * EFFECT.steelReflect)
-  // 연장전에는 피해가 2배지만 반사 비율은 그대로다.
+  // 연장전에는 피해가 늘지만 반사 비율은 그대로다.
   const [hpA, hpB] = [a.hp, b.hp]
   s.tick = seconds(CONFIG.battleSeconds)
   s.hit(a, b, 100, 'true')

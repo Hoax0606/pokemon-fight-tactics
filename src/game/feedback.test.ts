@@ -43,7 +43,15 @@ test('어떤 포켓몬이든 혼자서 세 라운드의 꼬렛을 이긴다', ()
         }
 })
 
-test('전투 중에 산 세 번째 유닛은 준비 단계가 되어야 합쳐진다', () => {
+test('첫 꼬렛은 두세 방에 끝나지 않는다', () => {
+  for (const def of UNITS.filter((u) => u.cost === 1)) {
+    const { ticks } = simulate({ units: [unit(1, cell(3), 1, def.id)] }, { units: wildTeam(1) }, 1, false)
+    expect(ticks / CONFIG.tickRate, def.id).toBeGreaterThan(6)
+    expect(ticks / CONFIG.tickRate, def.id).toBeLessThan(15)
+  }
+})
+
+test('전투 중에 산 유닛은 보드의 유닛과는 준비 단계가 되어야 합쳐진다', () => {
   const fight = advance(at(4, { gold: 50, level: 1, units: [unit(1, cell(3)), unit(2, bench(0))], shop: [A, null, null, null, null] }))
   const r = apply(fight, 0, { t: 'buy', slot: 0 })
   if (!r.ok) throw new Error(r.reason)
@@ -51,9 +59,21 @@ test('전투 중에 산 세 번째 유닛은 준비 단계가 되어야 합쳐�
   expect(advance(r.state).players[0].units).toMatchObject([{ uid: 1, star: 2, pos: cell(3) }])
 })
 
-test('전투 중에는 벤치가 가득 차면 합쳐질 유닛도 사지 못한다', () => {
-  const full = Array.from({ length: CONFIG.benchSize }, (_, i) => unit(i + 2, bench(i), 1, i < 2 ? A : UNITS[i].id))
-  const fight = advance(at(4, { gold: 50, level: 1, units: [unit(1, cell(3), 1, UNITS[20].id), ...full], shop: [A, null, null, null, null] }))
+test('전투 중에도 벤치끼리는 바로 합쳐지고, 보드의 2성과는 전투가 끝나자마자 3성이 된다', () => {
+  // 벤치가 가득 찼다: 1성 둘, 2성 하나, 다른 유닛 여섯
+  const full = Array.from({ length: CONFIG.benchSize }, (_, i) => unit(i + 2, bench(i), i === 2 ? 2 : 1, i < 3 ? A : UNITS[i].id))
+  const fight = advance(at(4, { gold: 50, level: 1, units: [unit(1, cell(3), 2), ...full], shop: [A, null, null, null, null] }))
+  const r = apply(fight, 0, { t: 'buy', slot: 0 })
+  if (!r.ok) throw new Error(r.reason)
+  const mine = r.state.players[0].units.filter((u) => u.defId === A)
+  expect(mine).toMatchObject([{ uid: 1, star: 2, pos: cell(3) }, { uid: 2, star: 2, pos: bench(0) }, { uid: 4, star: 2, pos: bench(2) }])
+  expect(replay(r.state, r.state.fights.find((f) => f.a === 0)!)).toEqual(replay(fight, fight.fights.find((f) => f.a === 0)!))
+  expect(advance(r.state).players[0].units.filter((u) => u.defId === A)).toMatchObject([{ uid: 1, star: 3, pos: cell(3) }])
+})
+
+test('전투 중에 벤치가 가득 차면 벤치에서 합쳐지지 않는 유닛은 사지 못한다', () => {
+  const full = Array.from({ length: CONFIG.benchSize }, (_, i) => unit(i + 2, bench(i), 1, i < 1 ? A : UNITS[i].id))
+  const fight = advance(at(4, { gold: 50, level: 1, units: [unit(1, cell(3)), ...full], shop: [A, null, null, null, null] }))
   expect(apply(fight, 0, { t: 'buy', slot: 0 }).ok).toBe(false)
 })
 

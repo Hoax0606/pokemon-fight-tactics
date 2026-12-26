@@ -46,7 +46,7 @@ export function apply(state: MatchState, playerId: number, cmd: Command): Outcom
       if (!defId) return reject('빈 상점 칸입니다')
       const { cost } = unitDef(defId)
       if (me.gold < cost) return reject('골드가 부족합니다')
-      const added = addUnit(me.units, defId, state.nextUid, !fighting)
+      const added = addUnit(me.units, defId, state.nextUid, fighting)
       if (!added) return reject('벤치가 가득 찼습니다')
       // 이 카드로 3성이 되면 상점에 남은 같은 카드는 풀로 돌려놓는다.
       const full = maxed(added.units).has(defId)
@@ -263,7 +263,7 @@ function nextRound(state: MatchState): MatchState {
   const players = state.players.map((p) => {
     if (p.place !== null) return p
     const { level, xp } = gainXp(p.level, p.xp, CONFIG.autoXp)
-    // 전투 중에 사 둔 유닛은 여기서 합쳐진다.
+    // 전투 중에 산 유닛은 여기서 보드의 유닛과 합쳐진다.
     const { units, spareItems } = mergeAll(p.units)
     let shop = p.shop
     if (!p.locked) ({ shop, pool } = rollShop(level, pool, p.shop, rng, maxed(units)))

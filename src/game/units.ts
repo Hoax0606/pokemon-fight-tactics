@@ -72,19 +72,19 @@ export function mergeAll(units: Unit[]): { units: Unit[]; spareItems: ItemId[] }
   return { units: all, spareItems }
 }
 
-/** 유닛을 벤치에 넣고 승급한다. 전투 중(merge가 false)에는 넣기만 한다. 넣을 자리가 없으면 null. */
+/** 유닛을 벤치에 넣고 승급한다. 전투 중(fighting)에는 보드를 건드리지 않고 벤치끼리만 합친다. 넣을 자리가 없으면 null. */
 export function addUnit(
   units: Unit[],
   defId: string,
   uid: number,
-  merge = true,
+  fighting = false,
 ): { units: Unit[]; spareItems: ItemId[] } | null {
   const slot = freeSlot(units)
-  if (slot === null && !merge) return null
   // 벤치가 가득 차면 -1번 칸에 잠시 두고, 승급으로 사라질 때만 받는다.
   const all: Unit[] = [...units, { uid, defId, star: 1, items: [], pos: { zone: 'bench', slot: slot ?? -1 } }]
-  if (!merge) return { units: all, spareItems: [] }
-  const merged = mergeAll(all)
+  const board = fighting ? all.filter((u) => u.pos.zone === 'board') : []
+  const merged = mergeAll(all.filter((u) => !board.includes(u)))
+  merged.units = [...board, ...merged.units]
   return slot === null && merged.units.some((u) => u.uid === uid) ? null : merged
 }
 

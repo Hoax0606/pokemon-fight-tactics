@@ -1,6 +1,8 @@
 import { expect, test } from 'vitest'
 import { PERSONALITIES } from './ai/personalities'
 import { CONFIG, roundKind } from './data/config'
+import { ITEM_NAMES, VITAMINS } from './data/items'
+import { SYNERGIES, TYPES } from './data/synergies'
 import { UNITS, unitDef } from './data/units'
 import { simulate } from './game/battle/sim'
 import { createMatch } from './game/match'
@@ -18,8 +20,9 @@ test.runIf(GAMES)('밸런스 표', { timeout: 600_000 }, () => {
   const places = new Map<string, number[]>(UNITS.map((u) => [u.id, []]))
   const [rounds, ticks, draws]: number[][] = [[], [], []]
   for (let seed = 0; seed < GAMES; seed++) {
-    // 0번 자리는 아무것도 하지 않는 사람이다. AI 는 판마다 자리를 돌려 앉힌다.
-    let s = playAiTurns(createMatch(seed, NAMES.map((_, i) => NAMES[(i + seed) % NAMES.length])))
+    // 사람이 탈락하면 판이 바로 끝나므로 여덟 자리를 모두 AI 로 채운다. 한 성격은 두 자리에 앉고, 판마다 돌아간다.
+    let s = playAiTurns(createMatch(seed, Array.from({ length: 8 }, (_, i) => NAMES[(i + seed) % NAMES.length])))
+    expect(s.players.some((p) => p.human)).toBe(false)
     const last = new Map<number, Player>()
     while (s.phase !== 'over' && s.round <= 60) {
       for (const p of s.players) if (p.place === null) last.set(p.id, p)
@@ -38,8 +41,14 @@ test.runIf(GAMES)('밸런스 표', { timeout: 600_000 }, () => {
       for (const id of new Set(board.map((u) => u.defId))) places.get(id)!.push(p.place!)
     }
   }
-  console.log('1위 수:', [...wins].map(([n, w]) => `${n} ${w}`).join(', '))
+  // 한 자리가 1위를 할 확률. 고르면 12.5% 다.
+  const seats = (GAMES * 8) / NAMES.length
+  console.log('1위 확률:', [...wins].map(([n, w]) => `${n} ${((w / seats) * 100).toFixed(1)}%`).join(', '))
+  const rates = [...wins.values()].map((w) => (w / seats) * 100)
   console.log(`평균 ${mean(rounds).toFixed(1)}라운드, 전투 ${(mean(ticks) / CONFIG.tickRate).toFixed(1)}초, 무승부 ${(mean(draws) * 100).toFixed(1)}%`)
+  // 400판 이상으로 잰다. 그보다 적으면 우연히 벗어난다.
+  expect(Math.min(...rates)).toBeGreaterThan(7)
+  expect(Math.max(...rates)).toBeLessThan(19)
   for (const cost of [1, 2, 3, 4, 5]) {
     const rows = UNITS.filter((u) => u.cost === cost).map((u) => [u.id, places.get(u.id)!] as const)
     const base = mean(rows.flatMap(([, xs]) => xs))
@@ -111,6 +120,73 @@ test.runIf(GAMES).each([4, 6])('맞대결 승률은 동료 %i마리일 때 모�
     const rows = [...score].map(([id, xs]) => [unitDef(id).names[2], mean(xs) * 100] as const).sort((a, b) => b[1] - a[1])
     console.log(`${cost}코스트 맞대결 승률: ${rows.map(([name, rate]) => `${name} ${rate.toFixed(0)}%`).join(', ')}`)
     bad.push(...rows.filter(([, rate]) => rate < 35 || rate > 65).map(([name, rate]) => `${name} ${rate.toFixed(0)}%`))
+  }
+  expect(bad).toEqual([])
+})
+
+const pull = <T>(rng: Rng, xs: T[]) => xs.splice(rng.int(xs.length), 1)[0]
+
+/** 근접은 앞 두 줄, 원거리는 뒤 두 줄의 무작위 칸에 놓은 2성 팀 */
+function squad(rng: Rng, ids: string[]): BattleSetup {
+  const front = Array.from({ length: 14 }, (_, i) => i)
+  const back = front.map((i) => i + 14)
+  return {
+    units: ids.map((defId, i): Unit => {
+      const cell = pull(rng, unitDef(defId).stats.range === 1 ? front : back)
+      return { uid: i + 1, defId, star: 2, items: [], pos: { zone: 'board', row: Math.floor(cell / 7), col: cell % 7 } }
+    }),
+  }
+}
+
+// 똑같은 두 팀에서 첫 유닛의 아이템만 다르게 한다. 같은 재료 둘을 합친 완성품 셋을 든다.
+test.runIf(GAMES)('아이템 맞대결 승률은 모두 35~65%다', { timeout: 600_000 }, () => {
+  const score = new Map(VITAMINS.map((v) => [v, { near: [] as number[], far: [] as number[] }]))
+  VITAMINS.forEach((one, i) => VITAMINS.slice(i + 1).forEach((two, j) => {
+    for (let k = 0; k < GAMES * 4; k++) {
+      const rng = new Rng(i * 1e6 + j * 1e4 + k)
+      const pool = UNITS.map((u) => u.id)
+      const base = squad(rng, Array.from({ length: 7 }, () => pull(rng, pool)))
+      const give = (v: typeof one): BattleSetup => ({ units: base.units.map((u, n) => (n ? u : { ...u, items: Array(3).fill(`${v}+${v}`) })) })
+      const [a, b] = k % 2 ? [two, one] : [one, two]
+      const { winner } = simulate(give(a), give(b), k, false)
+      const reach = unitDef(base.units[0].defId).stats.range === 1 ? 'near' : 'far'
+      score.get(a)![reach].push(winner === 'a' ? 1 : 0)
+      score.get(b)![reach].push(winner === 'b' ? 1 : 0)
+    }
+  }))
+  const pct = (xs: number[]) => `${(mean(xs) * 100).toFixed(0)}%`
+  const bad = [...score].filter(([, { near, far }]) => Math.abs(mean([...near, ...far]) - 0.5) > 0.15)
+  for (const [v, { near, far }] of score) console.log(`${ITEM_NAMES[v]}: 모두 ${pct([...near, ...far])}, 근접 ${pct(near)}, 원거리 ${pct(far)}`)
+  expect(bad.map(([v]) => ITEM_NAMES[v])).toEqual([])
+})
+
+// 한 타입을 단계만큼 모은 팀이, 코스트가 같은 무작위 팀을 얼마나 이기나.
+// 첫 단계는 거들 뿐이고, 둘째 단계부터 이득이 보이고, 마지막 단계는 거의 이긴다.
+test.runIf(GAMES)('시너지는 단계가 오를수록 세고, 타입끼리 비슷하다', { timeout: 600_000 }, () => {
+  const bad: string[] = []
+  for (const type of TYPES) {
+    const own = UNITS.filter((u) => u.types.includes(type)).map((u) => u.id)
+    const cells = SYNERGIES[type].tiers.map((n, tier) => {
+      if (own.length < n) return `${n}마리 불가`
+      const wins = Array.from({ length: GAMES * 3 }, (_, k) => {
+        const rng = new Rng(n * 1e6 + k)
+        const mine = [...own]
+        const others = UNITS.map((u) => u.id).filter((id) => !own.includes(id))
+        const ids = Array.from({ length: Math.max(8, n) }, (_, i) => pull(rng, i < n ? mine : others))
+        const left = UNITS.map((u) => u.id)
+        const foes = ids.map((id) => {
+          const pick = rng.pick(left.filter((o) => unitDef(o).cost === unitDef(id).cost))
+          left.splice(left.indexOf(pick), 1)
+          return pick
+        })
+        return simulate(squad(rng, ids), squad(rng, foes), k, false).winner === 'a' ? 1 : 0
+      })
+      const rate = mean(wins) * 100
+      const [low, high] = tier === 0 ? [42, 68] : tier === SYNERGIES[type].tiers.length - 1 ? [85, 100] : tier === 1 ? [48, 80] : [75, 100]
+      if (rate < low || rate > high) bad.push(`${SYNERGIES[type].name} ${n}마리 ${rate.toFixed(0)}%`)
+      return `${n}마리 ${rate.toFixed(0)}%`
+    })
+    console.log(`${SYNERGIES[type].name} (${own.length}): ${cells.join(', ')}`)
   }
   expect(bad).toEqual([])
 })

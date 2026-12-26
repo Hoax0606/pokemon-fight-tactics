@@ -1,16 +1,13 @@
 import { useEffect, useRef } from 'react'
+import { LEAF, type Ramp, TUFT, crown, hash, ramp, tone } from './plants'
 
 /**
  * 처음 화면의 도트 마을. 화면을 640×360 도트로 보고 창에 맞게 키운다.
- * 좌표 (0, 0)은 그 640×360 화면의 왼쪽 위다. 마을이 이 화면을 채우고 숲은 테두리만 두른다.
- * 친구 창이 x 486 · y 38~134 를, 플레이 단추가 x 486 · y 294~338 을 가린다.
+ * 좌표 (0, 0)은 그 640×360 화면의 왼쪽 위다. 마을은 가운데 가로 80% · 세로 65% 쯤(x 64~576 · y 66~296)의 빈터에 모여 있고 둘레는 숲이다.
+ * 로고, 친구 창, 플레이 단추는 숲 위에 놓인다. 친구 창과 겹치지 않게 빨간 지붕 집은 x 482 를 넘지 않는다.
  */
 const [W, H, OX, OY] = [1384, 800, 372, 200]
-type Ramp = readonly number[]
-/** 어두운 색부터 밝은 색까지. 캔버스 메모리 순서(ABGR)로 바꿔 둔다. */
-const ramp = (...hex: string[]): Ramp => hex.map((h) => (0xff000000 | (parseInt(h.slice(4), 16) << 16) | (parseInt(h.slice(2, 4), 16) << 8) | parseInt(h.slice(0, 2), 16)) >>> 0)
 const GRASS = ramp('62b052', '6cb958', '78c462', '84ce6c')
-const LEAF = ramp('1f4a3c', '2c6b46', '3f8a4c', '5aa952', '80c65c', 'b0e070')
 const STONE = ramp('565468', '7c7a8c', 'a3a1ac', 'c6c4c8', 'e4e2de')
 const WATER = ramp('2a5aa0', '3474bc', '4592d2', '66b4e4', 'a6e0f2')
 const WALL = ramp('8a6a58', 'c4a588', 'e6d2b0', 'f6ead0', 'fffaea')
@@ -22,11 +19,6 @@ const SOIL = ramp('56382e', '7a5240', '966a50')
 const GLASS = ramp('3c5c8c', '5c90c0', '98cce8', 'e0f6fa')
 const [PINK, GOLD, WHITE] = [ramp('b04870', 'f088a8', 'ffc8d4'), ramp('b87430', 'f4c04c', 'fff0a0'), ramp('8c94b8', 'e8ecf8', 'ffffff')]
 
-const hash = (x: number, y: number) => {
-  let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263)
-  h = Math.imul(h ^ (h >>> 13), 1274126177)
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296
-}
 const noise = (x: number, y: number) => {
   const i = Math.floor(x)
   const j = Math.floor(y)
@@ -37,48 +29,20 @@ const noise = (x: number, y: number) => {
 }
 
 type Point = readonly [x: number, y: number]
-/** 위쪽 풀숲 어귀(x 262)에서 같은 거리에 두 줄로 세운다. 왼쪽은 집·꽃밭·연못, 오른쪽은 집·연구소·울타리의 중심 */
-const [LEFT, RIGHT] = [120, 404]
-/** 아래로 길게 뻗은 연못. 1 보다 작으면 물 */
-const waterAt = (x: number, y: number) => Math.max(Math.abs(x - LEFT) / 52, (290 - y) / 34)
+/** 위쪽 풀숲 어귀(GATE)에서 같은 거리에 두 줄로 세운다. 왼쪽은 집·꽃밭·연못, 오른쪽은 집의 중심.
+ * 연구소와 울타리(LAB)는 친구 창 아래라 더 넓게 쓰고, 왼쪽 끝을 빨간 지붕 집에 맞춘다. */
+const [LEFT, GATE, RIGHT, LAB] = [164, 296, 428, 446]
+/** 네모난 연못. 1 보다 작으면 물 */
+const waterAt = (x: number, y: number) => Math.max(Math.abs(x - LEFT) / 52, Math.abs(y - 256) / 34)
 /** 숲으로 나가는 위쪽 어귀. 첫 번째 나무 줄을 지나야 키 큰 풀이 시작되고, 양옆은 나무 뒤로 들어간다. */
-const inWild = (x: number, y: number) => Math.abs(x - 262) < 84 && y + noise(x / 9, 8) * 12 < 12
+const inWild = (x: number, y: number) => Math.abs(x - GATE) < 84 && y + noise(x / 9, 8) * 12 < 40
 /** 꽃밭: x, y, 폭, 꽃 줄 수 */
-const BEDS = [[LEFT - 60, 167, 120, 7]] as const
-
-const tone = (r: Ramp, v: number) => r[Math.max(0, Math.min(r.length - 1, Math.floor(v * r.length)))]
+const BEDS = [[LEFT - 60, 160, 120, 5]] as const
 
 /** 바람에 휘는 것들의 그림판. 가로는 휜 정도, 세로는 나무 네 가지와 풀 한 가지다. */
 const [CELL_W, CELL_H, BENDS, STEPS] = [64, 56, 3, 12]
 const GRASS_KIND = 4
 const FOOT = (kind: number) => (kind === GRASS_KIND ? [2, 8] : [30, 55])
-const PUFFS = [[-13, -17, 9], [13, -17, 9], [0, -18, 12], [-10, -27, 11], [11, -27, 11], [0, -30, 13], [-6, -39, 10], [7, -38, 9]]
-const TUFT = ['.....l......', '..l..ml..l..', '..ml.ml.lm..', 'l..mlmmlm..l', 'ml.mmmmmm.lm', 'dmlmdmmdmlmd', '.dmmddddmmd.', '..dddddddd..']
-type Dot = [x: number, y: number, color: number]
-function crown(kind: number): Dot[] {
-  const k = 1.05
-  const dots: Dot[] = []
-  for (let y = -52 * k; y <= -7 * k; y++)
-    for (let x = -24 * k; x <= 24 * k; x++) {
-      let [z, edge, light] = [-1e9, -1, 0]
-      for (const [px, py, pr] of PUFFS) {
-        const [dx, dy, r] = [x - px * k, y - py * k, pr * k]
-        const d = Math.sqrt(dx * dx + dy * dy)
-        if (d > r) continue
-        edge = Math.max(edge, r - d)
-        const depth = Math.sqrt(r * r - d * d)
-        if (depth + py * 0.25 < z) continue
-        z = depth + py * 0.25
-        light = 0.5 + (-dx * 0.34 - dy * 0.52) / r + (depth / r - 0.6) * 0.18
-      }
-      if (edge < 0) continue
-      // 잎 뭉치 결
-      const leaf = hash((kind * 98 + x) >> 1, (kind * 34 + y) >> 1)
-      const fleck = leaf > 0.84 ? 0.13 : leaf < 0.16 ? -0.13 : 0
-      dots.push([x, y, edge < 1.2 ? LEAF[0] : tone(LEAF, Math.max(0.18, light * 0.72 + 0.1 - (y / k + 28) * 0.007 + fleck))])
-    }
-  return dots
-}
 function drawPlants() {
   const canvas = document.createElement('canvas')
   canvas.width = CELL_W * (STEPS + 1)
@@ -86,10 +50,9 @@ function drawPlants() {
   const ctx = canvas.getContext('2d')!
   const image = ctx.createImageData(canvas.width, canvas.height)
   const buf = new Uint32Array(image.data.buffer)
-  const grass = TUFT.flatMap((line, j) => [...line].flatMap((c, i): Dot[] => (c === '.' ? [] : [[i, j - 8, LEAF[c === 'l' ? 5 : c === 'm' ? 3 : 1]]])))
   for (let kind = 0; kind <= GRASS_KIND; kind++) {
     const [fx, fy] = FOOT(kind)
-    const [dots, low, tall] = kind === GRASS_KIND ? [grass, 0, 8] : [crown(kind), 7, 47]
+    const [dots, low, tall] = kind === GRASS_KIND ? [TUFT, 0, 8] : [crown(kind), 7, 47]
     for (let step = 0; step <= STEPS; step++)
       for (const [x, y, c] of dots) {
         // 위로 갈수록 많이 휜다. 줄마다 다른 때에 한 도트씩 옮겨 가서 부드럽게 보인다.
@@ -141,8 +104,8 @@ function drawTown() {
       put(x, y, c)
     }
   // 물가의 돌
-  const banks: Point[] = Array.from({ length: 14 }, (_, k) => [LEFT - 58 + k * 9, 254])
-  for (let y = 262; y < H - OY; y += 9) banks.push([LEFT - 58, y], [LEFT + 59, y + 3])
+  const banks: Point[] = Array.from({ length: 28 }, (_, k) => [LEFT - 58 + (k % 14) * 9, k < 14 ? 219 : 292])
+  for (let y = 228; y < 290; y += 9) banks.push([LEFT - 58, y], [LEFT + 59, y + 3])
   banks.forEach(([cx, cy], k) => {
     const r = 5 + hash(k, 5) * 1.6
     for (let y = -r; y <= r; y++)
@@ -254,31 +217,31 @@ function drawTown() {
     for (let i = 0; i < 13; i++) box(cx + 4 + i, by - 11 - i, 4, 4, i > 10 ? GOLD[1] : i % 5 === 4 ? WOOD[1] : WOOD[3])
   }
   const things: [y: number, draw: () => unknown][] = [
-    [112, () => (house(LEFT, 112, 108, 60, TEAL, LEFT + 22, [-50, -26]), chimney(LEFT - 26, 47))],
-    [112, () => (house(RIGHT, 112, 108, 60, CORAL, RIGHT + 22, [-50, -26]), chimney(RIGHT - 26, 47))],
-    [226, () => (house(RIGHT, 226, 140, 78, SLATE, RIGHT, [-48, -25, 25, 48]), dome(RIGHT, 181))],
-    [226, () => sign(LEFT + 80, 226)],
-    [262, () => (fence(RIGHT - 72, 262, 18), sign(RIGHT, 264))],
+    [134, () => (house(LEFT, 134, 108, 60, TEAL, LEFT + 22, [-50, -26]), chimney(LEFT - 26, 69))],
+    [134, () => (house(RIGHT, 134, 108, 60, CORAL, RIGHT + 22, [-50, -26]), chimney(RIGHT - 26, 69))],
+    [222, () => (house(LAB, 222, 140, 78, SLATE, LAB, [-48, -25, 25, 48]), dome(LAB, 177))],
+    [208, () => sign(LEFT + 78, 208)],
+    [254, () => (fence(LAB - 72, 254, 18), sign(LAB, 256))],
     ...BEDS.map(([x, y, w, rows]) => [y, () => bed(x, y, w, rows)] as [number, () => void]),
   ]
   for (let j = 0; j < 27; j++)
     for (let i = 0; i < 40; i++) {
       const [x, y] = [-OX + i * 36 + (j % 2) * 18, -OY + 40 + j * 28]
       // 마을은 네모난 빈터다. 옆 가장자리 줄은 아래에서 따로 반듯하게 심는다.
-      const open = x > -10 && x < 650 && y > 38 && y < 362
-      if (open || (Math.abs(x - 262) < 50 && y < 76) || (Math.abs(x - LEFT) < 80 && y > 240)) continue
+      const open = x > 16 && x < 624 && y > 66 && y < 342
+      if (open || (Math.abs(x - GATE) < 50 && y < 76)) continue
       things.push([y, () => tree(x, y)])
     }
-  for (let y = 64; y < 362; y += 28) for (const x of [10, 630]) things.push([y, () => tree(x, y)])
-  for (let y = 41; y > -OY; y -= 7)
+  for (let y = 92; y < 342; y += 28) for (const x of [36, 604]) things.push([y, () => tree(x, y)])
+  for (let y = 69; y > -OY; y -= 7)
     for (let i = 0; i < 14; i++) {
-      const [x, by] = [181 + i * 12 + (y & 1) * 6 + Math.floor(hash(i, y) * 3), y + Math.floor(hash(y, i) * 4)]
+      const [x, by] = [GATE - 81 + i * 12 + (y & 1) * 6 + Math.floor(hash(i, y) * 3), y + Math.floor(hash(y, i) * 4)]
       if (inWild(x + 6, by - 3)) things.push([by, () => plants.push([x, by, GRASS_KIND])])
     }
-  for (let i = 0; i < 33; i++) things.push([280 + (i % 3) * 13, () => bloom(RIGHT - 65 + Math.floor(i / 3) * 13, 276 + (i % 3) * 13, [PINK, WHITE, GOLD][Math.floor(i / 3) % 3])])
-  for (let i = 0; i < 170; i++) {
-    const [x, y] = [Math.floor(hash(i, 71) * 610) + 14, Math.floor(hash(i, 72) * 300) + 44]
-    const busy = inWild(x, y - 10) || waterAt(x, y) < 1.3 || BEDS.some(([bx, by, w, rows]) => x > bx - 8 && x < bx + w + 8 && y > by - 22 && y < by + rows * 8 + 10) || (Math.abs(x - RIGHT) < 84 && y > 136 && y < 316) || (y < 122 && (Math.abs(x - LEFT) < 66 || Math.abs(x - RIGHT) < 66))
+  for (let i = 0; i < 22; i++) things.push([272 + (i % 2) * 13, () => bloom(LAB - 65 + (i >> 1) * 13, 268 + (i % 2) * 13, [PINK, WHITE, GOLD][(i >> 1) % 3])])
+  for (let i = 0; i < 90; i++) {
+    const [x, y] = [Math.floor(hash(i, 71) * 490) + 75, Math.floor(hash(i, 72) * 214) + 76]
+    const busy = inWild(x, y - 10) || waterAt(x, y) < 1.3 || BEDS.some(([bx, by, w, rows]) => x > bx - 8 && x < bx + w + 8 && y > by - 22 && y < by + rows * 8 + 10) || (Math.abs(x - LAB) < 84 && y > 136 && y < 316) || (y < 144 && (Math.abs(x - LEFT) < 66 || Math.abs(x - RIGHT) < 66))
     if (!busy && hash(i, 73) > 0.45) things.push([y, () => bloom(x, y, [PINK, GOLD, WHITE][i % 3])])
   }
   things.sort((a, b) => a[0] - b[0]).forEach(([, draw]) => draw())
@@ -296,7 +259,7 @@ const bendAt = (x: number, y: number, t: number) => {
 }
 
 /** 연못에 반짝이는 물결: x, y, 박자 */
-const RIPPLES = Array.from({ length: 70 }, (_, i) => [Math.floor(hash(i, 3) * 84) + LEFT - 44, Math.floor(hash(i, 4) * 340) + 262, i % 4] as const)
+const RIPPLES = Array.from({ length: 14 }, (_, i) => [Math.floor(hash(i, 3) * 84) + LEFT - 44, Math.floor(hash(i, 4) * 56) + 228, i % 4] as const)
 
 /** 게임을 하고 돌아올 때마다 다시 그리지 않게 남겨 둔다. */
 let drawn: { town: ReturnType<typeof drawTown>; plants: HTMLCanvasElement } | undefined

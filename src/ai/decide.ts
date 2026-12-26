@@ -36,6 +36,12 @@ export function viewOf(state: MatchState, id: number): AiView {
 /** 체력이 이보다 낮으면 골드를 아끼지 않는다. */
 const DANGER_HP = 30
 
+/** 별을 올리는 AI 도 이 라운드부터는 레벨을 올린다. 계속 뽑기만 하면 레벨 5에 머문다. */
+const REROLL_UNTIL = 10
+
+/** 레벨을 서두르는 AI 가 경험치를 사고도 남겨 두는 골드 */
+const FAST_KEEPS = 40
+
 /** 가장 많이 모은 타입 2개. 같으면 좋아하는 타입이 앞선다. */
 function mainTypes(me: Player, p: Personality): TypeId[] {
   const score = new Map<TypeId, number>(p.favorite.map((t, i) => [t, 0.9 - i * 0.1]))
@@ -66,9 +72,9 @@ function buy(me: Player, main: TypeId[], reserve: number, rng: Rng): Command | n
   return pick ? { t: 'buy', slot: pick.slot } : null
 }
 
-function spend(me: Player, p: Personality, reserve: number): Command | null {
-  const levelReserve = p.style === 'fast' ? Math.min(reserve, 10) : reserve
-  const rerolling = p.style === 'reroll' && me.level >= 5 && me.level < 8 && reserve > 0
+function spend(me: Player, p: Personality, reserve: number, round: number): Command | null {
+  const levelReserve = p.style === 'fast' ? Math.min(reserve, FAST_KEEPS) : reserve
+  const rerolling = p.style === 'reroll' && me.level >= 5 && me.level < 8 && reserve > 0 && round < REROLL_UNTIL
   if (me.level < CONFIG.maxLevel && !rerolling && me.gold - CONFIG.xpCost >= levelReserve) return { t: 'buyXp' }
   if (me.gold - CONFIG.rerollCost >= reserve && freeSlot(me.units) !== null) return { t: 'reroll' }
   return null
@@ -136,7 +142,7 @@ export function decide(view: AiView, p: Personality, rng: Rng): Command | null {
   if (me.offer) return { t: 'pick', index: 0 }
   return (
     buy(me, main, Math.min(reserve, 10), rng) ??
-    spend(me, p, reserve) ??
+    spend(me, p, reserve, view.round) ??
     arrange(me, main) ??
     sell(me, main) ??
     giveItem(me, main)

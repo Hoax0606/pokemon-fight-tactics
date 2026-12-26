@@ -1,13 +1,13 @@
 import { existsSync, statSync } from 'node:fs'
 import { expect, test } from 'vitest'
-import { RATTATA, UNITS } from '../data/units'
+import { UNITS, WILDS } from '../data/units'
 import { sizeOf } from './player'
 import { dirOf, frameAt, sheetOf, unitSize } from './sheets'
 
 const STARS = [1, 2, 3] as const
 
 test('모든 유닛의 별마다 그림 파일이 있고 25MiB보다 작다', () => {
-  for (const u of [...UNITS, RATTATA])
+  for (const u of [...UNITS, ...WILDS])
     for (const star of STARS) {
       const file = `src/assets/sprites/${u.dex[star - 1]}.png`
       expect(existsSync(file), `${u.names[star - 1]}: node tools/roster/sheets.mjs 를 실행하세요`).toBe(true)
@@ -20,7 +20,7 @@ test('이자 받침대에 올릴 나옹 조각상 그림이 있다', () => {
 })
 
 test('모든 동작의 모든 장이 그림판 안에 있다', () => {
-  for (const u of [...UNITS, RATTATA])
+  for (const u of [...UNITS, ...WILDS])
     for (const star of STARS) {
       const s = sheetOf(u.id, star)
       for (const anim of ['idle', 'walk', 'attack', 'hurt', 'faint'] as const)
@@ -65,7 +65,7 @@ test('대기는 되풀이되고, 공격은 정해진 시간에 한 번 끝난다
 })
 
 test('포켓몬은 알아볼 만큼 크고 한 칸을 넘지 않는다', () => {
-  for (const u of [...UNITS, RATTATA])
+  for (const u of [...UNITS, ...WILDS])
     for (const star of STARS) {
       const s = sheetOf(u.id, star)
       const height = s.tall * unitSize(s, sizeOf(u, star))

@@ -29,17 +29,30 @@ test('야생은 바로 시작하고, 사람끼리는 내 맵과 상대 맵이 �
 
 test('내 맵에서는 상대만 볼에서 나온다', () => {
   const { seen, views, time } = run('home')
-  expect(seen).toEqual([{ stage: 'arrive', mine: 1, foe: 0 }, { stage: 'fight', mine: 1, foe: expect.any(Number) }])
+  expect(seen).toEqual([{ stage: 'arrive', mine: 1, foe: 0 }, { stage: 'ready', mine: 1, foe: expect.any(Number) }, { stage: 'fight', mine: 1, foe: 1 }])
   expect(views.every((v) => v.out === 1 && v.ballSize === 0)).toBe(true)
-  expect(time).toBeLessThan(2)
+  expect(time).toBeLessThan(3.5)
 })
 
 test('상대 맵으로 갈 때는 볼에 다 들어간 뒤 옮기고, 가서 다시 나온다', () => {
   const { seen, views, time } = run('away')
-  expect(seen.map((s) => s.stage)).toEqual(['leave', 'go', 'arrive', 'fight'])
+  expect(seen.map((s) => s.stage)).toEqual(['leave', 'go', 'arrive', 'ready', 'fight'])
   expect(seen[0]).toMatchObject({ mine: 1, foe: 0 })
   expect(seen[1]).toMatchObject({ mine: 0, foe: 0 })
   expect(seen[2]).toMatchObject({ mine: 0, foe: 1 })
   expect(views.every((v) => v.out === 1 && v.ballSize === 0)).toBe(true)
-  expect(time).toBeLessThan(4)
+  expect(time).toBeLessThan(5.5)
+})
+
+test('다 나온 뒤 1초 넘게 마주 서 있다가 싸운다', () => {
+  for (const kind of ['wild', 'home', 'away'] as const) {
+    const views = teams()
+    const e = new Entering(kind, views)
+    let still = 0
+    while (!e.done) {
+      e.step(1 / 60)
+      if (views.every((v) => v.out === 1 && v.ballSize === 0)) still += 1 / 60
+    }
+    expect(still, kind).toBeGreaterThan(1.8)
+  }
 })

@@ -12,11 +12,11 @@ export interface Personality {
 
 /** 이름과 수치는 [임시]다. */
 export const PERSONALITIES: Personality[] = [
-  { name: '불씨', style: 'reroll', saveGold: 20, favorite: ['fire', 'fighting', 'dark'] },
+  { name: '불씨', style: 'reroll', saveGold: 40, favorite: ['fire', 'fighting', 'dark'] },
   { name: '물결', style: 'balanced', saveGold: 30, favorite: ['water', 'ice', 'flying'] },
-  { name: '새싹', style: 'economy', saveGold: 50, favorite: ['grass', 'bug', 'poison'] },
-  { name: '번개', style: 'fast', saveGold: 20, favorite: ['electric', 'steel', 'flying'] },
+  { name: '새싹', style: 'economy', saveGold: 40, favorite: ['grass', 'bug', 'poison'] },
+  { name: '번개', style: 'fast', saveGold: 50, favorite: ['electric', 'steel', 'flying'] },
   { name: '바위', style: 'balanced', saveGold: 30, favorite: ['rock', 'ground', 'steel'] },
   { name: '달빛', style: 'economy', saveGold: 40, favorite: ['psychic', 'fairy', 'ghost'] },
-  { name: '이빨', style: 'fast', saveGold: 30, favorite: ['dragon', 'normal', 'dark'] },
+  { name: '이빨', style: 'fast', saveGold: 50, favorite: ['dragon', 'normal', 'dark'] },
 ]

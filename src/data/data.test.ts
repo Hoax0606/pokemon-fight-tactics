@@ -6,7 +6,7 @@ import { faceAt } from '../board/sheets'
 import { CREDITS } from './credits'
 import { ITEM_NAMES, VITAMINS, VITAMIN_STATS, itemName } from './items'
 import { SYNERGIES } from './synergies'
-import { RATTATA, UNITS, unitDef, wildTeam } from './units'
+import { UNITS, WILDS, unitDef, wildTeam } from './units'
 
 test('등장 확률은 레벨마다 합이 100이다', () => {
   expect(CONFIG.odds).toHaveLength(CONFIG.maxLevel)
@@ -72,7 +72,7 @@ test('별이 오르면 진화하고, 더 진화할 수 없으면 그대로다', 
 })
 
 test('모든 유닛에 그림 제작자와 이용 조건이 있다', () => {
-  expect(CREDITS.map((c) => c.defId).sort()).toEqual([...UNITS, RATTATA].map((u) => u.id).sort())
+  expect(CREDITS.map((c) => c.defId).sort()).toEqual([...UNITS, ...WILDS].map((u) => u.id).sort())
   for (const c of CREDITS) {
     expect(c.authors.length, c.defId).toBeGreaterThan(0)
     expect(c.license, c.defId).toBeTruthy()
@@ -100,14 +100,26 @@ test('야생 팀은 겹치지 않는 칸에 서고 점점 강해진다', () => {
   expect(wildTeam(21).every((u) => u.star === 2)).toBe(true)
 })
 
+test('야생은 라운드마다 한 가지만 나오고, 시즌 1에 없는 포켓몬이다', () => {
+  const season = new Set(UNITS.flatMap((u) => u.dex))
+  const seen = [1, 9, 15, 21, 27, 33, 39, 45].map((round) => {
+    const ids = new Set(wildTeam(round).map((u) => u.defId))
+    expect(ids.size, `${round}`).toBe(1)
+    return [...ids][0]
+  })
+  expect(new Set(seen).size).toBe(8)
+  for (const u of WILDS) for (const dex of u.dex) expect(season.has(dex), u.names[0]).toBe(false)
+  expect(wildTeam(51)).toEqual(wildTeam(45))
+})
+
 test('초상화가 있는 포켓몬은 모두 그림판에서 서로 다른 칸을 쓴다', () => {
-  const spots = [...new Set([...UNITS, RATTATA].flatMap((u) => u.dex))].map((dex) => faceAt(dex).join())
+  const spots = [...new Set([...UNITS, ...WILDS].flatMap((u) => u.dex))].map((dex) => faceAt(dex).join())
   expect(new Set(spots).size).toBe(spots.length)
   expect(faceAt('0001')).toEqual([0, 0])
 })
 
 test('초상화 제작자도 적는다', () => {
-  const rattata = CREDITS.find((c) => c.defId === RATTATA.id)!
+  const rattata = CREDITS.find((c) => c.defId === 'rattata')!
   expect(rattata.authors.length).toBeGreaterThan(1)
   expect(rattata.license).toContain('원작 게임 그림')
 })

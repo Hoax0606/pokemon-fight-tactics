@@ -60,13 +60,14 @@ test('라운드가 끝나면 결과를 한 줄로 알려준다', () => {
   expect(summarize(won, gift)).toBe('승리 · 아이템 1개 획득')
 })
 
-test('전투가 끝나면 결과를 먼저 알리고, 다음 라운드에 수입과 이자를 알린다', () => {
+test('골드와 이자는 알리지 않고 들어오기만 한다', () => {
   let s = matchReducer(skipTo(4), { t: 'begin' })
   const m = s.match!
   s = { ...s, match: { ...m, players: m.players.map((p) => (p.human ? { ...p, gold: 49 } : p)), fights: m.fights.map((f) => (f.a === 0 ? { ...f, result: { ...f.result, winner: 'a' as const } } : f)) } }
   const won = matchReducer(s, { t: 'result' })
-  expect(won).toMatchObject({ notice: '승리 · 1골드 획득', match: { round: 4, phase: 'battle' } })
+  expect(won).toMatchObject({ notice: '승리', match: { round: 4, phase: 'battle' } })
+  expect(won.match!.players[0].gold).toBe(50)
   const next = matchReducer(won, { t: 'finish' })
-  expect(next.match!.round).toBe(5)
-  expect(next.notice).toMatch(/^승리 · 수입 \d+골드 \(이자 5\)$/)
+  expect(next).toMatchObject({ notice: '승리', match: { round: 5 } })
+  expect(next.match!.players[0].gold).toBeGreaterThanOrEqual(60)
 })

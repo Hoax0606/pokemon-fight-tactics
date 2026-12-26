@@ -78,6 +78,18 @@ test('평소에는 이자를 남기고 체력이 낮으면 다 쓴다', () => {
   expect(play(make({ gold: 50, units, shop, level: 2, hp: 20 }), saver).gold).toBeLessThan(CONFIG.xpCost + 5)
 })
 
+test('다시 뽑는 AI 도 10라운드부터는 레벨을 올리고, 레벨을 서두르는 AI 도 이자는 남긴다', () => {
+  const units = [bench(50, 0, UNITS[0].id), bench(51, 1, UNITS[1].id)]
+  const at = (round: number, style: string, gold: number) =>
+    play({ ...make({ gold, units, shop: [null, null, null, null, null], level: 5 }), round }, PERSONALITIES.find((p) => p.style === style)!)
+  const grown = (p: Player) => p.level > 5 || p.xp > 0
+  expect(grown(at(9, 'reroll', 60))).toBe(false)
+  expect(grown(at(10, 'reroll', 60))).toBe(true)
+  const fast = at(10, 'fast', 60)
+  expect(grown(fast)).toBe(true)
+  expect(fast.gold).toBeGreaterThanOrEqual(40)
+})
+
 test('같은 계열을 두 마리 세우기보다 새 계열을 올린다', () => {
   const [a, b, c] = UNITS.filter((u) => u.cost === 1)
   const on = (uid: number, col: number, defId: string): Unit => ({ ...bench(uid, 0, defId), pos: { zone: 'board', row: 0, col } })
