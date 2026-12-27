@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { DEFAULT_KEYS } from '../ui/keys'
 import { type Api, SESSION, type Saved, cleanId, cleanNickname, createAccount } from './account'
 
-const saved = (reroll: string, team: string[] = []): Saved => ({ keys: { ...DEFAULT_KEYS, reroll }, plans: { active: 0, teams: [team, [], []] } })
+const saved = (reroll: string, team: string[] = []): Saved => ({ keys: { ...DEFAULT_KEYS, reroll }, plans: { active: 0, teams: [team, [], []] }, trainer: 'girl' })
 const flush = () => vi.advanceTimersByTimeAsync(0)
 
 /** 서버와 브라우저를 흉내 낸다. */
@@ -63,7 +63,9 @@ test('처음 로그인하면 닉네임을 묻고 브라우저의 설정을 옮�
   await flush()
   expect(t.view().state).toBe('new')
   await t.account.create('새벽산책')
-  expect(t.server.row).toEqual({ nickname: '새벽산책', data: saved('KeyZ') })
+  expect(t.server.row).toEqual({ nickname: '새벽산책', data: { ...saved('KeyZ'), trainer: null } })
+  // 손님으로 고른 트레이너는 물려받지 않고 가입할 때 새로 고른다.
+  expect(t.browser.now.trainer).toBeNull()
   expect(t.view()).toMatchObject({ state: 'in', nickname: '새벽산책', error: null })
 })
 
@@ -110,9 +112,9 @@ test('다른 계정이 못 보낸 변경은 무시한다', async () => {
 })
 
 test('계정의 값이 망가졌으면 기본값으로 읽는다', async () => {
-  const t = setup({ row: { nickname: '밤톨이', data: { keys: { reroll: 7 }, plans: 'x' } } })
+  const t = setup({ row: { nickname: '밤톨이', data: { keys: { reroll: 7 }, plans: 'x', trainer: 'x' } } })
   await t.account.start()
-  expect(t.browser.now).toEqual({ keys: DEFAULT_KEYS, plans: { active: 0, teams: [[], [], []] } })
+  expect(t.browser.now).toEqual({ keys: DEFAULT_KEYS, plans: { active: 0, teams: [[], [], []] }, trainer: null })
 })
 
 test('바꾸고 1초 뒤에 한 번만 보낸다', async () => {
@@ -482,4 +484,46 @@ test('닉네임을 정하다 그만두면 빈 계정을 남기지 않는다', as
   off.server.down = true
   await off.account.cancel()
   expect(off.view().state).toBe('guest')
+})
+
+test('로그인 창에서 돌아왔으면 계정을 다 읽을 때까지 기다리게 한다', async () => {
+  const t = setup({ row: row(), returning: true })
+  let free = () => {}
+  t.api.session = () => new Promise((done) => (free = () => done('u1')))
+  void t.account.start()
+  let ready = false
+  void t.account.settled().then(() => (ready = true))
+  await flush()
+  expect(ready).toBe(false)
+  free()
+  await flush()
+  expect(ready).toBe(true)
+  expect(t.view().state).toBe('in')
+  // 돌아온 것이 아니면 서버를 기다리지 않는다.
+  const slow = setup({ row: row() })
+  slow.api.session = () => new Promise(() => {})
+  void slow.account.start()
+  await slow.account.settled()
+  expect(slow.view().state).toBe('loading')
+})
+
+test('한 번 고른 트레이너는 다른 컴퓨터의 변경이 덮지 못한다', async () => {
+  const none = { ...saved('KeyX'), trainer: null }
+  // 두 곳에서 고르기 전에 열어 두었고, 다른 곳에서 먼저 골랐다.
+  const t = setup({ row: { nickname: '밤톨이', data: none } })
+  await t.account.start()
+  t.server.row = { nickname: '밤톨이', data: saved('KeyX') }
+  t.browser.now = { ...saved('KeyA'), trainer: 'boy' }
+  t.account.changed()
+  await vi.advanceTimersByTimeAsync(1500)
+  expect(t.server.row!.data).toEqual(saved('KeyA'))
+  expect(t.browser.now.trainer).toBe('girl')
+})
+
+test('못 보낸 변경이 이겨도 계정의 트레이너는 그대로다', async () => {
+  const t = setup({ row: { nickname: '밤톨이', data: saved('KeyX') }, cache: { uid: 'u1', nickname: '밤톨이', unsent: true }, local: { ...saved('KeyZ'), trainer: 'boy' } })
+  await t.account.start()
+  await flush()
+  expect(t.server.row!.data).toEqual(saved('KeyZ'))
+  expect(t.browser.now.trainer).toBe('girl')
 })

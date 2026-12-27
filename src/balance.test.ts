@@ -1,12 +1,13 @@
 import { expect, test } from 'vitest'
 import { PERSONALITIES } from './ai/personalities'
 import { CONFIG, roundKind } from './data/config'
-import { ITEM_NAMES, VITAMINS } from './data/items'
+import { ITEMS, ITEM_NAMES, type MadeId, VITAMINS, itemName } from './data/items'
 import { SYNERGIES, TYPES } from './data/synergies'
 import { UNITS, unitDef } from './data/units'
 import { simulate } from './game/battle/sim'
 import { createMatch } from './game/match'
 import { Rng } from './game/rng'
+import { suits } from './ai/decide'
 import type { BattleSetup, ItemId, Player, Unit } from './game/types'
 import { playAiTurns, proceed } from './session'
 
@@ -143,6 +144,7 @@ test.runIf(GAMES).each([4, 6])('맞대결 승률은 동료 %i마리일 때 모�
   expect(bad).toEqual([])
 })
 
+const MADE = Object.keys(ITEMS) as MadeId[]
 const pull = <T>(rng: Rng, xs: T[]) => xs.splice(rng.int(xs.length), 1)[0]
 
 /** 근접은 앞 두 줄, 원거리는 뒤 두 줄의 무작위 칸에 놓은 2성 팀 */
@@ -157,26 +159,31 @@ function squad(rng: Rng, ids: string[]): BattleSetup {
   }
 }
 
-// 똑같은 두 팀에서 첫 유닛의 아이템만 다르게 한다. 같은 재료 둘을 합친 완성품 셋을 든다.
-test.runIf(GAMES)('아이템 맞대결 승률은 모두 35~65%다', { timeout: 600_000 }, () => {
-  const score = new Map(VITAMINS.map((v) => [v, { near: [] as number[], far: [] as number[] }]))
-  VITAMINS.forEach((one, i) => VITAMINS.slice(i + 1).forEach((two, j) => {
-    for (let k = 0; k < GAMES * 4; k++) {
-      const rng = new Rng(i * 1e6 + j * 1e4 + k)
+// 똑같은 두 팀에서 셋이 같은 완성품을 하나씩 든다. 한쪽은 잴 아이템, 다른 쪽은 무작위 아이템이다.
+test.runIf(GAMES)('아이템 맞대결 승률은 모두 40~60%다', { timeout: 600_000 }, () => {
+  const bad: string[] = []
+  const rows = MADE.map((item, i) => {
+    let won = 0
+    for (let k = 0; k < GAMES * 20; k++) {
+      const rng = new Rng(i * 1e5 + k)
       const pool = UNITS.map((u) => u.id)
       const base = squad(rng, Array.from({ length: 7 }, () => pull(rng, pool)))
-      const give = (v: typeof one): BattleSetup => ({ units: base.units.map((u, n) => (n ? u : { ...u, items: Array(3).fill(`${v}+${v}`) })) })
-      const [a, b] = k % 2 ? [two, one] : [one, two]
-      const { winner } = simulate(give(a), give(b), k, false)
-      const reach = unitDef(base.units[0].defId).stats.range === 1 ? 'near' : 'far'
-      score.get(a)![reach].push(winner === 'a' ? 1 : 0)
-      score.get(b)![reach].push(winner === 'b' ? 1 : 0)
+      // 어울리는 유닛부터 셋이 든다.
+      const give = (id: MadeId): BattleSetup => {
+        const fit = base.units.toSorted((a, b) => suits(id, b.defId) - suits(id, a.defId)).slice(0, 3)
+        return { units: base.units.map((u) => (fit.includes(u) ? { ...u, items: [id] } : u)) }
+      }
+      const [mine, foe] = [give(item), give(rng.pick(MADE.filter((m) => m !== item)))]
+      const { winner } = simulate(k % 2 ? foe : mine, k % 2 ? mine : foe, k, false)
+      if (winner === (k % 2 ? 'b' : 'a')) won++
     }
-  }))
-  const pct = (xs: number[]) => `${(mean(xs) * 100).toFixed(0)}%`
-  const bad = [...score].filter(([, { near, far }]) => Math.abs(mean([...near, ...far]) - 0.5) > 0.15)
-  for (const [v, { near, far }] of score) console.log(`${ITEM_NAMES[v]}: 모두 ${pct([...near, ...far])}, 근접 ${pct(near)}, 원거리 ${pct(far)}`)
-  expect(bad.map(([v]) => ITEM_NAMES[v])).toEqual([])
+    return { item, rate: won / GAMES / 20 }
+  })
+  for (const { item, rate } of rows.toSorted((a, b) => b.rate - a.rate)) {
+    console.log(`${itemName(item)}: ${(rate * 100).toFixed(1)}%`)
+    if (Math.abs(rate - 0.5) > 0.1) bad.push(itemName(item))
+  }
+  expect(bad).toEqual([])
 })
 
 // 기술이 방어나 체력을 따르면 한 아이템을 몰아 준 방어형이 혼자 튈 수 있다. 똑같은 여섯에 방어형만 다르게 붙인다.

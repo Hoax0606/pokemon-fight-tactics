@@ -5,9 +5,10 @@ import { CONFIG } from '../data/config'
 import { unitDef } from '../data/units'
 import type { BattleEvent, TypeId } from '../game/types'
 import { TYPE_COLORS } from './art'
+import { attackScene } from './attackScenes'
 import { type At, Particles, type ParticlesApi } from './Particles'
 import { HitNumbers, type HitNumbersApi } from './HitNumbers'
-import { evolveScene, levelScene, synergyScene } from './evolve'
+import { evolveScene, levelScene, splitScene, synergyScene, tidalScene } from './evolve'
 import { hitNumbers } from './hits'
 import type { UnitView } from './player'
 import { SkillFx, type SkillFxApi } from './SkillFx'
@@ -25,6 +26,12 @@ export interface EffectsApi {
   /** 시너지 단계가 오른 타입의 포켓몬들 */
   synergy: (team: UnitView[], type: TypeId, top: boolean) => void
   levelUp: () => void
+  /** 원본에게서 갈라져 나오는 분신 */
+  split: (v: UnitView) => void
+  /** 이긴 쪽이 진 트레이너에게 던지는 빛. big 은 이긴 트레이너가 던지는 큰 것이다. */
+  hurl: (from: At, to: At, type: TypeId, big: boolean, seconds: number) => void
+  /** 그 빛이 맞거나 구체가 열리며 터진다. */
+  pop: (at: At, type: TypeId, big: boolean) => void
 }
 
 const FIELD: Record<Extract<BattleEvent, { k: 'field' }>['effect'], TypeId> = {
@@ -56,6 +63,15 @@ export function Effects({ max, world, ref }: Props) {
     evolve: (v) => evolveScene(skills.current!, v),
     synergy: (team, type, top) => synergyScene(skills.current!, team, type, top),
     levelUp: () => levelScene(skills.current!),
+    split: (v) => splitScene(skills.current!, v),
+    hurl(from, to, type, big, seconds) {
+      skills.current!.add('orb', type, from, { life: seconds, w: big ? 1.1 : 0.6, to, arc: big ? 1.6 : 0.9 })
+      particles.current!.shoot(from, to, type, big ? 16 : 6, seconds)
+    },
+    pop(at, type, big) {
+      skills.current!.add('burst', type, at, { life: 0.3, w: big ? 2.2 : 1.2 })
+      particles.current!.burst(at, type, big ? 26 : 8, big ? 1.6 : 1)
+    },
     play(events, views, tick) {
       // 보는 전투가 바뀌면 앞 전투의 장면은 버린다.
       if (queue.current.views !== views) {
@@ -72,6 +88,7 @@ export function Effects({ max, world, ref }: Props) {
         if (e.k === 'field') {
           const type = FIELD[e.effect]
           for (const v of views.values()) if (v.alive && v.side !== e.side) p.burst(chest(v), type, 40, 1.6)
+          if (e.effect === 'tidal' && !calm.matches) tidalScene(skills.current!, e.side === 'a')
           if (!calm.matches) {
             flash.current!.color.set(TYPE_COLORS[type])
             flash.current!.opacity = 0.45
@@ -83,14 +100,11 @@ export function Effects({ max, world, ref }: Props) {
         if (!('id' in e)) continue
         const v = views.get(e.id)
         if (!v) continue
-        const def = unitDef(v.defId)
-        const main = def.types[0]
+        const main = unitDef(v.defId).types[0]
         const scene = sceneOf(v)
         if (e.k === 'attack') {
           const target = views.get(e.target)
-          if (!target) continue
-          if (def.stats.range > 1) p.shoot(chest(v), chest(target), main, 7, 0.22)
-          else if (!e.miss) p.burst(chest(target), main, 5, 0.7)
+          if (target) attackScene(skills.current!, v, target, !e.miss)
         } else if (e.k === 'cast' && scene) {
           const targets = targetsOf(e, v, views)
           const draw = e.again && scene.again ? scene.again : scene.hit

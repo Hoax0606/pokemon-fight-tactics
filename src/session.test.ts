@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { PERSONALITIES } from './ai/personalities'
-import { CONFIG, roundKind } from './data/config'
+import { CONFIG, prepSeconds, roundKind } from './data/config'
 import { createMatch } from './game/match'
 import { newPool } from './game/shop'
 import type { MatchState } from './game/types'
@@ -15,7 +15,7 @@ function playOut(seed: number) {
   let s = playAiTurns(createMatch(seed, names))
   let seconds = 0
   while (s.phase !== 'over' && s.round <= 60) {
-    if (s.phase === 'prep' && roundKind(s.round) !== 'item') seconds += CONFIG.prepSeconds
+    if (s.phase === 'prep' && roundKind(s.round) !== 'item') seconds += prepSeconds(s.round)
     if (s.phase === 'prep' && s.round > 3)
       for (const p of s.players)
         if (p.place === null) expect(p.units.some((u) => u.pos.zone === 'board'), `${seed}/${s.round}`).toBe(true)

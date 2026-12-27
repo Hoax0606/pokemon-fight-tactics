@@ -1,3 +1,4 @@
+import { type TrainerId, checkTrainer } from '../data/trainers'
 import { type Plans, checkPlans } from '../save/save'
 import { type Keys, loadKeys } from '../ui/keys'
 
@@ -5,6 +6,8 @@ import { type Keys, loadKeys } from '../ui/keys'
 export interface Saved {
   keys: Keys
   plans: Plans
+  /** 가입할 때 한 번 고른다. 아직이면 null */
+  trainer: TrainerId | null
 }
 /** 아이디로 들어가려 한 결과. wrong 은 아이디나 비밀번호가 틀림, weak 는 서버가 약하다고 본 비밀번호, busy 는 너무 자주 시도함 */
 export type Entered = 'ok' | 'taken' | 'wrong' | 'weak' | 'busy'
@@ -124,12 +127,21 @@ export function createAccount({ enabled, session, returning, failed, api, store,
   let done = 0
   /** gone 을 받고 이미 다시 읽어 본 번호 */
   let checked = -1
+  /** 서버에 이미 고른 트레이너가 있다. 없으면 보내기 전에 다른 곳에서 골랐는지 본다. */
+  let chosen = false
   let timer: ReturnType<typeof setTimeout> | undefined
   let sending: Promise<unknown> = Promise.resolve()
 
   const mark = (unsent: boolean) => {
     if (uid && view.nickname) remember({ uid, nickname: view.nickname, unsent })
     set({ unsent })
+  }
+
+  /** 트레이너는 한 번만 고른다. 계정에 있으면 이 브라우저의 것보다 먼저다. */
+  const keepTrainer = (data: unknown) => {
+    const trainer = checkTrainer((data as Partial<Saved> | null | undefined)?.trainer)
+    chosen = trainer !== null
+    if (trainer && trainer !== local.read().trainer) local.write({ ...local.read(), trainer })
   }
 
   const send = () => {
@@ -139,8 +151,16 @@ export function createAccount({ enabled, session, returning, failed, api, store,
       if (mine !== turn || !uid || view.state !== 'in' || !view.unsent) return
       const sent = version
       try {
-        const r = await (await api()).save(uid, local.read())
+        const server = await api()
+        if (!chosen) {
+          const row = await server.load(uid)
+          if (mine !== turn) return
+          keepTrainer(row?.data)
+        }
+        const data = local.read()
+        const r = await server.save(uid, data)
         if (mine !== turn) return
+        chosen ||= r !== 'gone' && data.trainer !== null
         if (r === 'gone') {
           if (checked !== sent) void read(false)
           checked = sent
@@ -192,10 +212,12 @@ export function createAccount({ enabled, session, returning, failed, api, store,
       // 이 브라우저에서 처음 여는 계정이면, 여기 있던 값은 이 계정의 것이 아니다.
       const mineWins = old?.uid === who && (old.unsent || done !== version)
       set({ state: 'in', nickname: row.nickname, google, ask: false })
-      if (!mineWins) {
+      if (mineWins) keepTrainer(row.data)
+      else {
         done = version
         const data = row.data as Partial<Saved> | null
-        local.write({ keys: loadKeys(data?.keys), plans: checkPlans(data?.plans) })
+        local.write({ keys: loadKeys(data?.keys), plans: checkPlans(data?.plans), trainer: checkTrainer(data?.trainer) })
+        chosen = local.read().trainer !== null
       }
       mark(mineWins)
       if (mineWins) void send()
@@ -242,6 +264,17 @@ export function createAccount({ enabled, session, returning, failed, api, store,
       listeners.add(f)
       return () => void listeners.delete(f)
     },
+    /** 로그인 창에서 돌아왔으면 계정을 다 읽었거나 기다리기를 그만뒀을 때 끝난다. 아니면 바로 끝난다. */
+    settled: () =>
+      new Promise<void>((done) => {
+        const look = () => {
+          if (view.ask && view.state === 'loading') return
+          listeners.delete(look)
+          done()
+        }
+        listeners.add(look)
+        look()
+      }),
     start: async () => {
       if (waiting) await read(returning)
       if (!failed || view.state !== 'in') return
@@ -317,12 +350,16 @@ export function createAccount({ enabled, session, returning, failed, api, store,
       if (!uid) return
       const mine = turn
       set({ error: null })
+      // 트레이너는 계정마다 가입할 때 고른다. 손님으로 고른 것을 물려받지 않는다.
+      const fresh = { ...local.read(), trainer: null }
       try {
-        const r = await (await api()).create(uid, nickname, local.read())
+        const r = await (await api()).create(uid, nickname, fresh)
         if (mine !== turn) return
         if (r === 'gone') return void (await signOut(true, true))
         if (r === 'exists') return void read(false)
         if (r === 'taken') return set({ error: '이미 다른 사람이 쓰는 닉네임입니다.' })
+        local.write(fresh)
+        chosen = false
         set({ state: 'in', nickname, ask: false })
         mark(false)
       } catch {

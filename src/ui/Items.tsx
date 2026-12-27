@@ -1,36 +1,58 @@
 import { type PointerEvent as Press, useContext, useEffect, useRef, useState } from 'react'
 import { ITEM_COLORS } from '../board/art'
-import { VITAMINS, itemName } from '../data/items'
-import { isVitamin, itemStats } from '../game/items'
+import { REMOVER_ICON, REMOVER_NAME, VITAMINS, itemIcon, itemName, madeItem, ITEM } from '../data/items'
+import { SYNERGIES } from '../data/synergies'
+import { combine, isVitamin, itemStats } from '../game/items'
 import type { ItemId, VitaminId } from '../game/types'
 import { KeysContext } from './Kbd'
 import { keyName } from './keys'
 
 const STAT: Record<VitaminId, string> = {
-  hp: '체력', atk: '공격', def: '방어', spAtk: '특공', spDef: '특방', atkSpeed: '공속', mana: '기력',
+  hp: '체력', atk: '공격', def: '방어', spAtk: '특공', spDef: '특방', atkSpeed: '공속', mana: '기력', crit: '급소',
 }
-/** 아이템 대신 분리기를 집었을 때의 번호 */
+const PERCENT: VitaminId[] = ['atkSpeed', 'crit']
+
+/** 이름으로 찾는 아이템 그림 */
+const ART = Object.fromEntries(
+  Object.entries(import.meta.glob<string>('../assets/items/*.png', { eager: true, import: 'default' })).map(([path, url]) => [path.split('/').at(-1)!.slice(0, -4), url]),
+)
+/** 아이템 대신 제거기를 집었을 때의 번호 */
 export const REMOVER = -1
 
-export function itemText(item: ItemId): string {
+/** 재료에서 온 능력치 */
+export function itemStatText(item: ItemId): string {
   const sum = itemStats([item])
   return VITAMINS.filter((v) => sum[v])
-    .map((v) => `${STAT[v]} +${v === 'atkSpeed' ? `${Math.round(sum[v] * 100)}%` : sum[v]}`)
+    .map((v) => `${STAT[v]} +${PERCENT.includes(v) ? `${Math.round(sum[v] * 100)}%` : sum[v]}`)
     .join(', ')
 }
 
-/** 재료의 능력치 이름을 짧게 보여 준다. 완성품은 두 색을 함께 쓴다. */
+/** 완성품이 더 하는 일. 재료면 없다. */
+export function itemEffect(item: ItemId): string | null {
+  const made = madeItem(item)
+  if (!made) return null
+  return made.text + (made.type ? ` ${SYNERGIES[made.type].name} 타입이 지니면 주는 피해 +${ITEM.typeBoost * 100}%.` : '')
+}
+
+export const itemText = (item: ItemId): string => [itemStatText(item), itemEffect(item)].filter(Boolean).join('. ')
+
+/** 아이템 그림. 테두리는 재료의 색이고, 완성품은 두 색을 함께 쓴다. */
 export function ItemTile({ item }: { item: ItemId }) {
   const parts = item.split('+') as VitaminId[]
   const [a, b = a] = parts.map((v) => ITEM_COLORS[v])
   return (
     <span className="item" data-made={!isVitamin(item)} style={{ borderImage: `linear-gradient(135deg, ${a} 50%, ${b} 50%) 1` }}>
-      {parts.map((v, i) => (
-        <span key={i}>{STAT[v]}</span>
-      ))}
+      <img src={ART[itemIcon(item)]} alt="" draggable={false} />
     </span>
   )
 }
+
+export const RemoverTile = ({ count }: { count?: number }) => (
+  <span className="item remover">
+    <img src={ART[REMOVER_ICON]} alt="" draggable={false} />
+    {count !== undefined && <b>{count}</b>}
+  </span>
+)
 
 interface Props {
   items: ItemId[]
@@ -127,7 +149,7 @@ export function Items({ items, removers, picked, onPick, onCombine, onDrop }: Pr
               onPointerDown={press(i)}
               onKeyDown={(e) => {
                 key()
-                if (e.code === recipe) setOpen(open === i ? null : i)
+                if (e.code === recipe && !e.repeat && !e.metaKey && !e.ctrlKey) setOpen(open === i ? null : i)
               }}
               onClick={() => click(i)}
             >
@@ -137,8 +159,8 @@ export function Items({ items, removers, picked, onPick, onCombine, onDrop }: Pr
         ))}
         {removers > 0 && (
           <li>
-            <button aria-pressed={picked === REMOVER} aria-label={`분리기 ${removers}개`} title={'분리기\n유닛의 아이템을 모두 빼서 돌려받습니다'} onPointerDown={press(REMOVER)} onKeyDown={key} onClick={() => click(REMOVER)}>
-              <span className="item remover">분리기<span>×{removers}</span></span>
+            <button aria-pressed={picked === REMOVER} aria-label={`${REMOVER_NAME} ${removers}개`} title={`${REMOVER_NAME}\n유닛의 아이템을 모두 빼서 돌려받습니다`} onPointerDown={press(REMOVER)} onKeyDown={key} onClick={() => click(REMOVER)}>
+              <RemoverTile count={removers} />
             </button>
           </li>
         )}
@@ -146,13 +168,13 @@ export function Items({ items, removers, picked, onPick, onCombine, onDrop }: Pr
       {picked !== null && (
         <p className="hint" role="status">
           {held
-            ? `${itemName(held)}: ${itemText(held)}. 줄 유닛을 누르세요.${isVitamin(held) ? ' 다른 영양제를 누르면 합쳐집니다.' : ''}`
-            : '분리기: 아이템을 뺄 유닛을 누르세요.'}
+            ? `${itemName(held)}: ${itemText(held).replace(/\.$/, '')}. 줄 유닛을 누르세요.${isVitamin(held) ? ' 다른 재료를 누르면 합쳐집니다.' : ''}`
+            : `${REMOVER_NAME}: 아이템을 뺄 유닛을 누르세요.`}
         </p>
       )}
       {open !== null && items[open] && <Recipes item={items[open]} items={items} index={open} />}
       <span ref={ghost} className="item-ghost" hidden>
-        {drag && (drag.index === REMOVER ? <span className="item remover">분리기</span> : <ItemTile item={items[drag.index]} />)}
+        {drag && (drag.index === REMOVER ? <RemoverTile /> : <ItemTile item={items[drag.index]} />)}
       </span>
     </section>
   )
@@ -175,15 +197,16 @@ function Recipes({ item, items, index }: { item: ItemId; items: ItemId[]; index:
       <ul>
         {VITAMINS.map((v) => {
           const have = items.some((x, i) => i !== index && x === v)
-          const made: ItemId = `${item as VitaminId}+${v}`
+          const made = combine(item, v)!
           return (
             <li key={v} data-have={have}>
               <ItemTile item={v} />
               <span aria-hidden="true">→</span>
               <ItemTile item={made} />
               <span>
-                {itemText(made)}
-                {have && <b>지금 가능</b>}
+                <b>{itemName(made)}</b> <i>+ {itemName(v)}</i>
+                {have && <em>지금 가능</em>}
+                <small>{itemEffect(made)}</small>
               </span>
             </li>
           )

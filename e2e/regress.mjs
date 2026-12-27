@@ -21,12 +21,12 @@ await step('툴팁', async () => {
   ok('올리기만 하면 창이 안 열림', !(await p.locator('.info').isVisible()))
   await p.mouse.click(622, 300, { button: 'right' }); await p.waitForTimeout(150)
   const text = await p.locator('.info').innerText()
-  ok('우클릭하면 기술과 아이템 아이콘이 보인다', text.includes('플레어드라이브') && /공격력의 \d+%\(\d+\)만큼 물리 피해/.test(text) && !/[{}]/.test(text) && !text.includes('맥스업') && (await p.locator('.info footer li button').count()) > 0 && (await inStage()))
+  ok('우클릭하면 기술과 아이템 아이콘이 보인다', text.includes('플레어드라이브') && /공격력의 \d+%\(\d+\)만큼 물리 피해/.test(text) && !/[{}]/.test(text) && !text.includes('기합의머리띠') && (await p.locator('.info footer li button').count()) > 0 && (await inStage()))
   await p.mouse.click(622, 300, { button: 'right' }); await p.waitForTimeout(150); ok('같은 유닛을 다시 우클릭하면 닫힘', !(await p.locator('.info').isVisible()))
   const round = p.locator('.track-rounds button').nth(1); await round.click(); const shown = await p.locator('.round-tip').count(); await round.click(); ok('라운드를 다시 누르면 설명이 닫힘', shown === 1 && !(await p.locator('.round-tip').count()))
   await p.mouse.click(622, 300, { button: 'right' }); await p.waitForTimeout(150)
   await p.locator('.info footer li button').first().click({ timeout: 800 })
-  ok('아이템 아이콘을 누르면 설명이 보인다', (await p.locator('.info .detail').innerText()).includes('맥스업') && (await inStage()))
+  ok('아이템 아이콘을 누르면 설명이 보인다', (await p.locator('.info .detail').innerText()).includes('기합의머리띠') && (await inStage()))
   await p.locator('.info .types button').first().click(); ok('타입을 누르면 시너지 설명, 아이템 줄은 안 잘림', (await p.locator('.info .detail').innerText()).includes('불꽃') && (await p.evaluate(() => document.querySelector('.info footer').getBoundingClientRect().bottom <= document.querySelector('.info').getBoundingClientRect().bottom)))
   await p.mouse.click(640, 80); await p.waitForTimeout(100); ok('바깥을 누르면 닫힘', !(await p.locator('.info').isVisible()))
   const count = async () => (await save()).players[0].units.length, had = await count()
@@ -36,7 +36,7 @@ await step('툴팁', async () => {
   await p.mouse.move(382, 540); await p.waitForTimeout(150); await p.keyboard.press('KeyW'); await p.waitForTimeout(250); ok('W 로 보드에 올림', (await where()) === 'board')
   ok('다음 상대 후보가 표시됨', (await p.locator('.next-mark').count()) > 0)
   await p.locator('.items [data-item="0"]').click({ button: 'right' }); await p.waitForTimeout(120)
-  ok('아이템 우클릭은 화면 안에 조합표 7줄을 띄움', (await p.locator('.recipes li').count()) === 7 && (await p.evaluate(() => { const r = document.querySelector('.recipes').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight })))
+  ok('아이템 우클릭은 화면 안에 조합표 8줄을 띄움', (await p.locator('.recipes li').count()) === 8 && (await p.evaluate(() => { const r = document.querySelector('.recipes').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight })))
   await p.keyboard.press('Escape'); await p.waitForTimeout(100); ok('Esc 로 조합표 닫힘', (await p.locator('.recipes').count()) === 0)
   await p.keyboard.press('KeyT'); await p.waitForTimeout(150); const pool = p.locator('.plan-pool button')
   ok('T 로 팀 짜기, 63마리', (await pool.count()) === 63)
@@ -129,7 +129,7 @@ await step('기권', async () => {
 })
 await step('로딩 화면', async () => {
   const boot = async (act) => {
-    const q = await b.newPage(); q.on('pageerror', (e) => errs.add(`PAGE ${e.message}`)); await q.route(/\/assets\/\d{4}.*\.png$/, act)
+    const q = await (await b.newContext()).newPage(); q.on('pageerror', (e) => errs.add(`PAGE ${e.message}`)); await q.route(/\/assets\/\d{4}.*\.png$/, act)
     const t = Date.now(); await q.goto(process.env.URL, { waitUntil: 'commit' }); await q.waitForSelector('.boot'); const early = await q.locator('.lobby').count()
     await q.waitForSelector('.lobby', { timeout: 20000 }); const secs = (Date.now() - t) / 1000
     await q.waitForSelector('.boot', { state: 'detached' }); await q.close(); return { early, secs }
@@ -140,7 +140,7 @@ await step('로딩 화면', async () => {
   ok(`그림이 멈춰도 15초 뒤 넘어감 (${stuck.secs.toFixed(1)}초)`, stuck.secs > 14 && stuck.secs < 18)
 })
 await step('판에 들어가는 화면', async () => {
-  const q = await b.newPage({ viewport: { width: 1280, height: 720 } }); q.on('pageerror', (e) => errs.add(`PAGE ${e.message}`)); await q.goto(process.env.URL); await q.waitForSelector('.boot', { state: 'detached' })
+  const q = await (await b.newContext({ viewport: { width: 1280, height: 720 } })).newPage(); q.on('pageerror', (e) => errs.add(`PAGE ${e.message}`)); await q.goto(process.env.URL); await q.waitForSelector('.boot', { state: 'detached' })
   await q.locator('.play').click(); await q.getByRole('button', { name: 'AI 대전' }).click(); await q.waitForSelector('.versus')
   const me = () => q.evaluate(() => JSON.stringify(JSON.parse(localStorage['pft:match']).players[0])); const before = await me()
   ok('여덟 명이 나옴', (await q.locator('.versus li').count()) === 8 && (await q.locator('.versus .portrait').count()) === 8)
@@ -148,11 +148,11 @@ await step('판에 들어가는 화면', async () => {
   ok('로딩 중에는 단축키가 안 먹음', (await me()) === before && (await q.locator('.versus[data-leaving=false]').count()) === 1)
   ok('로딩 바가 차고, 보드가 준비되면 알림', (await q.locator('.fill i').evaluate((e) => e.getBoundingClientRect().width / e.parentElement.clientWidth)) > 0.3 && (await q.locator('.versus [role=status]').innerText()) === '곧 시작합니다')
   await q.waitForSelector('.versus', { state: 'detached' }); const left = await q.locator('.progress').innerText()
-  ok(`준비 시간은 로딩이 끝난 뒤부터 (${left.replace(/\s+/g, ' ')})`, /\b(30|29)\b/.test(left)); await q.close()
+  ok(`준비 시간은 로딩이 끝난 뒤부터 (${left.replace(/\s+/g, ' ')})`, /\b(15|14)\b/.test(left)); await q.close()
 })
 await step('보드가 늦게 올 때', async () => {
   // 15초 한도를 1.5초로 줄여서 본다.
-  const q = await b.newPage(); await q.addInitScript(() => { const wait = setTimeout; window.setTimeout = (f, ms, ...a) => wait(f, ms === 15000 ? 1500 : ms, ...a) })
+  const q = await (await b.newContext()).newPage(); await q.addInitScript(() => { const wait = setTimeout; window.setTimeout = (f, ms, ...a) => wait(f, ms === 15000 ? 1500 : ms, ...a) })
   let send; const held = new Promise((k) => (send = k)); await q.route('**/Board-*.js', async (r) => { await held; await r.continue() })
   await q.goto(process.env.URL, { waitUntil: 'commit' }); await q.waitForSelector('.boot', { state: 'detached' }); await q.locator('.play').click(); await q.getByRole('button', { name: 'AI 대전' }).click()
   await q.waitForSelector('.versus'); await q.waitForSelector('.versus', { state: 'detached', timeout: 8000 }); await q.waitForTimeout(1200)
@@ -165,7 +165,7 @@ await step('파일 못 받음', async () => { await p.route('**/Board-*.js', (r)
   let yes = false; q.on('dialog', (d) => (yes ? d.accept() : d.dismiss())); const give = q.getByRole('button', { name: '기권하고 처음 화면으로' }); const saved = () => q.evaluate(() => !!localStorage['pft:match'])
   await give.click({ timeout: 20000 }); ok('멈춘 화면에서 기권을 취소하면 판이 남음', await saved()); yes = true; await give.click(); await q.waitForSelector('.lobby', { timeout: 20000 }); ok('멈춘 판을 버리고 로비로', !(await saved())); await c.close() })
 await step('로비 키보드', async () => {
-  const q = await b.newPage({ viewport: { width: 1280, height: 720 } })
+  const q = await (await b.newContext({ viewport: { width: 1280, height: 720 } })).newPage()
   await q.goto(process.env.URL); await q.waitForSelector('.lobby')
   const focus = () => q.evaluate(() => document.activeElement.innerText)
   ok('처음에는 초점 테두리가 없음', (await q.locator(':focus-visible').count()) === 0); await q.keyboard.press('Tab')

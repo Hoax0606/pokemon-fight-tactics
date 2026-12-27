@@ -107,3 +107,41 @@ test('치유와 보호막은 준 유닛의 줄에 남는다', () => {
   s.addShield(ally, 60, { from: src.id, cause: 'skill' })
   expect(logOf(s.events).meter('a', 'healed')[0]).toEqual({ id: 0, total: 100, parts: { heal: 40, shield: 60 } })
 })
+
+test('전투 중에 바뀐 능력치가 상태창이 읽는 값에 들어간다', () => {
+  // 불꽃춤은 특수공격을 쓸 때마다 15% 올린다.
+  const s = new Sim(team('volcarona'), team('golurk'), 1)
+  const [moth] = s.fighters
+  const before = logOf(s.events).units.get(moth.id)!.stats!.spAtk
+  for (let i = 0; i < 2; i++) s.cast(moth)
+  s.step()
+  expect(logOf(s.events).units.get(moth.id)!.stats!.spAtk).toBeCloseTo(before * 1.3)
+})
+
+test('시간제 변화는 끝나면 상태창에서도 돌아온다', () => {
+  const s = new Sim(team('electivire'), team('golurk'), 1)
+  const [src, dst] = s.fighters
+  dst.hp = dst.maxHp = 1e6
+  const speed = () => logOf(s.events).units.get(src.id)!.stats!.atkSpeed
+  const before = speed()
+  s.cast(src)
+  s.step()
+  expect(speed()).toBeCloseTo(before * 2)
+  src.stats.manaMax = 1e9
+  for (let i = 0; i < 6 * 30; i++) s.step()
+  expect(speed()).toBeCloseTo(before)
+})
+
+test('전투가 끝날 때 상태창의 능력치는 살아 있는 유닛의 지금 값과 같다', () => {
+  for (let seed = 0; seed < 40; seed++) {
+    const rng = new Rng(seed)
+    const s = new Sim(randomTeam(rng, 9), randomTeam(rng, 9), seed)
+    while (!s.winner) s.step()
+    expect(s.events.at(-1)!.k).toBe('end')
+    const { units } = logOf(s.events)
+    // 마지막 틱에 끝나는 시간제 변화까지 보려고 한 틱 되돌려 견준다.
+    s.tick--
+    for (const f of s.fighters.filter((x) => x.alive))
+      for (const stat of ['atk', 'spAtk', 'def', 'spDef'] as const) expect(units.get(f.id)!.stats![stat], `${seed} ${f.defId} ${stat}`).toBeCloseTo(s.statOf(f, stat))
+  }
+})

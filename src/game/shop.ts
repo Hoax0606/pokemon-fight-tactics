@@ -10,7 +10,7 @@ export function newPool(): Pool {
 }
 
 /** 전체 weight에 비례해 하나를 고른다. 합이 0이면 undefined. */
-function weighted<T>(xs: readonly T[], weight: (x: T) => number, rng: Rng): T | undefined {
+export function weighted<T>(xs: readonly T[], weight: (x: T) => number, rng: Rng): T | undefined {
   const sum = xs.reduce((s, x) => s + weight(x), 0)
   if (sum <= 0) return undefined
   let at = rng.float() * sum

@@ -71,3 +71,20 @@ const MINE = 2.6
 export function levelScene(fx: Pick<SkillFxApi, 'add'>): void {
   fx.add('ring', 'electric', { x: 0, y: 0.02, z: MINE }, { life: 0.6, w: 7 })
 }
+
+/** 벌레 분신이 갈라지는 순간. 원본 자리에서 허물이 벗겨지듯 터지고 실이 흩어진다. */
+/** 해일. 파도 두 줄이 자기 진영에서 적 진영 끝까지 쓸고 간다. up 이면 위로 간다. */
+export function tidalScene(fx: Pick<SkillFxApi, 'add'>, up: boolean): void {
+  const end = up ? -5.6 : 5.6
+  times(2, (row) =>
+    times(8, (i) => {
+      const x = (i - 3.5) * 1.75 + row * 0.8
+      fx.add('splash', 'water', { x, y: 0, z: -end * 0.6 }, { delay: row * 0.16, life: 1.1, w: 2.6, h: row ? 1.5 : 2.4, to: { x, y: 0, z: end } })
+    }),
+  )
+}
+export function splitScene(fx: Pick<SkillFxApi, 'add'>, v: UnitView): void {
+  fx.add('burst', 'bug', { x: v.x, y: 0.5, z: v.z }, { life: 0.35, w: 2 })
+  fx.add('web', 'bug', floor(v), { life: 0.7, w: 2.2 })
+  times(6, (i) => fx.add('seed', 'bug', round(v, i, 6, 0.3), { life: 0.6, w: 0.5, to: round(v, i, 6, 1.3, 0.1), arc: 0.6 }))
+}

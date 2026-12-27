@@ -99,6 +99,8 @@ function statsOf(cost: Cost, role: Role, manaMax: number): Stats {
     manaStart: 0,
     manaMax,
     range: role === 'ranged' ? 4 : 1,
+    crit: CONFIG.critChance,
+    critMult: CONFIG.critMult,
   }
 }
 

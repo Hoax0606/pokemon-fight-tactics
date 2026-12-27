@@ -3,7 +3,7 @@ export type TypeId =
   | 'flying' | 'psychic' | 'bug' | 'rock' | 'ghost' | 'dragon' | 'dark' | 'steel' | 'fairy'
 export type Cost = 1 | 2 | 3 | 4 | 5
 export type Star = 1 | 2 | 3
-export type VitaminId = 'hp' | 'atk' | 'def' | 'spAtk' | 'spDef' | 'atkSpeed' | 'mana'
+export type VitaminId = 'hp' | 'atk' | 'def' | 'spAtk' | 'spDef' | 'atkSpeed' | 'mana' | 'crit'
 /** 완성품의 두 재료는 VITAMINS 순서로 적는다. */
 export type ItemId = VitaminId | `${VitaminId}+${VitaminId}`
 
@@ -17,6 +17,9 @@ export interface Stats {
   manaStart: number
   manaMax: number
   range: number
+  /** 급소에 맞을 확률과 그때의 피해 배율 */
+  crit: number
+  critMult: number
 }
 
 /** 전투를 시작할 때의 능력치. skillPower 는 시너지가 기술 위력에 곱하는 수다. */
@@ -80,8 +83,8 @@ export interface SkillStep {
   pierce?: number
   /** 입힌 피해 가운데 자신이 회복하는 비율 */
   drain?: number
-  /** 조건이 맞으면 피해가 (1 + by)배. perStatus는 상태이상마다, behind는 앞에 맞은 적마다 by를 더한다 */
-  bonus?: { when: 'firstCast' | 'targetFresh' | 'poisoned' | 'perStatus' | 'behind'; by: number }
+  /** 조건이 맞으면 피해가 (1 + by)배. perStatus는 상태이상마다 by를 더한다 */
+  bonus?: { when: 'firstCast' | 'targetFresh' | 'poisoned' | 'perStatus'; by: number }
   /** n번 때린다. 대상이 쓰러지면 남은 횟수는 다음 적에게 간다 */
   volley?: number
   /** 쓰러뜨리면 돌려받는 기력 비율 */
@@ -118,7 +121,7 @@ export interface SkillStep {
   /** secs초 동안 옆 칸에서 기본 공격으로 때린 적에게 주는 피해 */
   thorns?: { special: number; secs: number }
   /** secs초 동안 기본 공격이 맞을 때마다 더하는 피해 */
-  onHit?: { special: number; secs: number }
+  onHit?: { physical: number; secs: number }
   /** 대상의 보호막 전부와 공격력의 이 비율을 빼앗는다 */
   steal?: number
   /** 이 시간 동안 자신의 기력이 차지 않는다 */
@@ -166,6 +169,21 @@ export interface Unit {
   pos: Pos
 }
 
+export type OrbLook = 'grey' | 'blue' | 'gold'
+/** 나올 구체 하나. item 은 재료가 하나 든 파란 구체다. */
+export type OrbSlot = OrbLook | 'item'
+/** 야생 라운드의 구체. 든 것은 생길 때 정하고, 포켓몬은 그때 풀에서 뺀다. */
+export interface Orb {
+  id: number
+  look: OrbLook
+  /** 놓인 칸. 늘 상대 진영이다. */
+  at: Hex
+  gold: number
+  units: string[]
+  items: ItemId[]
+  removers: number
+}
+
 export interface Player {
   id: number
   human: boolean
@@ -182,6 +200,8 @@ export interface Player {
   locked: boolean
   /** 아이템 라운드에 고를 수 있는 것. 고르면 없어진다. */
   offer?: VitaminId[]
+  /** 쓰러뜨린 야생 포켓몬이 떨어뜨렸고 아직 줍지 않은 구체 */
+  orbs?: Orb[]
   /** 유닛의 아이템을 모두 빼는 도구의 수 */
   removers?: number
   /** 사람의 지난 결과. foe가 null이면 야생 */
@@ -204,7 +224,7 @@ export interface Hex {
 export type Status = 'burn' | 'poison' | 'slow' | 'stun' | 'root' | 'taunt' | 'invuln' | 'immune'
 
 /** 체력이 바뀐 까닭. 타입 이름은 그 시너지의 효과이고, poison은 독 피해다. */
-export type Cause = 'attack' | 'skill' | 'burn' | 'recoil' | TypeId
+export type Cause = 'attack' | 'skill' | 'burn' | 'recoil' | 'item' | TypeId
 export type HpKind = 'physical' | 'special' | 'true' | 'heal' | 'shield'
 
 /** from이 null이면 유닛이 아니라 시너지가 준 것이다. */
@@ -223,6 +243,8 @@ export type BattleEvent = { t: number } & (
   /** by.amount는 실제로 바뀐 양이고, 빼앗겨 사라진 보호막에는 by가 없다. */
   | { k: 'hp'; id: number; hp: number; shield: number; delta: number; crit: boolean; by?: Source & { kind: HpKind; amount: number } }
   | { k: 'mana'; id: number; mana: number }
+  /** 전투 중에 바뀐 능력치. 시너지와 상태이상까지 반영한 지금 값이다. */
+  | { k: 'stats'; id: number; now: Record<ModStat, number> }
   | { k: 'status'; id: number; status: Status; on: boolean }
   | { k: 'death'; id: number }
   | { k: 'revive'; id: number; hp: number }
@@ -262,6 +284,8 @@ export interface MatchState {
   fights: Fight[]
   /** 이번 전투의 승리 골드를 이미 주었다. */
   paid?: boolean
+  /** 첫 스테이지의 남은 야생 라운드에 나올 구체 */
+  loot?: OrbSlot[][]
 }
 
 export type Command =
@@ -275,5 +299,6 @@ export type Command =
   | { t: 'equip'; item: number; uid: number }
   | { t: 'pick'; index: number }
   | { t: 'unequip'; uid: number }
+  | { t: 'collect'; id: number }
 
 export type Outcome = { ok: true; state: MatchState } | { ok: false; reason: string }

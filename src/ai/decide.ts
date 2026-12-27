@@ -1,8 +1,9 @@
 import { CONFIG } from '../data/config'
+import { madeItem } from '../data/items'
 import { unitDef } from '../data/units'
-import { equip } from '../game/items'
+import { equip, isVitamin } from '../game/items'
 import type { Rng } from '../game/rng'
-import type { BoardPos, Command, MatchState, Player, TypeId, Unit } from '../game/types'
+import type { BoardPos, Command, ItemId, MatchState, Player, TypeId, Unit } from '../game/types'
 import { copies, freeSlot, samePos, upgradeTo } from '../game/units'
 import type { Personality } from './personalities'
 
@@ -125,10 +126,21 @@ function arrange(me: Player, main: TypeId[]): Command | null {
   return null
 }
 
+/** 이 유닛에게 얼마나 어울리는 아이템인지. 막는 도구는 방어형, 공격과 특공은 그 능력치를 쓰는 기술을 먼저 본다. */
+export function suits(item: ItemId, defId: string): number {
+  const { role, skill } = unitDef(defId)
+  const guard = isVitamin(item) ? ['hp', 'def', 'spDef'].includes(item) : !!madeItem(item)?.guard
+  const parts = item.split('+')
+  const uses = (parts.includes('atk') && skill.steps.some((s) => s.physical)) || (parts.includes('spAtk') && skill.steps.some((s) => s.special))
+  return (guard === (role === 'tank') ? 2 : 0) + (uses ? 1 : 0)
+}
+
 function giveItem(me: Player, main: TypeId[]): Command | null {
   const board = me.units.filter(onBoard).sort((a, b) => power(b, main) - power(a, main))
   for (const [item, id] of me.items.entries()) {
-    const u = board.find((b) => equip(b.items, id))
+    // 재료가 합쳐지면 합쳐진 것으로 따진다. 똑같이 어울리면 센 유닛이 먼저다.
+    const worth = (b: Unit) => suits(equip(b.items, id)!.find((i, n) => i !== b.items[n])!, b.defId)
+    const [u] = board.filter((b) => equip(b.items, id)).sort((a, b) => worth(b) - worth(a))
     if (u) return { t: 'equip', item, uid: u.uid }
   }
   return null

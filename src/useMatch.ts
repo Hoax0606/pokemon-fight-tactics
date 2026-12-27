@@ -31,8 +31,7 @@ export function summarize(prev: MatchState, next: MatchState): string {
   const [before, after] = [prev.players[HUMAN], next.players[HUMAN]]
   const parts = [fight ? RESULT[fight.result.winner] : '']
   if (after.hp < before.hp) parts.push(`체력 -${before.hp - after.hp}`)
-  const items = after.items.length - before.items.length
-  if (items > 0) parts.push(`아이템 ${items}개 획득`)
+  if (after.orbs?.length) parts.push(`구체 ${after.orbs.length}개가 나왔습니다. 걸어가서 줍거나, 두면 다음 전투 때 들어옵니다`)
   return parts.filter(Boolean).join(' · ')
 }
 

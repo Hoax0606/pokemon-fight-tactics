@@ -12,7 +12,7 @@ export interface LogUnit {
   shield: number
   mana: number
   alive: boolean
-  /** 시너지까지 받은 시작 능력치 */
+  /** 시너지와 전투 중에 바뀐 것까지 반영한 지금 능력치 */
   stats?: StartStats
 }
 
@@ -46,6 +46,7 @@ export class BattleLog {
     const u = this.units.get(e.id)
     if (!u) return
     if (e.k === 'mana') u.mana = e.mana
+    else if (e.k === 'stats') u.stats = u.stats && { ...u.stats, ...e.now }
     else if (e.k === 'revive') [u.hp, u.shield] = [e.hp, 0]
     else if (e.k === 'death') [u.hp, u.alive] = [0, false]
     else if (e.k === 'hp') {

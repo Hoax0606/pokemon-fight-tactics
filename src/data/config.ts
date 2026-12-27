@@ -62,8 +62,8 @@ export const CONFIG = {
   overtimeHealCut: 0.1,
   overtimeHealCutMax: 0.7,
   prepSeconds: 30, // [임시]
-  /** 야생을 이기면 하나는 반드시 나오고, 이 확률로 하나 더 나온다. [임시] */
-  dropSecondChance: 0.2,
+  /** 처음 야생 라운드에는 할 일이 적어 짧다. */
+  openingPrepSeconds: 15,
   /** 아이템 라운드에 보여 주는 수. 하나를 고른다. */
   offerSize: 3,
   aiMistake: 0.15, // [임시]
@@ -76,6 +76,9 @@ const CYCLE: RoundKind[] = ['pvp', 'pvp', 'pvp', 'item', 'pvp', 'pvp', 'wild']
 export function roundKind(round: number): RoundKind {
   return OPENING[round - 1] ?? CYCLE[(round - 1 - OPENING.length) % CYCLE.length]
 }
+
+/** 그 라운드의 준비 시간(초) */
+export const prepSeconds = (round: number): number => (round <= OPENING.length ? CONFIG.openingPrepSeconds : CONFIG.prepSeconds)
 
 /** 처음 야생 3라운드는 0, 이후 7라운드마다 1씩 는다. */
 export function cycle(round: number): number {

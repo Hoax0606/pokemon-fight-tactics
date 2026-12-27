@@ -109,6 +109,11 @@ export class BattlePlayer {
     return !!this.entering && !this.entering.done
   }
 
+  /** 방금 갈라져 나온 분신 */
+  born(): UnitView[] {
+    return this.waiting ? this.entering!.born() : []
+  }
+
   get stage(): Stage | null {
     if (this.kind === 'away' && this.tick >= this.endTick - BACK_TICKS) return 'back'
     // 시작 알림이 다 사라진 뒤에는 비운다. 구경하고 돌아올 때 다시 뜨지 않게.

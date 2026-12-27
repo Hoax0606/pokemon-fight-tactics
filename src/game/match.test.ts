@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { CONFIG } from '../data/config'
 import { UNITS, unitDef } from '../data/units'
-import { advance, apply, createMatch } from './match'
+import { advance, apply, createMatch, hpLoss } from './match'
 import { Rng } from './rng'
 import type { Command, MatchState, Player, Pos, Unit } from './types'
 import { newPool } from './shop'
@@ -165,4 +165,21 @@ test('전투를 시작할 때는 아무 전투도 계산하지 않고, 결과를
     expect(Object.getOwnPropertyDescriptor(f, 'result')?.get).toBeTypeOf('function')
     expect(f.result).toBe(f.result)
   }
+})
+
+test('전투 끝에 보여 줄 체력 손실은 실제로 깎이는 값과 같다', () => {
+  let s = createMatch(3, AIS)
+  s = { ...s, round: 5, players: s.players.map((p) => ({ ...p, units: p.id < 5 ? [unit(100 + p.id, { zone: 'board', row: 0, col: 3 })] : [] })) }
+  const battle = advance(s)
+  const after = advance(battle)
+  let lost = 0
+  for (const f of battle.fights) {
+    const sides = f.b === null || f.ghost ? (['a'] as const) : (['a', 'b'] as const)
+    for (const side of sides) {
+      const id = f[side]!
+      expect(battle.players[id].hp - after.players[id].hp).toBe(hpLoss(battle.round, f, side))
+      lost += hpLoss(battle.round, f, side)
+    }
+  }
+  expect(lost).toBeGreaterThan(0)
 })

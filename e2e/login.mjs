@@ -1,6 +1,6 @@
 // 로그인: 가짜 서버 응답으로 처음부터 끝까지. 진짜 Google 창은 사람이 확인한다.
 import { chromium } from 'playwright-core'
-import { menu, ok, reconnect, shot } from './common.mjs'
+import { lobby, menu, ok, reconnect, shot } from './common.mjs'
 
 const b = await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal', '--enable-gpu'] })
 const errs = new Set()
@@ -45,6 +45,7 @@ async function visitor(db = { row: null, taken: [], saves: 0, down: false, cance
     if (path === '/auth/v1/user') return json(user)
     if (path === '/rest/v1/rpc/delete_me') { db.row = null; db.deleted = true; return r.fulfill({ status: 204, headers }) }
     if (path === '/rest/v1/profiles') {
+      if (db.slow) await new Promise((f) => setTimeout(f, 3500))
       if (q.method() === 'GET') return json(db.row ? [db.row] : [])
       const body = q.postDataJSON()
       if (q.method() === 'POST') {
@@ -71,7 +72,8 @@ await step('로그인 없이', async () => {
   const { c, p, db } = await visitor()
   await p.locator('.login').waitFor(); await shot(p, 'login-start')
   ok('첫 화면은 로그인 방법 고르기', (await button(p, 'Google로 시작').isVisible()) && (await p.getByLabel('비밀번호', { exact: true }).isVisible()))
-  await button(p, '로그인 없이 하기').click(); await p.locator('.lobby').waitFor()
+  await button(p, '로그인 없이 하기').click(); await p.locator('.pick-trainer').waitFor(); await shot(p, 'login-pick')
+  ok('트레이너를 고르기 전에는 시작할 수 없음', await p.locator('.pick-trainer button').isDisabled()); await lobby(p)
   ok('로그인 없이 하면 서버를 부르지 않음', db.calls === 0)
   await p.reload(); await p.locator('.boot').waitFor({ state: 'detached' })
   ok('다음에는 바로 로비', await p.locator('.lobby').isVisible()); await shot(p, 'login-guest')
@@ -86,7 +88,7 @@ await step('로그인 없이', async () => {
 
 await step('처음 로그인', async () => {
   const one = await visitor(); const { p, db } = one
-  await button(p, '로그인 없이 하기').click(); await button(p, '설정').click()
+  await button(p, '로그인 없이 하기').click(); await lobby(p); await button(p, '설정').click()
   ok('손님의 설정에는 계정 칸이 없음', !(await p.locator('.account').count()))
   await rebind(p, '상점 새로고침', 'z'); await p.keyboard.press('Escape')
   await button(p, '로그인').click(); await button(p, 'Google로 시작').click(); await p.getByLabel(/다른 사람에게/).waitFor(); await p.locator('.boot').waitFor({ state: 'detached' })
@@ -95,10 +97,11 @@ await step('처음 로그인', async () => {
   db.taken = ['밤톨이']; await p.getByLabel(/다른 사람에게/).fill('밤톨이'); await button(p, '이 이름으로 시작').click(); await p.getByText('이미 다른 사람이').waitFor()
   ok('겹치면 쓴 이름을 남겨 둠', (await p.getByLabel(/다른 사람에게/).inputValue()) === '밤톨이')
   await p.setViewportSize({ width: 1920, height: 1080 }); await shot(p, 'login-taken'); await p.setViewportSize({ width: 1280, height: 720 })
-  await p.getByLabel(/다른 사람에게/).fill('새벽에걷는초록모자들아'); await p.keyboard.press('Enter'); await p.locator('.lobby').waitFor()
+  await p.getByLabel(/다른 사람에게/).fill('새벽에걷는초록모자들아'); await p.keyboard.press('Enter'); await p.locator('.pick-trainer').waitFor(); ok('손님 때 골랐어도 계정은 새로 고름', true)
+  await lobby(p); await p.waitForTimeout(1500); ok('고른 트레이너가 계정에 저장됨', db.row.data.trainer === 'boy'); db.saves = 0
   ok('쓰던 단축키가 계정으로 옮겨짐', db.row.data.keys.reroll === 'KeyZ' && db.row.nickname === '새벽에걷는초록모자들아'); await shot(p, 'login-lobby')
 
-  const two = await visitor(db); await button(two.p, 'Google로 시작').click(); await two.p.locator('.lobby').waitFor(); await two.p.locator('.boot').waitFor({ state: 'detached' })
+  const two = await visitor(db); await button(two.p, 'Google로 시작').click(); await two.p.locator('.lobby').waitFor(); ok('다른 컴퓨터에서는 다시 묻지 않음', true); await two.p.locator('.boot').waitFor({ state: 'detached' })
   ok('다른 컴퓨터에서도 같은 단축키', (await two.read('pft:settings')).keys.reroll === 'KeyZ')
   await button(two.p, '설정').click(); await shot(two.p, 'login-settings'); await rebind(two.p, '상점 새로고침', 'x'); await two.p.waitForTimeout(1500)
   ok('바꾸면 계정에 한 번 저장', db.row.data.keys.reroll === 'KeyX' && db.saves === 1); await two.c.close()
@@ -115,7 +118,7 @@ await step('처음 로그인', async () => {
   await button(p, '로그아웃').click(); await p.locator('.account').waitFor({ state: 'detached' }); await p.keyboard.press('Escape')
   ok('로그아웃하면 손님', (await button(p, '로그인').isVisible()) && (await p.evaluate(() => localStorage.getItem('pft:session') === null)))
 
-  await button(p, '로그인').click(); await button(p, 'Google로 시작').click(); await p.locator('.lobby').waitFor(); await p.locator('.boot').waitFor({ state: 'detached' }); await button(p, '설정').click()
+  await button(p, '로그인').click(); await button(p, 'Google로 시작').click(); await lobby(p); await p.locator('.boot').waitFor({ state: 'detached' }); await button(p, '설정').click()
   p.once('dialog', (d) => d.dismiss()); await button(p, '계정 삭제').click(); ok('삭제를 취소하면 그대로', !db.deleted)
   p.once('dialog', (d) => d.accept()); await button(p, '계정 삭제').click(); await p.locator('.account').waitFor({ state: 'detached' }); await p.keyboard.press('Escape')
   ok('삭제하면 시작 화면', db.deleted && (await p.locator('.login').isVisible())); await one.c.close()
@@ -133,16 +136,22 @@ await step('아이디로 가입', async () => {
   await p.setViewportSize({ width: 1920, height: 1080 }); await shot(p, 'login-join-1080'); await p.setViewportSize({ width: 1280, height: 720 })
   await type(p, 'Chorok_1', 'dotori1234', 'dotori1234'); await p.getByLabel(/다른 사람에게/).waitFor()
   ok('아이디는 소문자로, 이메일이 아닌 주소로 가입', db.users['chorok_1@id.pft.invalid'] === 'dotori1234')
-  await p.getByLabel(/다른 사람에게/).fill('초록모자'); await p.keyboard.press('Enter'); await p.locator('.lobby').waitFor()
+  await p.getByLabel(/다른 사람에게/).fill('초록모자'); await p.keyboard.press('Enter'); await lobby(p)
   await button(p, '설정').click(); await shot(p, 'login-link')
   db.cancel = true; await button(p, 'Google 연결').click(); await p.getByText('Google을 연결하지 못했습니다').waitFor(); await p.locator('.boot').waitFor({ state: 'detached' }); await shot(p, 'login-link-failed')
-  ok('연결을 그만둬도 로그인한 채', (await button(p, '초록모자').isVisible()) && p.url() === process.env.URL)
+  ok('연결을 그만둬도 로그인한 채', (await p.locator('.user', { hasText: '초록모자' }).isVisible()) && p.url() === process.env.URL)
   db.cancel = false; await button(p, '설정').click(); await button(p, 'Google 연결').click(); await p.waitForURL((u) => !u.search); await p.locator('.boot').waitFor({ state: 'detached' }); await button(p, '설정').click(); await p.getByText('Google 연결됨').waitFor()
   ok('연결하면 단추가 사라짐', !(await button(p, 'Google 연결').count())); await shot(p, 'login-linked')
   await button(p, '로그아웃').click(); await p.locator('.account').waitFor({ state: 'detached' }); await p.keyboard.press('Escape')
   ok('로그아웃하면 로비', await p.locator('.lobby').isVisible())
-  await button(p, '로그인').click(); await type(p, 'chorok_1', 'dotori1234'); await button(p, '초록모자').waitFor(); ok('아이디로 다시 로그인', true)
+  await button(p, '로그인').click(); await type(p, 'chorok_1', 'dotori1234'); await p.locator('.user', { hasText: '초록모자' }).waitFor(); ok('아이디로 다시 로그인', true)
   await c.close()
+})
+await step('돌아올 때', async () => {
+  const { c, p } = await visitor({ row: { nickname: '밤톨이', data: { trainer: 'girl' } }, taken: [], saves: 0, calls: 0, users: {}, slow: true })
+  await c.addInitScript(() => { window.seen = []; new MutationObserver(() => { const l = document.querySelector('.login'); if (l) window.seen.push(l.innerText) }).observe(document, { childList: true, subtree: true }) })
+  await button(p, 'Google로 시작').click(); await p.locator('.user', { hasText: '밤톨이' }).waitFor()
+  const seen = await p.evaluate(() => window.seen); ok(`Google에서 돌아오면 로그인 창 없이 로비 ${seen.length}`, !seen.length); await c.close()
 })
 ok(`오류 없음 ${[...errs]}`, !errs.size)
 await b.close()

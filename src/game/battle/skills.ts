@@ -86,10 +86,11 @@ function runStep(s: Sim, src: Fighter, dst: Fighter, step: SkillStep, scale: num
   for (let i = 0; i < (step.volley ?? 1); i++) {
     const to = step.volley && !dst.alive ? s.targetOf(src) : dst
     if (!to) break
-    const more = bonusOf(src, to, step, order, s)
+    const crit = (hurt > 0 || !!step.special) && s.skillCrit(src)
+    const more = bonusOf(src, to, step, s) * (crit ? src.stats.critMult : 1)
     let dealt = 0
-    if (hurt) dealt += s.hit(src, to, hurt * more, 'physical', false, pierce, source)
-    if (step.special) dealt += s.hit(src, to, special(step.special) * more, 'special', false, pierce, source)
+    if (hurt) dealt += s.hit(src, to, hurt * more, 'physical', crit, pierce, source)
+    if (step.special) dealt += s.hit(src, to, special(step.special) * more, 'special', crit, pierce, source)
     if (step.drain) s.heal(src, dealt * step.drain, source)
   }
   if (step.heal || step.healBy) s.heal(dst, special(step.heal ?? 0) + by(step.healBy), source)
@@ -104,7 +105,7 @@ function runStep(s: Sim, src: Fighter, dst: Fighter, step: SkillStep, scale: num
   if (step.poison) s.addPoison(dst, step.poison, dotPower(s, src, 'poison', EFFECT.skillPoison), src.id)
   if (step.block) dst.stacks.block = step.block
   if (thorns) [dst.stacks.thorns, dst.stacks.thornsUntil] = [special(thorns.special), s.tick + seconds(thorns.secs)]
-  if (onHit) [dst.stacks.onHit, dst.stacks.onHitUntil] = [special(onHit.special), s.tick + seconds(onHit.secs)]
+  if (onHit) [dst.stacks.onHit, dst.stacks.onHitUntil] = [physical(onHit.physical), s.tick + seconds(onHit.secs)]
   if (step.lock) dst.stacks.lockUntil = s.tick + seconds(step.lock)
   if (step.busy) src.nextAttack = s.tick + seconds(step.busy)
   if (step.recoil) s.recoil(src, src.maxHp * step.recoil)
@@ -135,14 +136,13 @@ function relocate(s: Sim, src: Fighter, dst: Fighter, { move, far = 1 }: SkillSt
   s.shift(dst, (h) => (h.r === from || (h.r - from) * back > 0 ? distance(h, goal) : Infinity))
 }
 
-function bonusOf(src: Fighter, dst: Fighter, { bonus }: SkillStep, order: number, s: Sim): number {
+function bonusOf(src: Fighter, dst: Fighter, { bonus }: SkillStep, s: Sim): number {
   if (!bonus) return 1
   const times = {
     firstCast: () => (src.stacks.casts === 1 ? 1 : 0),
     targetFresh: () => (dst.stacks.casts ? 0 : 1),
     poisoned: () => (s.has(dst, 'poison') ? 1 : 0),
     perStatus: () => DEBUFFS.filter((x) => s.has(dst, x)).length,
-    behind: () => order,
   }[bonus.when]()
   return 1 + times * bonus.by
 }

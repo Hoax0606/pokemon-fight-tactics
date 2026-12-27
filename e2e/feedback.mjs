@@ -1,4 +1,4 @@
-// 직접 해 보고 정한 화면: 야생 미리 보기, 상점 설명, 아이템 끌기와 분리기, 아이템 고르기, 레벨 업, 관전, 연장전
+// 직접 해 보고 정한 화면: 야생 미리 보기, 상점 설명, 아이템 끌기와 제거기, 아이템 고르기, 레벨 업, 관전, 연장전
 import { menu, ok, open, reconnect, shot } from './common.mjs'
 const { b, p, errs } = await open()
 const save = () => p.evaluate(() => JSON.parse(localStorage['pft:match']))
@@ -30,8 +30,8 @@ await step('아이템 끌기', async () => {
   const [from, onto] = [await p.locator('[data-item="0"]').boundingBox(), { x: 622, y: 300 }]
   await p.mouse.move(from.x + 20, from.y + 18); await p.mouse.down(); await p.mouse.move(400, 300, { steps: 4 }); await p.mouse.move(onto.x, onto.y, { steps: 6 }); await p.waitForTimeout(150); await shot(p, 'fb-item'); await p.mouse.up(); await p.waitForTimeout(150)
   ok('끌어다 놓으면 장착', (await save()).players[0].units.find((u) => u.uid === 900).items.join() === 'hp' && (await save()).players[0].items.join() === 'atk')
-  await p.getByRole('button', { name: /^분리기/ }).click(); await p.mouse.click(onto.x, onto.y); await p.waitForTimeout(150)
-  const me = (await save()).players[0]; ok('분리기로 빼면 가방으로', me.items.join() === 'atk,hp' && me.removers === 0 && !me.units.find((u) => u.uid === 900).items.length)
+  await p.getByRole('button', { name: /^제거기/ }).click(); await p.mouse.click(onto.x, onto.y); await p.waitForTimeout(150)
+  const me = (await save()).players[0]; ok('제거기로 빼면 가방으로', me.items.join() === 'atk,hp' && me.removers === 0 && !me.units.find((u) => u.uid === 900).items.length)
 })
 await step('레벨 업', async () => { for (let i = 0; i < 3; i++) await p.keyboard.press('KeyF'); await p.waitForTimeout(350); await shot(p, 'fb-level'); ok('레벨 업 알림', (await p.locator('.level-up').innerText()).includes('5')); await p.waitForTimeout(2000); ok('알림이 사라짐', !(await p.locator('.level-up').count())) })
 await step('상대 맵으로 가기', async () => {
@@ -53,6 +53,17 @@ await step('승리 골드와 이자', async () => {
 })
 await load(`s=>{${HEAD}s.round=7;me.items=[];me.offer=['hp','mana','def'];me.units=[u(900,0,2,B(0,3))]}`)
 await step('아이템 고르기', async () => { await shot(p, 'fb-offer'); await p.locator('.offer button').nth(1).click(); await p.waitForTimeout(100); ok('하나를 고름', (await save()).players[0].items.join() === 'mana' && !(await p.locator('.offer').count())); await p.getByRole('button', { name: '다음', exact: true }).click(); await p.locator('.timer').waitFor({ timeout: 3000 }) })
+// 구체: 누르면 걸어가 줍고, 남은 것은 전투가 시작될 때 들어온다.
+await load(`s=>{${HEAD}s.round=4;me.level=1;me.gold=10;me.items=[];me.units=[u(900,0,3,B(0,3)),...Array.from({length:8},(_,i)=>u(910+i,20+i,1,S(i)))];me.orbs=[{id:1,look:'gold',at:{r:1,c:4},gold:15,units:[],items:[],removers:0},{id:2,look:'blue',at:{r:3,c:6},gold:0,units:[ids[40],ids[41]],items:[],removers:0},{id:3,look:'blue',at:{r:2,c:1},gold:0,units:[],items:['atk'],removers:0}]}`)
+await step('구체 줍기', async () => {
+  await p.waitForTimeout(1200); await shot(p, 'fb-orbs'); await p.mouse.click(726, 158)
+  await p.waitForFunction(() => JSON.parse(localStorage['pft:match']).players[0].orbs.length < 3, null, { timeout: 6000 })
+  const me = (await save()).players[0]; ok('걸어가서 닿은 구체만 열림', me.gold === 25 && me.orbs.length === 2); await p.waitForTimeout(150)
+  ok('나온 것을 알림', (await p.locator('.loot li').innerText()).includes('15골드')); await shot(p, 'fb-orb-open')
+  ok('키보드로도 줍는 단추가 있음', await p.locator('.collect').evaluate((b) => (b.focus(), b.matches(':focus'))))
+  await p.getByRole('button', { name: '전투 시작' }).click(); await p.waitForFunction(() => document.querySelectorAll('.loot li').length >= 2, null, { timeout: 4000 }); await shot(p, 'fb-orbs-auto')
+  ok('남은 구체는 저절로, 벤치가 가득 차면 골드로', (await p.locator('.loot').innerText()).includes('골드로 받음') && (await p.locator('.items [data-item]').count()) === 1)
+})
 await load(`s=>{${HEAD}s.round=8;me.level=3;me.gold=30;me.shop=[ids[0],ids[0],null,null,null];const w=(i,o)=>({...u(o+i,2,3,B(3,i*2)),items:['def+def','hp+hp','spDef+spDef']});me.units=[0,1,2].map(i=>w(i,900));for(const q of s.players.slice(1)){q.level=3;q.units=[0,1,2].map(i=>w(i,1000+q.id*20)).concat({...u(1500+q.id,5,1,B(0,0)),pos:{zone:'bench',slot:1}})}}`)
 await step('관전과 연장전', async () => {
   await p.getByRole('button', { name: /^물결/ }).click(); await p.waitForTimeout(600); await shot(p, 'fb-visit'); await p.getByRole('button', { name: '전투 시작' }).click(); await p.waitForTimeout(700)

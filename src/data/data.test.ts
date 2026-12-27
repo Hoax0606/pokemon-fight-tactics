@@ -1,10 +1,10 @@
 import { expect, test } from 'vitest'
 import season from '../../tools/roster/season1.json'
 import type { TypeId } from '../game/types'
-import { CONFIG, cycle, roundKind } from './config'
+import { CONFIG, cycle, prepSeconds, roundKind } from './config'
 import { faceAt } from '../board/sheets'
 import { CREDITS } from './credits'
-import { ITEM_NAMES, VITAMINS, VITAMIN_STATS, itemName } from './items'
+import { ITEMS, ITEM_NAMES, REMOVER_ICON, VITAMINS, VITAMIN_STATS, itemIcon, itemName } from './items'
 import { SYNERGIES } from './synergies'
 import { UNITS, WILDS, unitDef, wildTeam } from './units'
 
@@ -20,6 +20,10 @@ test('라운드 순서는 야생 3번 뒤 대전 3, 아이템, 대전 2, 야생�
   ])
   expect(roundKind(17)).toBe('wild')
   expect([1, 3, 4, 10, 11, 18].map(cycle)).toEqual([0, 0, 1, 1, 2, 3])
+})
+
+test('준비 시간은 처음 세 라운드만 15초, 그 뒤는 30초다', () => {
+  expect([1, 2, 3, 4, 10].map(prepSeconds)).toEqual([15, 15, 15, 30, 30])
 })
 
 test('시너지는 18종이고 단계가 기획과 같다', () => {
@@ -82,13 +86,25 @@ test('모든 유닛에 그림 제작자와 이용 조건이 있다', () => {
   }
 })
 
-test('영양제는 7종이고 이름과 능력치가 있다', () => {
-  expect(VITAMINS).toHaveLength(7)
+test('재료는 8종이고 이름과 능력치가 있다', () => {
+  expect(VITAMINS).toHaveLength(8)
   for (const v of VITAMINS) {
     expect(ITEM_NAMES[v]).toBeTruthy()
     expect(VITAMIN_STATS[v]).toBeGreaterThan(0)
   }
-  expect(itemName('hp+atk')).toBe('맥스업+타우린')
+  expect(itemName('crit')).toBe('초점렌즈')
+  expect(itemName('hp+atk')).toBe('기합의머리띠')
+})
+
+test('완성품 36개는 짝마다 하나씩이고 이름과 그림이 겹치지 않으며 그림 파일이 있다', () => {
+  const pairs = VITAMINS.flatMap((a, i) => VITAMINS.slice(i).map((b) => `${a}+${b}`))
+  expect(Object.keys(ITEMS).sort()).toEqual(pairs.sort())
+  const made = Object.values(ITEMS)
+  expect(new Set(made.map((m) => m.name)).size).toBe(36)
+  const icons = [...made.map((m) => m.icon), ...VITAMINS.map(itemIcon), REMOVER_ICON]
+  expect(new Set(icons).size).toBe(45)
+  const files = Object.keys(import.meta.glob('../assets/items/*.png')).map((f) => f.split('/').at(-1)!.slice(0, -4))
+  expect(files.sort()).toEqual(icons.sort())
 })
 
 test('야생 팀은 겹치지 않는 칸에 서고 점점 강해진다', () => {
@@ -157,4 +173,19 @@ test('빠른 포켓몬은 자주, 느린 포켓몬은 세게 때리고, 초당 �
       const dps = UNITS.filter((u) => u.cost === cost && u.role === role).map((u) => u.stats.atk * u.stats.atkSpeed)
       expect(Math.max(...dps) / Math.min(...dps), `${cost} ${role}`).toBeLessThan(1.6)
     }
+})
+
+test('물리 기술의 한 방은 1, 2코스트 300%, 3코스트 400%, 4 · 5코스트 500%까지다', () => {
+  const cap = { 1: 3, 2: 3, 3: 4, 4: 5, 5: 5 }
+  const over = UNITS.flatMap((u) => u.skill.steps.map((s) => [u.names[2], (s.physical ?? 0) / u.stats.atk, cap[u.cost]] as const)).filter(([, rate, top]) => rate > top)
+  expect(over).toEqual([])
+})
+
+test('4 · 5코스트에 공격 기술과 특수 기술이 고루 있고, 방어형 기술은 방어와 특수방어를 고루 따른다', () => {
+  const kinds = (text: string) => new Set([...text.matchAll(/\{([pshdr])\d/g)].map((m) => m[1]))
+  const count = (list: typeof UNITS, kind: string) => list.filter((u) => kinds(u.skill.text).has(kind)).length
+  const carries = UNITS.filter((u) => u.cost >= 4 && u.role !== 'tank')
+  expect([count(carries, 'p'), count(carries, 's')]).toEqual([8, 7])
+  const tanks = UNITS.filter((u) => u.role === 'tank')
+  expect([count(tanks, 'd'), count(tanks, 'r')]).toEqual([8, 8])
 })

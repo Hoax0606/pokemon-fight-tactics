@@ -1,4 +1,5 @@
 import { CONFIG } from '../../data/config'
+import { ITEMS, type MadeId } from '../../data/items'
 import { UNITS } from '../../data/units'
 import { distance } from '../hex'
 import { Rng } from '../rng'
@@ -14,6 +15,7 @@ export function team(...defs: (string | [string, Star])[]): BattleSetup {
   }
 }
 
+const MADE = Object.keys(ITEMS) as MadeId[]
 /** 테스트용: 무작위 유닛을 무작위 칸에 놓은 팀 */
 export function randomTeam(rng: Rng, size: number): BattleSetup {
   const cells = Array.from({ length: CONFIG.boardRows * CONFIG.boardCols }, (_, i) => i)
@@ -24,7 +26,7 @@ export function randomTeam(rng: Rng, size: number): BattleSetup {
         uid: i + 1,
         defId: rng.pick(UNITS).id,
         star: (1 + rng.int(3)) as Star,
-        items: rng.int(2) ? ['hp+atk', 'mana'] : [],
+        items: rng.int(2) ? [rng.pick(MADE), rng.pick(MADE), 'mana'] : [],
         pos: { zone: 'board', row: Math.floor(cell / 7), col: cell % 7 },
       }
     }),

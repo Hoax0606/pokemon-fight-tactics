@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { CONFIG, roundKind, stageOf } from '../data/config'
+import { CONFIG, prepSeconds, roundKind, stageOf } from '../data/config'
 import { TestPause, testPause } from '../dev/TestPause'
 import { TOOLS } from '../dev/tools'
 import type { BattleLog } from '../game/battleLog'
@@ -13,7 +13,7 @@ import { useLog } from './UnitInfo'
 const KIND: Record<RoundKind, { name: string; icon: 'grass' | 'swords' | 'gift'; text: string }> = {
   wild: { name: '야생', icon: 'grass', text: '야생 포켓몬과 싸웁니다. 이기면 아이템을 받고, 연승과 연패는 그대로입니다.' },
   pvp: { name: '대전', icon: 'swords', text: '다른 플레이어와 싸웁니다. 이기면 1골드를 더 받습니다.' },
-  item: { name: '아이템', icon: 'gift', text: '셋 중 하나를 고르고 분리기를 하나 받습니다.' },
+  item: { name: '아이템', icon: 'gift', text: '셋 중 하나를 고르고 제거기를 하나 받습니다.' },
 }
 
 /** 남은 시간과 줄어드는 막대 */
@@ -32,8 +32,8 @@ function Clock({ left, total, label, prep = false }: { left: number; total: numb
 }
 
 /** 탭을 숨기거나 설정 창을 연 동안에는 멈춘다. */
-function Countdown({ onZero }: { onZero: () => void }) {
-  const [left, setLeft] = useState(CONFIG.prepSeconds)
+function Countdown({ total, onZero }: { total: number; onZero: () => void }) {
+  const [left, setLeft] = useState(total)
   const end = useRef(onZero)
   end.current = onZero
   useEffect(() => {
@@ -45,7 +45,7 @@ function Countdown({ onZero }: { onZero: () => void }) {
   useEffect(() => {
     if (left === 0) end.current()
   }, [left])
-  return <Clock left={left} total={CONFIG.prepSeconds} label="준비" prep />
+  return <Clock left={left} total={total} label="준비" prep />
 }
 
 const secondOf = (log: BattleLog) => Math.floor(log.time)
@@ -139,7 +139,7 @@ export function TopBar({ match, waiting, log, speed, onSpeed, onBegin, onNext, o
           {stage}-{step}
         </p>
         <Track key={`stage${stage}`} match={match} />
-        {phase === 'battle' ? <BattleClock log={log} /> : kind !== 'item' && !waiting && <Countdown key={round} onZero={onBegin} />}
+        {phase === 'battle' ? <BattleClock log={log} /> : kind !== 'item' && !waiting && <Countdown key={round} total={prepSeconds(round)} onZero={onBegin} />}
       </div>
       <div className="action">
         {phase === 'battle' ? TOOLS && (

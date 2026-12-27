@@ -14,7 +14,7 @@ vi.mock('../../data/units', async () => {
   const { TYPES } = await import('../../data/synergies')
   const make = (id: string, types: TypeId[], manaMax: number): UnitDef => ({
     id, names: [id, id, id], dex: [id, id, id], types, cost: 1, role: 'fighter',
-    stats: { hp: 1000, atk: 50, def: 0, spAtk: 100, spDef: 0, atkSpeed: 1, manaStart: 0, manaMax, range: 1 },
+    stats: { hp: 1000, atk: 50, def: 0, spAtk: 100, spDef: 0, atkSpeed: 1, manaStart: 0, manaMax, range: 1, crit: 0.25, critMult: 1.4 },
     skill: { name: '시험', mana: manaMax, text: '', steps: [{ aim: 'target', special: 100 }] },
   })
   const UNITS = Array.from({ length: 10 }, (_, i) => [
@@ -227,7 +227,8 @@ test('물: 기술 뒤 기력을 돌려받고 10단계는 해일이 기절시킨�
   expect(own[1].mana).toBe(EFFECT.waterAlly)
   const high = setup('water', 10)
   hold(high.s)
-  run(high.s, EFFECT.tidalEvery + 0.1)
+  // 물 10은 대개 12초 안에 이긴다. 첫 해일은 그 전에 온다.
+  run(high.s, 5.1)
   expect(fields(high.s, 'tidal')).toBe(1)
   near(high.foe[0].hp, 1000 * (1 - EFFECT.tidalDamage))
   expect(high.s.has(high.foe[0], 'stun')).toBe(true)

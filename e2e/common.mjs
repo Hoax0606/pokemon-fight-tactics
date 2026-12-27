@@ -3,7 +3,14 @@ import { chromium } from 'playwright-core'
 /** 설치된 크롬으로 게임을 연다. 저장은 창마다 따로라 사용자의 판을 건드리지 않는다. */
 export async function open({ headless = true, args = ['--use-angle=metal', '--enable-gpu'], ...page } = {}) {
   const b = await chromium.launch({ channel: 'chrome', headless, args })
-  const p = await b.newPage({ viewport: { width: 1280, height: 720 }, ...page })
+  // 트레이너를 이미 고른 사람으로 연다. 고르는 화면은 login.mjs 에서 본다.
+  const make = b.newContext.bind(b)
+  b.newContext = async (o) => {
+    const c = await make(o)
+    await c.addInitScript(() => { localStorage['pft:settings'] ??= '{"trainer":"girl"}' })
+    return c
+  }
+  const p = await (await b.newContext({ viewport: { width: 1280, height: 720 }, ...page })).newPage()
   const errs = new Set()
   p.on('pageerror', (e) => errs.add(`PAGE ${e.message}`))
   p.on('console', (m) => m.type() === 'error' && errs.add(m.text().slice(0, 300)))
@@ -21,9 +28,18 @@ export const ok = (name, pass) => {
   console.log(pass ? 'ok  ' : 'FAIL', name)
 }
 
+/** 로비를 기다린다. 트레이너를 고르라고 하면 첫 번째를 고른다. */
+export async function lobby(p) {
+  await p.locator('.lobby, .pick-trainer').waitFor()
+  if (!(await p.locator('.pick-trainer').count())) return
+  await p.locator('.pick-trainer label').first().click()
+  await p.locator('.pick-trainer button').click()
+  await p.locator('.lobby').waitFor()
+}
+
 /** 로비에서 새 판을 시작한다. */
 export async function menu(p, name) {
-  await p.waitForSelector('.lobby')
+  await lobby(p)
   await p.locator('.play').click({ timeout: 4000 })
   await p.getByRole('button', { name }).click({ timeout: 4000 })
   await p.waitForSelector('.versus', { state: 'detached' })

@@ -29,6 +29,28 @@ export function Credits({ onClose }: { onClose: () => void }) {
         </a>
         에서 가져왔습니다.
       </p>
+      <p>
+        아이템 아이콘은{' '}
+        <a href="https://github.com/msikma/pokesprite" target="_blank" rel="noreferrer">
+          PokéSprite
+        </a>
+        에서 가져왔습니다. 그림의 권리는 Nintendo, Creatures Inc., GAME FREAK Inc.에 있습니다.
+      </p>
+      <p>
+        AI 트레이너 일곱의 그림은{' '}
+        <a href="https://github.com/Tuxemon/Tuxemon" target="_blank" rel="noreferrer">
+          Tuxemon
+        </a>
+        에서 고치지 않고 가져왔습니다. 만든 사람은 Leo, Sanglorian, Kurt Stine, Pboop이며 이용 조건은{' '}
+        <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ko" target="_blank" rel="noreferrer">
+          CC BY-SA 4.0
+        </a>
+        입니다. 선글라스, 꽃집 주인, 바닷가 소년은{' '}
+        <a href="https://github.com/alphaonex86/CatchChallenger-datapack" target="_blank" rel="noreferrer">
+          Catch Challenger
+        </a>
+        의 그림(CC BY)을 Sanglorian이 고친 것입니다. 모험가를 그린 사람의 이름은 원본에 적혀 있지 않습니다.
+      </p>
       <details>
         <summary>타입 아이콘 이용 조건 (MIT)</summary>
         <p lang="en">{license}</p>

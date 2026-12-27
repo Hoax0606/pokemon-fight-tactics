@@ -1,7 +1,7 @@
 import { EFFECT, SYNERGIES } from '../../data/synergies'
 import { ROWS, distance } from '../hex'
-import type { Side, TypeId } from '../types'
-import { type Fighter, type Sim, seconds } from './sim'
+import type { Side, Source, TypeId } from '../types'
+import { type DamageKind, type Fighter, type Sim, seconds } from './sim'
 
 /** tier는 1부터 센다. src나 dst를 받는 함수는 그 유닛이 해당 타입일 때만 불린다. */
 export interface TypeEffect {
@@ -12,9 +12,21 @@ export interface TypeEffect {
   /** 기술을 쓴 뒤 */
   onCast?(s: Sim, tier: number, src: Fighter): void
   /** 주는 피해의 배율 */
-  damage?(tier: number, dst: Fighter): number
+  damage?(tier: number, dst: Fighter, src: Fighter, kind: DamageKind): number
+  /** 받는 피해의 배율 */
+  taken?(tier: number, kind: DamageKind): number
+  /** 준 피해 가운데 회복하는 비율 */
+  drain?(tier: number): number
+  /** 받는 회복량의 배율 */
+  mend?(tier: number): number
+  /** 기술도 급소에 맞는다 */
+  sharp?: true
+  /** 옆 칸의 적에게 기본 공격으로 맞은 뒤 */
+  onStruck?(s: Sim, tier: number, dst: Fighter, src: Fighter): void
+  /** 쓰러질 때 체력 1로 버티고 피해를 받지 않을 초. 못 버티면 0 */
+  endure?(s: Sim, tier: number, f: Fighter): number
   /** 피해를 준 뒤 (대상이 살아 있을 때) */
-  afterHit?(s: Sim, tier: number, dst: Fighter, src: Fighter): void
+  afterHit?(s: Sim, tier: number, dst: Fighter, src: Fighter, source: Source): void
   /** 피해를 받은 뒤 (자신이 살아 있을 때) */
   whenHit?(s: Sim, tier: number, dst: Fighter, src: Fighter | null, dealt: number, shieldBroke: boolean): void
   /** 어느 쪽이든 유닛이 완전히 쓰러진 뒤 */
@@ -172,7 +184,7 @@ export const TYPE_EFFECTS: Record<TypeId, TypeEffect> = {
       if (tier >= 3) for (const f of s.team(src.side)) if (f !== src) s.gainMana(f, EFFECT.waterAlly)
     },
     onTick(s, side, tier) {
-      if (tier < 4 || !every(s, EFFECT.tidalEvery)) return
+      if (tier < 4 || s.tick % seconds(EFFECT.tidalEvery) !== seconds(EFFECT.tidalFirst)) return
       s.emit({ k: 'field', effect: 'tidal', side })
       for (const f of s.foes(side)) {
         s.hit(null, f, f.maxHp * EFFECT.tidalDamage, 'true', false, 0, { from: null, cause: 'water' })
@@ -227,7 +239,7 @@ export const TYPE_EFFECTS: Record<TypeId, TypeEffect> = {
       return EFFECT.reviveHp
     },
     onTick(s, _side, _tier, own) {
-      for (const f of own) if (f.stacks.ghostUntil === s.tick) s.defeat(f)
+      for (const f of own) if (f.stacks.ghostUntil === s.tick) s.defeat(f, true)
     },
   },
   bug: {

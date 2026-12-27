@@ -1,4 +1,5 @@
 import { CONFIG } from '../data/config'
+import { type TrainerId, checkTrainer } from '../data/trainers'
 import { UNITS } from '../data/units'
 import type { MatchState } from '../game/types'
 import { type Keys, loadKeys } from '../ui/keys'
@@ -7,6 +8,8 @@ export interface Settings {
   quality: 'auto' | 'high' | 'low'
   battleSpeed: 1 | 2
   keys: Keys
+  /** 보드 옆에 설 내 트레이너. 아직 고르지 않았으면 null */
+  trainer: TrainerId | null
 }
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
@@ -47,8 +50,11 @@ function isMatch(s: MatchState): boolean {
         p.level <= CONFIG.maxLevel &&
         Array.isArray(p.items) &&
         p.units.every((u) => known.has(u.defId) && [1, 2, 3].includes(u.star) && u.pos && Array.isArray(u.items)) &&
-        p.shop.every((id) => id === null || known.has(id)),
+        p.shop.every((id) => id === null || known.has(id)) &&
+        (p.orbs ?? []).every((o) => o.units.every((id) => known.has(id)) && Array.isArray(o.items) && Number.isFinite(o.gold) && Number.isInteger(o.at.r) && Number.isInteger(o.at.c)),
     ) &&
+    (s.loot?.length !== 0) &&
+    (s.loot ?? []).every((round) => round.every((o) => ['item', 'grey', 'blue', 'gold'].includes(o))) &&
     Object.keys(s.pool).length === known.size &&
     Object.keys(s.pool).every((id) => known.has(id))
   )
@@ -111,5 +117,6 @@ export function loadSettings(store?: Store): Settings {
     quality: s?.quality === 'high' || s?.quality === 'low' ? s.quality : 'auto',
     battleSpeed: s?.battleSpeed === 2 ? 2 : 1,
     keys: loadKeys(s?.keys),
+    trainer: checkTrainer(s?.trainer),
   }
 }

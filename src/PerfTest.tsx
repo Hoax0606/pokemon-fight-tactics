@@ -11,6 +11,7 @@ import { playAiTurns, proceed } from './session'
 const WARMUP = 1500
 const MEASURE = 10_000
 const PER_SIDE = 15
+const TRAINERS = [{ key: 0, look: 'boy', hp: 80, mine: true }, { key: 1, look: 'professor', hp: 60 }] as const
 const INTEREST: InterestProps = { who: [0, 1], mine: 5, foe: 3, onHover: () => {} }
 
 /** 30마리가 쉬지 않고 공격하고 적 5마리씩 맞히는 기술을 쓰며 2초마다 불비가 내리는 전투. 아무도 쓰러지지 않는다. */
@@ -104,7 +105,7 @@ export default function PerfTest() {
 
   return (
     <div className="perf">
-      <Board units={[]} fight={fight} speed={1} quality={quality} selected={null} onSelect={() => {}} interest={INTEREST} onDone={() => {}} />
+      <Board units={[]} fight={fight} speed={1} quality={quality} selected={null} onSelect={() => {}} interest={INTEREST} trainers={TRAINERS} onDone={() => {}} />
       <dl id="perf-result" data-done={!!result}>
         {result ? (
           Object.entries(result).map(([name, value]) => (

@@ -1,12 +1,14 @@
 import { type ReactNode, Suspense, lazy, useEffect, useState } from 'react'
 import { Credits } from './Credits'
 import type { AccountView } from '../account/account'
+import { type TrainerId, trainerOf } from '../data/trainers'
 import { account } from '../account/useAccount'
 import { Friends } from './Friends'
 import { LobbyIcon, type LobbyIconName } from './LobbyIcon'
 import { Login } from './Login'
 import logo from './logo-wide.png'
 import { Pass, PassCard, passHead } from './Pass'
+import { PickTrainer, Profile } from './Profile'
 import { Recover } from './Recover'
 
 // 배경을 받지 못해도 메뉴는 그대로 쓸 수 있어야 한다.
@@ -14,6 +16,9 @@ const StartTown = lazy(() => import('../board/StartTown').catch(() => ({ default
 
 interface TitleProps {
   user: AccountView
+  /** 아직 고르지 않았으면 null */
+  trainer: TrainerId | null
+  onTrainer: (id: TrainerId) => void
   message: string | null
   onNew: () => void
   onSettings: () => void
@@ -33,7 +38,7 @@ const MODES: Mode[] = [
   { name: '랭크전', text: '다른 사람들과 등급을 걸고 겨룹니다.', icon: 'trophy', locked: true },
 ]
 
-export function Title({ user, message, onNew, onSettings }: TitleProps) {
+export function Title({ user, trainer, onTrainer, message, onNew, onSettings }: TitleProps) {
   const [page, setPage] = useState<'pick' | 'pass' | null>(null)
   // 로비로 돌아오면 들어갈 때 누른 단추에 초점을 돌려준다.
   const [last, setLast] = useState<'pick' | 'pass' | null>(null)
@@ -45,6 +50,8 @@ export function Title({ user, message, onNew, onSettings }: TitleProps) {
   const back = () => setPage(null)
   const notice = message ?? (user.state === 'in' ? user.error : null)
   const login = user.state === 'new' || user.ask
+  // 계정을 아직 읽지 못했으면 이미 골랐는지 모르므로 묻지 않는다.
+  const pick = trainer === null && user.state !== 'loading' && user.state !== 'offline'
   return (
     // Enter 를 누르고 있으면 다음 화면의 단추까지 눌리므로 반복 입력은 버린다.
     <main className="title" onKeyDown={(e) => e.repeat && e.key === 'Enter' && e.preventDefault()}>
@@ -64,6 +71,8 @@ export function Title({ user, message, onNew, onSettings }: TitleProps) {
               back()
             }}
           />
+        ) : pick ? (
+          <PickTrainer onPick={onTrainer} />
         ) : page === 'pick' ? (
           <Page title="게임 선택" onBack={back}>
             <PickMode onStart={onNew} />
@@ -86,10 +95,10 @@ export function Title({ user, message, onNew, onSettings }: TitleProps) {
               </span>
             </button>
             <nav aria-label="메뉴">
-              {user.state !== 'off' && (
-                <button className="tag user" onClick={user.state === 'guest' ? account.open : onSettings}>
+              {user.state === 'guest' && (
+                <button className="tag" onClick={account.open}>
                   <span>
-                    <b>{user.state === 'guest' ? '로그인' : (user.nickname ?? (user.state === 'loading' ? '연결 중' : '연결 안 됨'))}</b>
+                    <b>로그인</b>
                   </span>
                 </button>
               )}
@@ -109,6 +118,7 @@ export function Title({ user, message, onNew, onSettings }: TitleProps) {
                 </span>
               </button>
             </nav>
+            <Profile name={user.nickname ?? (user.state === 'loading' ? '연결 중' : user.state === 'offline' ? '연결 안 됨' : '손님')} trainer={trainerOf(0, trainer)} />
             <Friends />
             <PassCard onOpen={() => go('pass')} autoFocus={last === 'pass'} />
             {notice && <p role="status">{notice}</p>}

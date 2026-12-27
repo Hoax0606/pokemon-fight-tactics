@@ -2,9 +2,9 @@ import { expect, test } from 'vitest'
 import { VITAMINS, VITAMIN_STATS } from '../data/items'
 import { combine, equip, itemStats } from './items'
 
-test('재료 7종으로 28가지 완성품을 만들고 순서는 상관없다', () => {
+test('재료 8종으로 36가지 완성품을 만들고 순서는 상관없다', () => {
   const made = new Set(VITAMINS.flatMap((a) => VITAMINS.map((b) => combine(a, b))))
-  expect(made.size).toBe(28)
+  expect(made.size).toBe(36)
   for (const a of VITAMINS) for (const b of VITAMINS) expect(combine(a, b)).toBe(combine(b, a))
   expect(combine('atk', 'hp')).toBe('hp+atk')
 })

@@ -1,6 +1,7 @@
 import { CONFIG } from '../data/config'
+import { madeItem } from '../data/items'
 import { unitDef } from '../data/units'
-import { itemStats } from './items'
+import { itemMult, itemStats } from './items'
 import type { Cost, ItemId, Pos, Skill, Star, Stats, Unit } from './types'
 
 export const copies = (u: Unit): number => CONFIG.starCopies[u.star - 1]
@@ -24,18 +25,21 @@ export function skillOf({ defId, star }: Pick<Unit, 'defId' | 'star'>): Skill {
 export function unitStats({ defId, star, items }: Unit): Stats {
   const { stats, cost } = unitDef(defId)
   const item = itemStats(items)
+  const mult = itemMult(items, star)
   const scale = starScale(star, cost)
   const manaMax = skillOf({ defId, star }).mana
   return {
     ...stats,
     manaMax,
-    hp: stats.hp * scale + item.hp,
-    atk: stats.atk * scale + item.atk,
-    def: stats.def + item.def,
-    spAtk: stats.spAtk + item.spAtk,
-    spDef: stats.spDef + item.spDef,
-    atkSpeed: stats.atkSpeed * (1 + item.atkSpeed),
+    hp: (stats.hp * scale + item.hp) * mult('hp'),
+    atk: (stats.atk * scale + item.atk) * mult('atk'),
+    def: (stats.def + item.def) * mult('def'),
+    spAtk: (stats.spAtk + item.spAtk) * mult('spAtk'),
+    spDef: (stats.spDef + item.spDef) * mult('spDef'),
+    atkSpeed: stats.atkSpeed * (1 + item.atkSpeed) * mult('atkSpeed'),
     manaStart: Math.min(manaMax, stats.manaStart + item.mana),
+    crit: Math.min(1, stats.crit + item.crit),
+    critMult: items.reduce((sum, i) => sum + (madeItem(i)?.critMult ?? 0), stats.critMult),
   }
 }
 

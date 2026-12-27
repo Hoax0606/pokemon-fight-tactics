@@ -98,10 +98,10 @@ test('연승과 연패 골드는 롤토체스와 같다: 2~4번 1, 5번 2, 6번�
   expect(income(9, 0, -5)).toBe(income(9, 0, 5))
 })
 
-test('야생을 이기면 아이템을 반드시 받는다', () => {
+test('첫 야생을 이기면 재료가 든 구체를 반드시 받는다', () => {
   const s = at(1, {})
   for (let rng = 0; rng < 20; rng++)
-    for (const p of advance(advance({ ...s, rng })).players) expect(p.items.length).toBeGreaterThanOrEqual(1)
+    for (const p of advance(advance({ ...s, rng })).players) expect((p.orbs ?? []).flatMap((o) => o.items).length + p.items.length).toBeGreaterThanOrEqual(1)
 })
 
 test('아이템 라운드에는 서로 다른 셋 가운데 하나를 고른다', () => {
@@ -150,7 +150,7 @@ test('사람의 지난 라운드 결과를 남긴다', () => {
   expect(s.players[0].history).toMatchObject([{ round: 4, foe: expect.any(Number), won: expect.any(Boolean) }])
 })
 
-test('분리기는 아이템 라운드마다 하나 받고, 쓰면 아이템이 모두 가방으로 돌아온다', () => {
+test('제거기는 아이템 라운드마다 하나 받고, 쓰면 아이템이 모두 가방으로 돌아온다', () => {
   const s = advance(advance(at(6, { units: [{ ...unit(1, bench(0)), items: ['hp', 'atk+def'] }] })))
   expect(s.players[0].removers).toBe(1)
   const before = s.players[0].items.length
@@ -161,7 +161,7 @@ test('분리기는 아이템 라운드마다 하나 받고, 쓰면 아이템이 
   expect(apply(r.state, 0, { t: 'unequip', uid: 1 }).ok).toBe(false)
 })
 
-test('아이템이 없는 유닛에는 분리기를 쓰지 않는다', () => {
+test('아이템이 없는 유닛에는 제거기를 쓰지 않는다', () => {
   const s = at(4, { removers: 1, units: [unit(1, bench(0))] })
   expect(apply(s, 0, { t: 'unequip', uid: 1 }).ok).toBe(false)
 })

@@ -90,12 +90,12 @@ export const SYNERGIES: Record<TypeId, Synergy> = {
   water: {
     name: '물',
     tiers: [2, 4, 6, 8, 10],
-    values: [15, 35, 50, 60, 60],
+    values: [15, 30, 35, 40, 40],
     text: [
       '기술을 쓴 뒤 기력 15 회복',
-      '기력 35 회복',
-      '기력 50 회복, 다른 아군도 10',
-      '기력 60 회복, 12초마다 해일',
+      '기력 30 회복',
+      '기력 35 회복, 다른 아군도 5',
+      '기력 40 회복, 5초에 해일, 그 뒤 12초마다',
       '해일이 적 전체를 휩쓸고 2초 기절',
     ],
   },
@@ -132,8 +132,8 @@ export const SYNERGIES: Record<TypeId, Synergy> = {
   bug: {
     name: '벌레',
     tiers: [2, 4, 6],
-    values: [0.2, 0.35, 0.5],
-    text: ['벌레가 쓰러지면 남은 벌레 공격 속도 +20%', '+35%', '+50%, 시작할 때 벌레마다 분신 1마리'],
+    values: [0.2, 0.33, 0.5],
+    text: ['벌레가 쓰러지면 남은 벌레 공격 속도 +20%', '+33%', '+50%, 시작할 때 벌레마다 분신 1마리'],
   },
   fairy: {
     name: '페어리',
@@ -177,7 +177,8 @@ export const EFFECT = {
   treeAt: 8,
   treeStun: 3,
   reviveHp: 0.3,
-  waterAlly: 10,
+  waterAlly: 5,
+  tidalFirst: 5,
   tidalEvery: 12,
   tidalDamage: 0.1,
   tidalStun: 2,

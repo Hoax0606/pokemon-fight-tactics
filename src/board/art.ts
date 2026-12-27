@@ -7,5 +7,5 @@ export const TYPE_COLORS: Record<TypeId, string> = {
 }
 
 export const ITEM_COLORS: Record<VitaminId, string> = {
-  hp: '#58c46a', atk: '#ef6a3a', def: '#d9b24a', spAtk: '#a06be0', spDef: '#e58fc0', atkSpeed: '#f4e04c', mana: '#4aa3f5',
+  hp: '#58c46a', atk: '#ef6a3a', def: '#d9b24a', spAtk: '#a06be0', spDef: '#e58fc0', atkSpeed: '#f4e04c', mana: '#4aa3f5', crit: '#e9eef2',
 }

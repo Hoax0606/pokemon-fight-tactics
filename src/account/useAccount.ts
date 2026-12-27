@@ -22,9 +22,12 @@ export const account = createAccount({
   // 막힌 저장소는 읽기만 해도 예외가 나므로 쓸 때마다 부른다.
   store: { getItem: (k) => localStorage.getItem(k), setItem: (k, v) => localStorage.setItem(k, v), removeItem: (k) => localStorage.removeItem(k) },
   local: {
-    read: () => ({ keys: loadSettings().keys, plans: loadPlans() }),
+    read() {
+      const { keys, trainer } = loadSettings()
+      return { keys, trainer, plans: loadPlans() }
+    },
     write(s) {
-      saveSettings({ ...loadSettings(), keys: s.keys })
+      saveSettings({ ...loadSettings(), keys: s.keys, trainer: s.trainer })
       savePlans(s.plans)
       apply(s)
     },

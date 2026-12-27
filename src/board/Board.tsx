@@ -2,9 +2,10 @@ import { Canvas, type ThreeEvent, useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { CONFIG } from '../data/config'
-import type { Fight, Pos, Side, Star, StartStats, Stats, Unit } from '../game/types'
+import type { Fight, Orb, Pos, Side, Star, StartStats, Stats, Unit } from '../game/types'
 import { countTypes, tiersUp } from '../game/synergy'
 import { samePos, unitStats } from '../game/units'
+import type { TrainerId } from '../data/trainers'
 import { unitDef } from '../data/units'
 import { ROWS, toBattleHex } from '../game/hex'
 import { startStats } from '../game/battle/sim'
@@ -13,7 +14,9 @@ import { testPause } from '../dev/TestPause'
 import type { BattleLog } from '../game/battleLog'
 import type { Settings } from '../save/save'
 import type { Target } from '../ui/UnitInfo'
-import { BENCH_Z, across, hexToWorld, posToWorld, worldToPos } from './coords'
+import { FLIGHT, Volley, volleyOf } from './aftermath'
+import { hpLoss } from '../game/match'
+import { BENCH_Z, type Point, across, hexToWorld, posToWorld, worldToPos } from './coords'
 import { Balls } from './Balls'
 import { type EntranceKind, type Stage, comeOutAll, outTime } from './entrance'
 import { BattlePlayer, STANDING, type UnitView } from './player'
@@ -21,6 +24,10 @@ import { Effects, type EffectsApi } from './Effects'
 import { EVOLVE, evolveSpeed, risen } from './evolve'
 import { Field } from './Field'
 import { Interest, type InterestProps } from './Interest'
+import { HOME } from './stroll'
+import { Orbs } from './Orbs'
+import { Trainer, type TrainerApi } from './Trainer'
+import { type TagApi, TrainerTag } from './TrainerTag'
 import { AutoScale, QUALITY, pixelRatio } from './quality'
 import { WIND } from './skillScenes'
 import { CAMERA_TILT, UnitSprite, calm } from './UnitSprite'
@@ -76,6 +83,13 @@ export interface BoardProps {
   returned?: boolean
   /** 보드 옆 받침대로 보여 줄 이자 */
   interest?: InterestProps
+  /** 아래쪽과 위쪽에 선 사람. key 가 바뀌면 처음 자리로 돌아간다. mine 이면 우클릭으로 걷는다. */
+  trainers?: readonly { key: number; look: TrainerId; hp: number; mine?: boolean }[]
+  /** 지금 라운드. 전투가 끝나고 잃는 체력을 센다. */
+  round?: number
+  /** 아직 줍지 않은 내 구체 */
+  orbs?: readonly Orb[]
+  onCollect?: (id: number) => void
   onDone: () => void
   /** 첫 장면을 그렸다. */
   onDrawn?: () => void
@@ -145,7 +159,7 @@ function inspects(e: ThreeEvent<PointerEvent>): boolean {
   return true
 }
 
-type IdleProps = Omit<BoardProps, 'speed' | 'quality' | 'onDone' | 'onLog' | 'onResult' | 'onStage' | 'entrance' | 'abroad' | 'interest' | 'side' | 'own' | 'pad'> & { effects: React.RefObject<EffectsApi | null> }
+type IdleProps = Omit<BoardProps, 'speed' | 'quality' | 'onDone' | 'onLog' | 'onResult' | 'onStage' | 'entrance' | 'abroad' | 'interest' | 'trainers' | 'round' | 'orbs' | 'onCollect' | 'side' | 'own' | 'pad'> & { effects: React.RefObject<EffectsApi | null> }
 
 function Idle({ effects, units, foes = NONE, room, level, lit, litSide = 'a', fight, selected, onMove, onSelect, onHover, onDrag, onDropOut, onInspect, pointed, returned }: IdleProps) {
   const { camera, gl } = useThree()
@@ -296,23 +310,34 @@ function Idle({ effects, units, foes = NONE, room, level, lit, litSide = 'a', fi
   )
 }
 
+/** 진 트레이너와 이긴 트레이너를 찾는 곳. 0은 아래, 1은 위에 선 사람이다. */
+type People = React.RefObject<(TrainerApi | null)[]>
+type Tags = React.RefObject<(TagApi | null)[]>
+/** 구체 색에 맞춘 효과 색 */
+const ORB_FX = { grey: 'steel', blue: 'water', gold: 'electric' } as const
+const body = ({ x, z }: Point) => ({ x, y: 0.55, z })
+
 interface BattleProps extends Pick<BoardProps, 'onHover' | 'onSelect' | 'onInspect' | 'onLog' | 'pointed' | 'lit' | 'litSide'> {
   fight: Fight
   own: Fight
   speed: number
   paused: boolean
   effects: React.RefObject<EffectsApi | null>
+  people: People
+  tags: Tags
+  round: number
   onDone: () => void
   onResult?: () => void
   entrance?: EntranceKind
   onStage?: (stage: Stage | null) => void
 }
 
-function Battle({ fight, own, speed, paused, effects, onDone, onResult, entrance, onStage, onHover, onSelect, onInspect, onLog, pointed, lit, litSide = 'a' }: BattleProps) {
+function Battle({ fight, own, speed, paused, effects, people, tags, round, onDone, onResult, entrance, onStage, onHover, onSelect, onInspect, onLog, pointed, lit, litSide = 'a' }: BattleProps) {
   const home = useMemo(() => new BattlePlayer(own.result.events, entrance), [own, entrance])
   const player = useMemo(() => (fight === own ? home : new BattlePlayer(fight.result.events).seek(home.tick)), [fight, own, home])
   const finished = useRef(false)
   const told = useRef(false)
+  const volleys = useRef<Volley[]>([])
   const stage = useRef<Stage | null>(null)
   useEffect(() => onLog?.(player.log), [player, onLog])
   useFrame((_, dt) => {
@@ -321,6 +346,7 @@ function Battle({ fight, own, speed, paused, effects, onDone, onResult, entrance
       // 내 전투가 시작되기 전에는 구경하는 전투도 기다린다.
       if (player === home || !home.waiting) {
         effects.current?.play(player.step(dt, speed), player.views, player.tick)
+        for (const v of player.born()) effects.current?.split(v)
         const ahead = WIND * speed * CONFIG.tickRate
         for (let e = player.waiting ? null : player.nextCast(ahead); e; e = player.nextCast(ahead))
           if (!e.again) effects.current?.wind(player.views.get(e.id)!, Math.max(0.1, (e.t - player.tick) / CONFIG.tickRate / speed))
@@ -335,7 +361,33 @@ function Battle({ fight, own, speed, paused, effects, onDone, onResult, entrance
     if (home.over && !told.current) {
       told.current = true
       onResult?.()
+      // 복제의 주인은 체력을 잃지 않는다. 야생은 트레이너가 없다.
+      const { a, b } = own.result.survivors
+      volleys.current = [new Volley(volleyOf(hpLoss(round, own, 'a'), b), 0)]
+      if (own.b !== null && !own.ghost) volleys.current.push(new Volley(volleyOf(hpLoss(round, own, 'b'), a), 1))
     }
+    for (const v of volleys.current)
+      v.step(
+        dt,
+        (s) => {
+          const to = people.current[v.target]
+          if (!to || calm.matches || player !== home) return
+          const team = v.target ? 'a' : 'b'
+          const alive = [...player.views.values()].filter((u) => u.alive && u.side === team)
+          const boss = people.current[1 - v.target]
+          // 야생은 트레이너가 없어 남은 피해도 포켓몬이 던진다.
+          const by = s.from !== null ? alive[s.from] : boss ? null : alive[0]
+          const from = by ?? boss?.at()
+          if (from) effects.current?.hurl(body(from), body(to.at()), by ? unitDef(by.defId).types[0] : 'fire', s.from === null, FLIGHT)
+        },
+        (s) => {
+          const to = people.current[v.target]
+          if (!to || player !== home) return
+          to.flinch()
+          tags.current[v.target]?.hit(s.amount)
+          if (!calm.matches) effects.current?.pop(body(to.at()), 'fire', s.from === null)
+        },
+      )
     if (home.done && !finished.current) {
       finished.current = true
       onLog?.(home.log)
@@ -382,10 +434,14 @@ function Resolution({ quality, onChange }: { quality: Settings['quality']; onCha
   return null
 }
 
-export default function Board({ fight, own = fight, speed, quality, onDone, onDrawn, onResult, entrance, onStage, abroad = false, interest, side = 236, pad = NO_PAD, onLog, ...rest }: BoardProps) {
+export default function Board({ fight, own = fight, speed, quality, onDone, onDrawn, onResult, entrance, onStage, abroad = false, interest, trainers = [], round = 1, orbs, onCollect, side = 236, pad = NO_PAD, onLog, ...rest }: BoardProps) {
   const [dpr, setDpr] = useState(1)
   const world = useRef<THREE.Group>(null)
   const effects = useRef<EffectsApi>(null)
+  const people = useRef<(TrainerApi | null)[]>([])
+  const tags = useRef<(TagApi | null)[]>([])
+  const mine = trainers.findIndex((t) => t.mine)
+  const me = () => people.current[mine]
   const [lost, setLost] = useState(false)
   return (
     <>
@@ -393,8 +449,11 @@ export default function Board({ fight, own = fight, speed, quality, onDone, onDr
         flat
         dpr={dpr}
         camera={{ fov: 26 }}
-        // 윈도우에서는 우클릭을 뗄 때 빗나갈 수 있다. 왼쪽 클릭만 센다.
-        onPointerMissed={(e) => e.type === 'click' && rest.onSelect(null)}
+        // 윈도우에서는 우클릭을 뗄 때 빗나갈 수 있다. 고른 것을 놓는 것은 왼쪽 클릭만 센다.
+        onPointerMissed={(e) => {
+          if (e.type === 'click') rest.onSelect(null)
+          else if (e.type === 'contextmenu') me()?.go(e.clientX, e.clientY)
+        }}
         onCreated={({ gl }) => {
           gl.domElement.addEventListener('webglcontextlost', () => setLost(true))
           gl.domElement.addEventListener('webglcontextrestored', () => setLost(false))
@@ -406,12 +465,29 @@ export default function Board({ fight, own = fight, speed, quality, onDone, onDr
         <Resolution quality={quality} onChange={setDpr} />
         <group ref={world}>
           <Field fighting={!!fight} abroad={abroad} />
-          {interest && <Interest {...interest} />}
+          {interest && <Interest {...interest} onGround={(x, y) => me()?.go(x, y)} />}
+          {trainers.map(({ key, look }, i) => (
+            <Trainer key={`${key}:${i}`} ref={(t) => void (people.current[i] = t)} look={look} home={i ? across(HOME) : HOME} onMove={(x, y) => tags.current[i]?.move(x, y)} />
+          ))}
+          {!!orbs?.length && (
+            <Orbs
+              orbs={orbs}
+              at={() => me()?.at()}
+              onGo={(to) => me()?.walkTo(to)}
+              onCollect={(orb, at) => {
+                effects.current?.pop(body(at), ORB_FX[orb.look], orb.look === 'gold')
+                onCollect?.(orb.id)
+              }}
+            />
+          )}
           <Idle effects={effects} fight={fight} {...rest} />
-          {fight && own && <Battle fight={fight} own={own} speed={speed} paused={lost} effects={effects} onDone={onDone} onResult={onResult} entrance={entrance} onStage={onStage} onLog={onLog} onHover={rest.onHover} onSelect={rest.onSelect} onInspect={rest.onInspect} pointed={rest.pointed} lit={rest.lit} litSide={rest.litSide} />}
+          {fight && own && <Battle people={people} tags={tags} round={round} fight={fight} own={own} speed={speed} paused={lost} effects={effects} onDone={onDone} onResult={onResult} entrance={entrance} onStage={onStage} onLog={onLog} onHover={rest.onHover} onSelect={rest.onSelect} onInspect={rest.onInspect} pointed={rest.pointed} lit={rest.lit} litSide={rest.litSide} />}
           <Effects key={quality} ref={effects} world={world} max={calm.matches ? QUALITY.low.particles : QUALITY[quality].particles} />
         </group>
       </Canvas>
+      {trainers.map(({ key, hp }, i) => (
+        <TrainerTag key={`${key}:${i}`} ref={(t) => void (tags.current[i] = t)} hp={hp} foe={!!i} />
+      ))}
       {lost && (
         <div className="lost" role="alert">
           <p>그래픽 연결이 끊겼습니다. 잠시 기다려도 돌아오지 않으면 다시 불러오세요.</p>

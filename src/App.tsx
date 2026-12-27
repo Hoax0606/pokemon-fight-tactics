@@ -3,6 +3,7 @@ import { type Stage, entranceOf } from './board/entrance'
 import { TOOLS } from './dev/tools'
 import type { Owner } from './board/Interest'
 import { CONFIG, roundKind } from './data/config'
+import { type TrainerId, trainerOf } from './data/trainers'
 import { UNITS, unitDef, wildTeam } from './data/units'
 import { startStats } from './game/battle/sim'
 import type { BattleLog } from './game/battleLog'
@@ -16,6 +17,7 @@ import { type Plans, type Settings, clearMatch, loadMatch, loadPlans, loadSettin
 import { Kbd, KeysContext } from './ui/Kbd'
 import { actionOf } from './ui/keys'
 import { Items, Offer, REMOVER } from './ui/Items'
+import { Loot } from './ui/Loot'
 import { LevelUp, TopSynergy } from './ui/LevelUp'
 import { Loading } from './ui/Loading'
 import { MatchLoading } from './ui/MatchLoading'
@@ -63,7 +65,7 @@ export function App() {
   const [settings, setSettings] = useState(() => loadSettings())
   const [plans, setPlans] = useState(() => loadPlans())
   const user = useAccount((s) => {
-    setSettings((now) => ({ ...now, keys: s.keys }))
+    setSettings((now) => ({ ...now, keys: s.keys, trainer: s.trainer }))
     setPlans(s.plans)
   })
   const [open, setOpen] = useState(false)
@@ -71,7 +73,7 @@ export function App() {
   const change = (s: Settings) => {
     setSettings(s)
     saveSettings(s)
-    if (s.keys !== settings.keys) account.changed()
+    if (s.keys !== settings.keys || s.trainer !== settings.trainer) account.changed()
   }
   const plan = (p: Plans) => {
     setPlans(p)
@@ -80,7 +82,9 @@ export function App() {
   }
   // 튕기거나 새로고침했으면 로비를 거치지 않고 하던 판으로 돌아간다.
   const [rejoined, setRejoined] = useState(false)
-  const ready = () => {
+  const ready = async () => {
+    // 로그인하고 돌아왔을 때 로그인 창이 다시 보이지 않게, 로딩 화면에서 기다린다.
+    await account.settled()
     const saved = loadMatch()
     if (typeof saved === 'object') {
       setRejoined(true)
@@ -107,7 +111,7 @@ export function App() {
       </main>
     )
   else if (boot === 'closed') screen = null
-  else if (!match) screen = <Start user={user} start={start} settings={() => setOpen(true)} />
+  else if (!match) screen = <Start user={user} trainer={settings.trainer} onTrainer={(trainer) => change({ ...settings, trainer })} start={start} settings={() => setOpen(true)} />
   else if (match.phase === 'over')
     screen = (
       <>
@@ -177,11 +181,13 @@ function Backdrop({ quality }: { quality: Settings['quality'] }) {
   )
 }
 
-function Start({ user, start, settings }: { user: AccountView; start: () => void; settings: () => void }) {
+function Start({ user, trainer, onTrainer, start, settings }: { user: AccountView; trainer: TrainerId | null; onTrainer: (id: TrainerId) => void; start: () => void; settings: () => void }) {
   const [saved] = useState(() => loadMatch())
   return (
     <Title
       user={user}
+      trainer={trainer}
+      onTrainer={onTrainer}
       message={saved === 'broken' ? '저장된 판을 불러올 수 없습니다. 새 판을 시작해 주세요.' : null}
       onNew={start}
       onSettings={settings}
@@ -497,6 +503,10 @@ function Game({ rejoined, match, view, saveFailed, dispatch, settings, onSetting
               foe: above && interest(above.gold),
               onHover: (owner, x, y) => setSaving(owner && { owner, x, y }),
             }}
+            trainers={[below, ...(above ? [above] : [])].map((p) => ({ key: p.id, look: trainerOf(p.id, settings.trainer), hp: p.hp, mine: p.id === 0 }))}
+            round={match.round}
+            orbs={viewing === 0 && match.phase === 'prep' ? me.orbs : undefined}
+            onCollect={(id) => send({ t: 'collect', id })}
             onResult={() => dispatch({ t: 'result' })}
             onDone={() => dispatch({ t: 'finish' })}
             onDrawn={() => setDrawn(true)}
@@ -574,6 +584,12 @@ function Game({ rejoined, match, view, saveFailed, dispatch, settings, onSetting
         <LevelUp level={me.level} />
         <TopSynergy units={me.units} />
         <Toast view={view} />
+        <Loot me={me} match={match} />
+        {match.phase === 'prep' && !!me.orbs?.length && (
+          <button className="collect" onClick={() => send({ t: 'collect', id: me.orbs![0].id })}>
+            구체 줍기 ({me.orbs.length}개 남음)
+          </button>
+        )}
         {saveFailed && <p className="save-failed">브라우저가 저장을 막아 이 판은 이어할 수 없습니다.</p>}
       </div>
       <Shop me={me} send={send} selling={held && held.uid >= 0 ? held : null} round={match.round} plan={plans.teams[plans.active]} onPoint={setCard} />

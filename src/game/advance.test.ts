@@ -92,19 +92,15 @@ test('무승부면 둘 다 진 것으로 친다', () => {
   for (const p of after.players) expect(p).toMatchObject({ hp: 100 - CONFIG.lossBase[1], streak: -1 })
 })
 
-test('야생은 이겨야 아이템이 나오고 연승을 바꾸지 않는다', () => {
-  let drops = 0
+test('야생에게 지면 살아남은 수만큼 잃고, 야생은 연승을 바꾸지 않는다', () => {
   for (let seed = 0; seed < 40; seed++) {
     const s = { ...at(3, (p) => ({ level: 5, streak: 2, units: p.id < 4 ? front(5, 3) : [] })), rng: seed }
     const after = advance(advance(s))
     for (const p of after.players) {
       expect(p.streak).toBe(2)
-      if (p.id < 4) drops += p.items.length
-      else expect(p).toMatchObject({ items: [], hp: 100 - 3 })
+      if (p.id >= 4) expect(p).toMatchObject({ items: [], hp: 100 - 3 })
     }
   }
-  const expected = 1 + CONFIG.dropSecondChance
-  expect(Math.abs(drops / 160 - expected)).toBeLessThan(0.2)
 })
 
 test('사람은 항상 a쪽이고 사람의 전투만 사건을 기록한다', () => {

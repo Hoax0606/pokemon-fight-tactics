@@ -15,6 +15,8 @@ export interface InterestProps {
   /** 위쪽 진영의 이자. 없으면 받침대도 없다. */
   foe: number | null
   onHover: (owner: Owner | null, x: number, y: number) => void
+  /** 받침대 둘레의 땅을 우클릭했다. */
+  onGround?: (x: number, y: number) => void
 }
 
 const MAX = CONFIG.interestMax
@@ -33,7 +35,7 @@ const color = new THREE.Color()
 const tilt = new THREE.Matrix4().makeRotationX(-CAMERA_TILT)
 
 /** 이자 1골드마다 받침대에 나옹 금 조각상이 하나씩 올라온다. 다 차면 한 번 반짝인다. */
-export function Interest({ who, mine, foe, onHover }: InterestProps) {
+export function Interest({ who, mine, foe, onHover, onGround }: InterestProps) {
   const statues = useRef<THREE.InstancedMesh>(null)
   const levels = useRef(new Float32Array(MAX * 2))
   /** 진영마다 다 찬 뒤 지난 시간. 끝났으면 Infinity */
@@ -121,6 +123,7 @@ export function Interest({ who, mine, foe, onHover }: InterestProps) {
           visible={false}
           onPointerOver={over(owner)}
           onPointerOut={() => point(null)}
+          onContextMenu={(e) => onGround?.(e.nativeEvent.clientX, e.nativeEvent.clientY)}
         />
       ))}
     </>

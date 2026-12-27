@@ -194,7 +194,8 @@ test('볼에서 나오는 동안에는 전투가 흐르지 않고, 끝나면 처
 
 test('곧 쓸 기술을 미리 한 번씩만 알려 준다', () => {
   const { events } = battle(1)
-  const casts = events.filter((e) => e.k === 'cast')
+  // 시작하자마자 쓰는 기술은 미리 알릴 틈이 없다.
+  const casts = events.filter((e) => e.k === 'cast' && e.t > 0)
   const p = new BattlePlayer(events)
   const seen: BattleEvent[] = []
   while (!p.done) {

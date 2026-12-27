@@ -56,3 +56,24 @@ test('다 나온 뒤 1초 넘게 마주 서 있다가 싸운다', () => {
     expect(still, kind).toBeGreaterThan(1.8)
   }
 })
+
+test('벌레 분신은 볼에서 나오지 않고, 다 모인 뒤 원본에게서 갈라져 나온다', () => {
+  for (const kind of ['wild', 'home', 'away'] as const) {
+    const at = (v: UnitView, x: number, more = {}) => Object.assign(v, { x, z: 0, defId: 'venomoth', clone: false, ...more })
+    const [far, own, copy, foe] = [at(view(1, 'a'), 9), at(view(2, 'a'), 0), at(view(3, 'a'), 2, { clone: true }), at(view(4, 'b'), 1)]
+    const e = new Entering(kind, [far, own, copy, foe])
+    const born: UnitView[] = []
+    let [balls, closest] = [0, 9]
+    while (!e.done) {
+      e.step(1 / 60)
+      born.push(...e.born())
+      balls += copy.ballSize
+      if (copy.out > 0) closest = Math.min(closest, copy.x)
+      if (e.stage !== 'ready' && e.stage !== 'fight') expect(copy.out, kind).toBe(0)
+    }
+    expect(balls, kind).toBe(0)
+    expect(closest, kind).toBeLessThan(0.5)
+    expect([copy.x, copy.out], kind).toEqual([2, 1])
+    expect(born, kind).toEqual([copy])
+  }
+})

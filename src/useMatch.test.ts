@@ -56,8 +56,8 @@ test('라운드가 끝나면 결과를 한 줄로 알려준다', () => {
   const hurt = { ...prev, players: prev.players.map((p) => ({ ...p, hp: p.hp - 3 })) }
   expect(summarize(prev, hurt)).toBe('패배 · 체력 -3')
   const won = { ...prev, fights: [{ ...prev.fights[0], result: { ...result, winner: 'a' as const } }] }
-  const gift = { ...won, players: won.players.map((p) => ({ ...p, items: ['hp' as const] })) }
-  expect(summarize(won, gift)).toBe('승리 · 아이템 1개 획득')
+  const gift = { ...won, players: won.players.map((p) => ({ ...p, orbs: [{ id: 1, look: 'blue' as const, at: { r: 0, c: 0 }, gold: 0, units: [], items: ['hp' as const], removers: 0 }] })) }
+  expect(summarize(won, gift)).toBe('승리 · 구체 1개가 나왔습니다. 걸어가서 줍거나, 두면 다음 전투 때 들어옵니다')
 })
 
 test('골드와 이자는 알리지 않고 들어오기만 한다', () => {

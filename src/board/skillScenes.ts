@@ -79,7 +79,7 @@ export const weaken = (fx: Fx, v: UnitView, color: Palette) => {
 export const cut = (fx: Fx, v: UnitView, color: Palette, o: { w: number; turn: number; delay?: number; life?: number }) =>
   fx.add('slash', color, p(v, 0.5 - Math.cos(o.turn) * o.w * 0.38, Math.sin(o.turn) * o.w * 0.38), { life: 0.28, ...o })
 /** 위를 보는 그림을 from 에서 to 쪽으로 돌리는 각도 */
-const toward = (from: UnitView, to: UnitView) => Math.atan2(from.x - to.x, from.z - to.z)
+export const toward = (from: UnitView, to: UnitView) => Math.atan2(from.x - to.x, from.z - to.z)
 export const drain = (fx: Fx, from: UnitView, to: UnitView, color: Palette, n = 5, delay = 0.1) =>
   times(n, (i) => fx.add('orb', color, near(from, 0.4), { delay: delay + i * 0.06, life: 0.45, w: 0.4, to: p(to, 0.6), arc: 0.6 + (i % 3) * 0.3 }))
 export const rocks = (fx: Fx, v: UnitView, color: Palette, n: number, delay = 0) =>
@@ -327,25 +327,28 @@ export const SCENES: Record<string, Scene> = {
     },
   },
   wyrdeer: {
-    color: 'psychic',
+    // 이판사판태클: 온몸으로 들이받고 자신도 튕긴다.
+    color: 'normal',
+    shake: 0.06,
     hit({ fx, me, foes: [foe] }) {
       if (!foe) return
-      fx.add('dome', 'psychic', p(me, 0.6), { life: 0.26, w: 1.8, to: p(foe, 0.6) })
-      fx.add('lance', 'psychic', p(me), { life: 0.24, w: 0.4, h: 2, to: p(foe) })
-      impact(fx, foe, 'psychic', 2.1, 0.18)
-      times(5, (i) => fx.add('gem', 'psychic', p(foe), { delay: 0.2, life: 0.4, w: 0.7, to: round(foe, i, 5, 1.2, 0.6), spin: 2 }))
-      guard(fx, me, 'psychic', 1.7)
+      times(3, (i) => fx.add('gust', 'normal', p(me, 0.3), { delay: i * 0.04, life: 0.24, w: 1.4 - i * 0.2, h: 0.9, to: p(foe, 0.3) }))
+      fx.add('lance', 'normal', p(me), { life: 0.18, w: 0.7, h: 2.2, to: p(foe) })
+      impact(fx, foe, 'normal', 2.5, 0.14)
+      times(5, (i) => fx.add('star', 'electric', p(foe, 0.7), { delay: 0.16, life: 0.45, w: 0.6, to: round(foe, i, 5, 1.3, 0.8), spin: 3 }))
+      fx.add('burst', 'fighting', p(me), { delay: 0.24, life: 0.28, w: 1.2 })
     },
   },
   emolga: {
-    color: 'electric',
+    // 애크러뱃: 날렵하게 스치며 두 번 베고 바람을 타고 물러난다.
+    color: 'flying',
     hit({ fx, me, foes: [foe] }) {
       if (!foe) return
-      lob(fx, me, foe, 'orb', 'electric', 0.8, 0.16)
-      impact(fx, foe, 'electric', 1.9, 0.12)
-      times(3, (i) => fx.add('bolt', 'electric', p(foe), { delay: 0.14, life: 0.25, w: 0.1, to: round(foe, i, 3, 1.1, 0.8) }))
-      fx.add('bolt', 'electric', p(foe), { delay: 0.22, life: 0.3, w: 0.12, to: p(me, 0.7) })
-      fx.add('gust', 'flying', p(me), { delay: 0.2, life: 0.5, w: 2.2, h: 1.2 })
+      fx.add('gust', 'flying', p(me), { life: 0.22, w: 1.6, h: 1, to: p(foe) })
+      cut(fx, foe, 'flying', { delay: 0.1, w: 2.1, turn: 0.9 })
+      cut(fx, foe, 'flying', { delay: 0.2, w: 2.1, turn: -0.9 })
+      fx.add('burst', 'flying', p(foe), { delay: 0.2, life: 0.3, w: 1.8 })
+      fx.add('gust', 'flying', p(me), { delay: 0.24, life: 0.5, w: 2.2, h: 1.2 })
     },
   },
   nihilego: {
@@ -403,15 +406,19 @@ export const SCENES: Record<string, Scene> = {
     },
   },
   abomasnow: {
-    color: 'ice',
-    hit({ fx, me, foes }) {
-      fx.add('gust', 'ice', p(me, 0.9), { life: 0.9, w: hexes(2), h: 4.5 })
-      fx.add('ring', 'ice', floor(me), { life: 0.7, w: hexes(2) })
-      times(18, () => {
-        const at = near(me, 3, 1.8)
-        fx.add('flake', 'ice', at, { delay: Math.random() * 0.4, life: 0.7, w: 0.7 + Math.random() * 0.4, to: p(at, 0.1, 1.6), spin: 3 })
-      })
-      for (const foe of foes) fx.add('ice', 'ice', p(foe, 0.02, 0, 0.3), { delay: 0.2, life: 0.8, w: 1.3, h: 0.6 })
+    // 우드해머: 통나무 같은 팔을 위에서 내리친다.
+    color: 'grass',
+    shake: 0.12,
+    hit({ fx, me, foes: [foe] }) {
+      if (!foe) return
+      const s = me.x < foe.x ? -1 : 1
+      fx.add('hammer', 'grass', p(foe, 2.4, s * 1.1), { life: 0.17, w: 2.3, spin: (s * PI) / 2, to: p(foe, 0.8, s * 0.6) })
+      fx.add('hammer', 'grass', p(foe, 0.8, s * 0.6), { delay: 0.17, life: 0.12, w: 2.3, turn: (s * PI) / 2 })
+      impact(fx, foe, 'grass', 2.8, 0.15)
+      fx.add('crack', 'ground', floor(foe), { delay: 0.15, life: 1, w: 2.6 })
+      times(6, (i) => fx.add('leaf', 'grass', p(foe), { delay: 0.17, life: 0.6, w: 1, to: round(foe, i, 6, 1.4, 0.3), arc: 0.7, spin: 3 }))
+      rocks(fx, foe, 'ground', 4, 0.16)
+      fx.add('burst', 'fighting', p(me), { delay: 0.24, life: 0.28, w: 1.2 })
     },
   },
   pachirisu: {
@@ -732,14 +739,19 @@ export const SCENES: Record<string, Scene> = {
     },
   },
   genesect: {
-    color: 'aura',
-    hit({ fx, me, foes }) {
-      const to = through(me, foes, 4)
-      if (!to) return
-      fx.add('burst', 'aura', p(me, 0.9), { life: 0.3, w: 1.8 })
-      fx.add('beam', 'steel', p(me, 0.9), { life: 0.65, w: 0.6, to })
-      fx.add('beam', 'aura', p(me, 0.9), { life: 0.65, w: 0.34, to })
-      foes.forEach((foe, i) => impact(fx, foe, 'aura', 1.5 + i * 0.4, 0.05 + i * 0.05))
+    // 마그넷봄: 폭탄 다섯이 제각기 휘어 날아가 붙은 뒤 터진다.
+    color: 'steel',
+    hit({ fx, me, foes: [foe] }) {
+      if (!foe) return
+      fx.add('burst', 'steel', p(me, 0.9), { life: 0.25, w: 1.4 })
+      times(5, (i) => {
+        const at = near(foe, 0.45)
+        const delay = i * 0.07
+        fx.add('orb', 'steel', p(me, 0.9, (i - 2) * 0.25), { delay, life: 0.26, w: 0.55, to: at, arc: 0.4 + (i % 3) * 0.5 })
+        fx.add('bolt', 'electric', at, { delay: delay + 0.22, life: 0.12, w: 0.06, to: p(foe, 0.6) })
+        fx.add('burst', 'fire', at, { delay: delay + 0.26, life: 0.28, w: 1.2 })
+      })
+      fx.add('ring', 'steel', floor(foe), { delay: 0.5, life: 0.4, w: 2.4 })
     },
   },
 

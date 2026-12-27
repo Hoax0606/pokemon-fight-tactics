@@ -1,9 +1,10 @@
 import { CONFIG, roundKind } from '../data/config'
-import { VITAMINS } from '../data/items'
+import { ITEM, VITAMINS } from '../data/items'
 import { UNITS, unitDef, wildTeam } from '../data/units'
 import { simulate } from './battle/sim'
 import { gainXp, income, lossDamage, nextStreak } from './economy'
 import { combine, equip } from './items'
+import { drawOrbs, fillOrbs, openOrb } from './orbs'
 import { Rng } from './rng'
 import { type Pool, newPool, rollShop } from './shop'
 import type { Command, Fight, MatchState, Outcome, Player, Side, Unit, VitaminId } from './types'
@@ -105,6 +106,13 @@ export function apply(state: MatchState, playerId: number, cmd: Command): Outcom
       if (!item) return reject('고를 수 없는 아이템입니다')
       return done({ items: [...me.items, item], offer: undefined })
     }
+    case 'collect': {
+      const orb = me.orbs?.find((o) => o.id === cmd.id)
+      if (!orb || fighting) return reject('이미 주운 구체입니다')
+      const pool = { ...state.pool }
+      const { player, nextUid } = openOrb(me, orb, pool, state.nextUid)
+      return done(player, { pool, nextUid })
+    }
     case 'unequip': {
       const unit = me.units.find((u) => u.uid === cmd.uid)
       if (fighting && unit?.pos.zone === 'board') return reject(LOCKED)
@@ -131,7 +139,7 @@ export function apply(state: MatchState, playerId: number, cmd: Command): Outcom
 }
 
 /** 레벨보다 적게 배치했으면 벤치 왼쪽부터 채운다. 근접은 앞줄, 원거리는 뒷줄부터 놓는다. */
-function fillBoard(p: Player): Unit[] {
+export function fillBoard(p: Player): Unit[] {
   let units = p.units
   const slot = (u: Unit) => (u.pos.zone === 'bench' ? u.pos.slot : -1)
   const waiting = units.filter((u) => u.pos.zone === 'bench').sort((a, b) => slot(a) - slot(b))
@@ -225,28 +233,33 @@ export function payWins(state: MatchState): MatchState {
   return { ...state, paid: true, players: state.players.map((p) => (gold && won(p.id) ? { ...p, gold: p.gold + gold } : p)) }
 }
 
+/** 그 편이 이 전투에서 잃는 체력. 이겼으면 0, 비기면 둘 다 잃는다. */
+export function hpLoss(round: number, { result }: Fight, side: Side): number {
+  return result.winner === side ? 0 : lossDamage(round, result.survivors[side === 'a' ? 'b' : 'a'])
+}
+
 /** 전투 결과를 적용한다. */
 function settle(before: MatchState): MatchState {
   const { paid: _, ...state } = payWins(before)
   const rng = new Rng(state.rng)
   const pvp = roundKind(state.round) === 'pvp'
   const players = state.players.map((p) => ({ ...p }))
+  /** 저마다 쓰러뜨린 야생 포켓몬의 수 */
+  const beaten = new Map<number, number>()
 
-  for (const { a, b, ghost, result } of state.fights) {
+  for (const fight of state.fights) {
+    const { a, b, ghost, result } = fight
     const sides: [number, Side, number | null][] = [[a, 'a', b]]
     if (b !== null && !ghost) sides.push([b, 'b', a])
     for (const [id, side, foe] of sides) {
       const p = players[id]
       const won = result.winner === side
-      if (!won) p.hp = Math.max(0, p.hp - lossDamage(state.round, result.survivors[side === 'a' ? 'b' : 'a']))
+      p.hp = Math.max(0, p.hp - hpLoss(state.round, fight, side))
       if (p.human) p.history = [...(p.history ?? []), { round: state.round, foe, won }]
       if (pvp) {
         p.streak = nextStreak(p.streak, won)
         if (foe !== null) p.met = [...(p.met ?? []), foe]
-      } else if (won) {
-        const count = rng.float() < CONFIG.dropSecondChance ? 2 : 1
-        p.items = [...p.items, ...Array.from({ length: count }, () => rng.pick(VITAMINS))]
-      }
+      } else beaten.set(id, wildTeam(state.round).length - result.survivors.b)
     }
   }
 
@@ -266,8 +279,30 @@ function settle(before: MatchState): MatchState {
 
   const over = survivors.length <= 1 || players.some((p) => p.human && p.place !== null)
   if (over) survivors.sort((x, y) => y.hp - x.hp || x.id - y.id).forEach((p, i) => (p.place = i + 1))
+  let loot = state.loot
+  if (!pvp && !over) {
+    // 어느 야생 포켓몬이 어떤 색 구체를 지녔는지는 모두에게 같고, 쓰러뜨린 것만 떨어진다. 한 라운드의 야생은 한 가지라 몇 마리인지만 본다.
+    const [now, ...later] = loot ?? drawOrbs(state.round, rng)
+    loot = later.length ? later : undefined
+    const owner = now.map(() => rng.int(wildTeam(state.round).length))
+    for (const p of survivors) p.orbs = fillOrbs(now.filter((_, i) => owner[i] < (beaten.get(p.id) ?? 0)), state.round, p, pool, rng)
+  }
   const settled: MatchState = { ...state, rng: rng.seed, players, pool, fights: [] }
-  return over ? { ...settled, phase: 'over' } : nextRound(settled)
+  if (loot) settled.loot = loot
+  else delete settled.loot
+  if (over) return { ...settled, phase: 'over' }
+  return nextRound(gather(settled, (p) => !p.human))
+}
+
+/** 고른 사람들의 남은 구체를 모두 줍는다. */
+function gather(state: MatchState, who: (p: Player) => boolean): MatchState {
+  const pool = { ...state.pool }
+  let { nextUid } = state
+  const players = state.players.map((p) => {
+    if (who(p)) for (const orb of p.orbs ?? []) ({ player: p, nextUid } = openOrb(p, orb, pool, nextUid))
+    return p
+  })
+  return { ...state, players, pool, nextUid }
 }
 
 function offerItems(rng: Rng): VitaminId[] {
@@ -281,7 +316,8 @@ function nextRound(state: MatchState): MatchState {
   let pool = state.pool
   const players = state.players.map((p) => {
     if (p.place !== null) return p
-    const { level, xp } = gainXp(p.level, p.xp, CONFIG.autoXp)
+    const eggs = roundKind(state.round) === 'item' ? 0 : p.units.filter((u) => u.pos.zone === 'board').flatMap((u) => u.items).filter((i) => i === 'hp+hp').length
+    const { level, xp } = gainXp(p.level, p.xp, CONFIG.autoXp + eggs * ITEM.eggXp)
     // 전투 중에 산 유닛은 여기서 보드의 유닛과 합쳐진다.
     const { units, spareItems } = mergeAll(p.units)
     let shop = p.shop
@@ -303,5 +339,5 @@ function nextRound(state: MatchState): MatchState {
 export function advance(state: MatchState): MatchState {
   if (state.phase === 'over') return state
   if (state.phase === 'battle') return settle(state)
-  return roundKind(state.round) === 'item' ? nextRound(state) : startBattle(state)
+  return roundKind(state.round) === 'item' ? nextRound(state) : startBattle(gather({ ...state, players: state.players.map((p) => ({ ...p, units: fillBoard(p) })) }, () => true))
 }

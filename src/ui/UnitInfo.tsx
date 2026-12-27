@@ -7,7 +7,7 @@ import type { BattleLog, LogUnit } from '../game/battleLog'
 import { skillText } from '../game/skillText'
 import type { StartStats, TypeId, Unit } from '../game/types'
 import { sellPrice, unitStats } from '../game/units'
-import { ItemTile, itemText } from './Items'
+import { ItemTile, itemEffect, itemStatText } from './Items'
 import { StatIcon, type StatName } from './StatIcon'
 import { Coin, Icon, Portrait, Stars, TypeChip, TypeIcon } from './bits'
 
@@ -122,6 +122,7 @@ export function UnitInfo({ unit, fighter, log, onSell, onClose, foe = false, sta
     ['spAtk', '특공', Math.round(s.spAtk), '특수 기술의 위력(%)'],
     ['spDef', '특방', Math.round(s.spDef), '특수 피해를 줄인다'],
     ['range', '사거리', `${s.range}칸`, '기본 공격이 닿는 거리'],
+    ['crit', '급소', `${Math.round(s.crit * 100)}% · 피해 ${Math.round(s.critMult * 100)}%`, '기본 공격이 급소에 맞을 확률과 그때의 피해'],
   ]
   return (
     <>
@@ -174,7 +175,8 @@ export function UnitInfo({ unit, fighter, log, onSell, onClose, foe = false, sta
               <ItemTile item={item} />
               <span>{itemName(item)}<small>장착한 아이템</small></span>
             </h3>
-            <p>{marked(itemText(item))}</p>
+            <p>{marked(itemStatText(item))}</p>
+            {itemEffect(item) && <p>{marked(itemEffect(item)!)}</p>}
           </div>
         ) : (
           <SkillBox unit={unit} stats={s} />
@@ -185,7 +187,7 @@ export function UnitInfo({ unit, fighter, log, onSell, onClose, foe = false, sta
           {[0, 1, 2].map((n) => (
             <li key={n}>
               {unit.items[n] ? (
-                <button aria-expanded={open === n} aria-label={itemName(unit.items[n])} onClick={() => toggle(n)}>
+                <button aria-expanded={open === n} aria-label={itemName(unit.items[n])} title={itemName(unit.items[n])} onClick={() => toggle(n)}>
                   <ItemTile item={unit.items[n]} />
                 </button>
               ) : (
