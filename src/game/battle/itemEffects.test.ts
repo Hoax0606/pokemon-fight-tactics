@@ -215,3 +215,94 @@ test('울퉁불퉁멧으로 돌려준 피해는 왕의징표석과 흡혈을 부
     expect(s.has(e, 'stun')).toBe(false)
   }
 })
+
+test('약한 효과를 이어 걸어도 더 센 둔화와 화상은 제때 끝나고, 그 뒤에 약한 것이 남는다', () => {
+  for (const [item, status, weak] of [['hp+spDef', 'slow', ITEM.ironSlow], ['hp+def', 'burn', ITEM.charcoalBurn]] as const) {
+    const { s, f, e } = duel([item])
+    e.maxHp = e.hp = f.maxHp = f.hp = 1e6
+    s.addStatus(e, status, seconds(2), 0.3)
+    for (let i = 0; i < seconds(1); i++) s.step()
+    expect(e.statuses[status]!.power).toBe(0.3)
+    for (let i = 0; i < seconds(2.5); i++) s.step()
+    expect(e.statuses[status]!.power).toBeCloseTo(weak)
+  }
+})
+
+test('약점보험은 내려간 바로 그 틱에 회복해도 켜진다', () => {
+  const { s, f, e } = duel(['def+atkSpeed'])
+  const atk = s.statOf(f, 'atk')
+  s.hit(e, f, f.maxHp * 0.45, 'true')
+  s.heal(f, f.maxHp, { from: f.id, cause: 'item' })
+  expect(s.statOf(f, 'atk')).toBeGreaterThan(atk)
+})
+
+test('기합의띠와 머리띠는 든 순서와 상관없이 머리띠를 먼저 굴린다', () => {
+  const kept = (items: ItemId[]) =>
+    Array.from({ length: 100 }, (_, seed) => {
+      const { s, f, e } = duel(items, { seed })
+      let n = 0
+      while (f.alive && n < 20) {
+        s.hit(e, f, 1e6, 'true')
+        delete f.statuses.invuln
+        n++
+      }
+      return n
+    })
+  expect(kept(['atk+def', 'hp+atk'])).toEqual(kept(['hp+atk', 'atk+def']))
+})
+
+test('설명한 효과가 실제로 일어난다', () => {
+  const big = (items: ItemId[], o = {}) => {
+    const d = duel(items, o)
+    for (const x of [d.f, d.e]) x.hp = x.maxHp = 1e6
+    return d
+  }
+  // 목탄은 화상을, 검은철구는 둔화를 건다.
+  for (const [item, status] of [['hp+def', 'burn'], ['hp+spDef', 'slow']] as const) {
+    const { s, e } = big([item])
+    for (let i = 0; i <= seconds(ITEM.charcoalEvery); i++) s.step()
+    expect(s.has(e, status)).toBe(true)
+  }
+  // 신비의물방울은 1초마다 기력을 준다.
+  const water = big(['mana+mana'])
+  water.f.mana = 0
+  water.f.nextAttack = water.e.nextAttack = 1e9
+  for (let i = 0; i <= seconds(1); i++) water.s.step()
+  expect(water.f.mana).toBe(ITEM.waterMana)
+  // 자석은 기술 뒤에 가까운 적을 때린다.
+  const magnet = big(['spAtk+spDef'])
+  magnet.f.mana = magnet.f.stats.manaMax
+  magnet.s.step()
+  expect(magnet.s.events.some((v) => v.k === 'hp' && v.id === magnet.e.id && v.by?.cause === 'item')).toBe(true)
+  // 돌격조끼는 특수 피해만 줄인다.
+  const vest = big(['spDef+spDef'])
+  const bare = big([])
+  const took = (d: typeof vest, kind: 'physical' | 'special') => d.s.hit(d.e, d.f, 100, kind) * (1 + d.s.statOf(d.f, kind === 'special' ? 'spDef' : 'def') / 100)
+  expect(took(vest, 'special') / took(bare, 'special')).toBeCloseTo(1 - ITEM.vest)
+  expect(took(vest, 'physical') / took(bare, 'physical')).toBeCloseTo(1)
+  // 예리한이빨과 왕의징표석은 풀죽이고, 선제공격손톱은 다음 공격을 당긴다.
+  const often = (item: ItemId, hit: (d: typeof vest) => boolean) => Array.from({ length: 200 }, (_, seed) => big([item], { seed })).filter((d) => (d.s.attack(d.f, d.e), hit(d))).length / 200
+  expect(Math.abs(often('atkSpeed+crit', (d) => d.s.has(d.e, 'stun')) - ITEM.razorFang)).toBeLessThan(0.1)
+  expect(Math.abs(often('mana+crit', (d) => d.s.has(d.e, 'stun')) - ITEM.rockChance)).toBeLessThan(0.1)
+  const claw = often('hp+atkSpeed', (d) => {
+    d.f.nextAttack = 1e9
+    const { events } = d.s
+    events.length = 0
+    d.s.attack(d.f, d.e)
+    return d.f.nextAttack < 1e9
+  })
+  expect(Math.abs(claw - ITEM.quickClaw)).toBeLessThan(0.08)
+})
+
+test('겹친 상태이상은 때린 유닛의 것으로 남고, 끝나는 틱에 다시 걸려도 기다리던 것을 잃지 않는다', () => {
+  const { s, f, e } = duel([])
+  s.addStatus(e, 'burn', 1e9, 0.05)
+  s.addStatus(e, 'burn', seconds(3), 0.05, f.id)
+  expect(e.statuses.burn!.from).toBe(f.id)
+  s.addStatus(e, 'slow', seconds(5), 0.1)
+  s.addStatus(e, 'slow', seconds(1), 0.5)
+  s.tick += seconds(1)
+  s.addStatus(e, 'slow', seconds(0.5), 0.05)
+  expect(e.statuses.slow!.power).toBe(0.1)
+  expect(s.events.filter((v) => v.k === 'status' && v.status === 'slow')).toHaveLength(1)
+})

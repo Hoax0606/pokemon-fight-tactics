@@ -139,6 +139,7 @@ export function Items({ items, removers, picked, onPick, onCombine, onDrop }: Pr
             <button
               data-item={i}
               aria-pressed={picked === i}
+              aria-expanded={open === i}
               aria-label={`${itemName(item)}, ${itemText(item)}`}
               aria-keyshortcuts={keyName(recipe)}
               title={`${itemName(item)}\n${itemText(item)}\n우클릭 또는 ${keyName(recipe)}: 조합표`}
@@ -218,8 +219,17 @@ function Recipes({ item, items, index }: { item: ItemId; items: ItemId[]; index:
 
 /** 아이템 라운드에 셋 중 하나를 고르는 창 */
 export function Offer({ offer, onPick }: { offer: VitaminId[]; onPick: (index: number) => void }) {
+  const box = useRef<HTMLElement>(null)
+  // 고르지 않고 "다음"으로 지나치지 않게, 뜨면 키보드와 화면 읽는 도구를 이 창으로 데려온다.
+  // 기다리는 화면이 덮고 있으면 초점을 못 받으므로 받을 때까지 다시 해 본다.
+  const reached = useRef(false)
+  useEffect(() => {
+    if (reached.current) return
+    box.current?.focus()
+    reached.current = document.activeElement === box.current
+  })
   return (
-    <section className="offer" aria-label="아이템 고르기">
+    <section ref={box} tabIndex={-1} className="offer" aria-label="아이템 고르기">
       <h2>아이템을 하나 고르세요</h2>
       <ul>
         {offer.map((v, i) => (

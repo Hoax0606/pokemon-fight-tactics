@@ -293,7 +293,7 @@ export function UnitSprite({ view, now, selected = false, lit = false, onPointer
     g.visible = fade > 0 && drawn > 0
     g.position.set(view.x, 0, view.z)
     const s = view.scale * fade * (look?.grow ?? 1)
-    const lift = sceneOf(view)?.jump && view.statuses.has('invuln') ? JUMP : 0
+    const lift = sceneOf(view)?.jump && view.statuses.has('invuln') && !view.braced ? JUMP : 0
     air.current += (lift - air.current) * (calm.matches ? 1 : Math.min(1, dt * 9))
     m.scale.set(s * drawn * drawn, s * Math.sqrt(drawn), s)
     m.position.set(0, air.current + 0.06 + FLOAT * Math.sin(CAMERA_TILT), 0.3 + FLOAT * Math.cos(CAMERA_TILT))

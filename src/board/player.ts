@@ -21,6 +21,8 @@ export interface UnitView extends Point {
   shield: number
   mana: number
   statuses: Set<Status>
+  /** 쓰러질 피해를 버텨서 무적인가. 뛰어올라 무적인 것과 달리 땅에 서 있다. */
+  braced?: boolean
   anim: Anim
   /** 지금 동작이 시작된 틱 */
   animFrom: number
@@ -66,7 +68,7 @@ const LOOSE = 0.2
 const MAX_STEP = 0.1
 const ANIM_TICKS = { attack: ONCE.attack * CONFIG.tickRate, hurt: ONCE.hurt * CONFIG.tickRate }
 /** 승부가 난 뒤 다음 라운드로 가기 전에 결과를 보는 시간 */
-const LINGER_TICKS = 2 * CONFIG.tickRate
+export const LINGER_TICKS = 2 * CONFIG.tickRate
 /** 상대 맵에서 돌아올 때 볼로 화면을 덮는 시간 */
 const BACK_TICKS = 0.4 * CONFIG.tickRate
 const SIGN_TICKS = 2 * CONFIG.tickRate
@@ -248,6 +250,7 @@ export class BattlePlayer {
         break
       case 'attack':
       case 'cast': {
+        if (e.k === 'cast') v.braced = false
         const target = this.views.get(e.k === 'attack' ? e.target : e.targets[0])
         if (target) this.lookAt(v, target)
         if (e.k === 'attack') this.bodies.get(e.id)!.foe = e.target
@@ -265,8 +268,10 @@ export class BattlePlayer {
       case 'status':
         if (e.on) v.statuses.add(e.status)
         else v.statuses.delete(e.status)
+        if (e.status === 'invuln') v.braced = false
         break
       case 'revive':
+        v.braced = true
         v.hp = e.hp
         v.shield = 0
         break

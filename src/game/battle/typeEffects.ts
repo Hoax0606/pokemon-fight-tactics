@@ -27,6 +27,8 @@ export interface TypeEffect {
   endure?(s: Sim, tier: number, f: Fighter): number
   /** 피해를 준 뒤 (대상이 살아 있을 때) */
   afterHit?(s: Sim, tier: number, dst: Fighter, src: Fighter, source: Source): void
+  /** 체력이나 보호막이 깎인 바로 뒤. 반동과 쓰러질 피해도 들어간다. */
+  hurt?(s: Sim, tier: number, f: Fighter): void
   /** 피해를 받은 뒤 (자신이 살아 있을 때) */
   whenHit?(s: Sim, tier: number, dst: Fighter, src: Fighter | null, dealt: number, shieldBroke: boolean): void
   /** 어느 쪽이든 유닛이 완전히 쓰러진 뒤 */

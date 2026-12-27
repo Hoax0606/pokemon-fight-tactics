@@ -55,7 +55,7 @@ export function openOrb(p: Player, orb: Orb, pool: Pool, nextUid: number): { pla
   const sold: number[] = []
   let { gold, units, items } = p
   gold += orb.gold
-  items = [...items, ...orb.items]
+  if (orb.items.length) items = [...items, ...orb.items]
   for (const [i, id] of orb.units.entries()) {
     const added = maxed(units).has(id) ? null : addUnit(units, id, nextUid)
     if (added) {

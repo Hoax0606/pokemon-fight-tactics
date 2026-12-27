@@ -11,7 +11,7 @@ import { nameOf } from './Players'
 import { useLog } from './UnitInfo'
 
 const KIND: Record<RoundKind, { name: string; icon: 'grass' | 'swords' | 'gift'; text: string }> = {
-  wild: { name: '야생', icon: 'grass', text: '야생 포켓몬과 싸웁니다. 이기면 아이템을 받고, 연승과 연패는 그대로입니다.' },
+  wild: { name: '야생', icon: 'grass', text: '쓰러뜨린 야생 포켓몬이 구체를 떨어뜨리기도 합니다. 져도 쓰러뜨린 만큼 나옵니다. 구체를 누르면 트레이너가 걸어가 줍습니다. 연승과 연패는 그대로입니다.' },
   pvp: { name: '대전', icon: 'swords', text: '다른 플레이어와 싸웁니다. 이기면 1골드를 더 받습니다.' },
   item: { name: '아이템', icon: 'gift', text: '셋 중 하나를 고르고 제거기를 하나 받습니다.' },
 }
@@ -85,6 +85,7 @@ function Track({ match }: { match: MatchState }) {
               aria-label={`${stage}-${i + 1} ${kind.name}, ${result}`}
               aria-current={at === round ? 'step' : undefined}
               aria-expanded={shown === at}
+              aria-describedby={shown === at ? 'round-tip' : undefined}
               onMouseEnter={() => setOver(at)}
               onMouseLeave={() => setOver(null)}
               onFocus={() => setOver(at)}
@@ -101,7 +102,7 @@ function Track({ match }: { match: MatchState }) {
               <PixelIcon name={kind.icon} />
             </button>
             {shown === at && (
-              <div className="round-tip" role="tooltip">
+              <div className="round-tip" id="round-tip" role="tooltip">
                 <h3>
                   {stage}-{i + 1} {kind.name} <span data-won={past?.won}>{result}</span>
                 </h3>

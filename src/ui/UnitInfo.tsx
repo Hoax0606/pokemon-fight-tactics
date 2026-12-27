@@ -132,8 +132,8 @@ export function UnitInfo({ unit, fighter, log, onSell, onClose, foe = false, sta
           <h2>{def.names[unit.star - 1]}</h2>
           <p className="grade" role="img" aria-label={`${unit.star}성`}>
             <Stars count={unit.star} />
-            {(foe || fighter?.side === 'b') && <b className="foe">상대</b>}
           </p>
+          {(foe || fighter?.side === 'b') && <b className="foe">상대</b>}
         </div>
         {!wild && (
           <span className={`cost cost-${def.cost}`} role="img" aria-label={`${def.cost}코스트`}>

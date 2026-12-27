@@ -1,4 +1,4 @@
-import { ITEM, madeItem } from '../../data/items'
+import { ITEM, ITEMS, madeItem } from '../../data/items'
 import { EFFECT } from '../../data/synergies'
 import { unitDef } from '../../data/units'
 import { distance } from '../hex'
@@ -66,8 +66,7 @@ const EFFECTS: Partial<Record<ItemId, ItemEffect>> = {
     },
   },
   'def+atkSpeed': {
-    // 버티거나 반동으로 내려간 것까지 보려고 맞을 때가 아니라 틱마다 본다.
-    onTick(s, _side, n, [f]) {
+    hurt(s, n, f) {
       if (f.stacks.policy || f.hp >= f.maxHp * ITEM.policyBelow) return
       f.stacks.policy = 1
       for (const stat of ['atk', 'spAtk'] as const) s.addMod(f, 'policy', { stat, mult: ITEM.policyBoost * n })
@@ -122,7 +121,9 @@ const EFFECTS: Partial<Record<ItemId, ItemEffect>> = {
 
 /** 지닌 아이템의 효과와 수. 같은 타입의 강화 도구면 피해 배율도 붙는다. */
 export function gearOf({ items, types }: Pick<Fighter, 'items' | 'types'>): [ItemEffect, number][] {
-  return [...new Set(items)].flatMap((item) => {
+  // 든 순서가 결과를 바꾸지 않게 늘 같은 순서로 놓는다. 머리띠가 띠보다 먼저다.
+  const ids = Object.keys(ITEMS) as ItemId[]
+  return ids.filter((id) => items.includes(id)).flatMap((item) => {
     const n = items.filter((i) => i === item).length
     const type = madeItem(item)?.type
     const gear: [ItemEffect, number][] = []

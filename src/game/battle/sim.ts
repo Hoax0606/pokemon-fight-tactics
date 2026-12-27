@@ -13,6 +13,16 @@ import { START_ORDER, TYPE_EFFECTS, type TypeEffect } from './typeEffects'
 export type DamageKind = 'physical' | 'special' | 'true' | 'reflect'
 type EventBody = BattleEvent extends infer E ? (E extends BattleEvent ? Omit<E, 't'> : never) : never
 
+interface Hold {
+  until: number
+  power: number
+  from: number | null
+}
+/** 지금 듣는 상태이상. rest는 이것이 끝난 뒤에 들을 더 약한 것들이고, 센 차례로 놓인다. */
+interface StatusHold extends Hold {
+  rest: Hold[]
+}
+
 export interface Fighter {
   id: number
   side: Side
@@ -35,7 +45,7 @@ export interface Fighter {
   target: number | null
   /** 다음에 행동할 수 있는 틱 */
   nextAttack: number
-  statuses: Partial<Record<Status, { until: number; power: number; from: number | null }>>
+  statuses: Partial<Record<Status, StatusHold>>
   stacks: Record<string, number>
   /** 기술로 바뀐 능력치 */
   mods: { key: string; stat: ModStat; add: number; mult: number; until: number }[]
@@ -237,13 +247,13 @@ export class Sim {
       }
     }
     if (status === 'immune') this.clearDebuffs(dst)
-    const old = this.has(dst, status) ? dst.statuses[status] : undefined
+    const old = dst.statuses[status]
     if (!old) this.emit({ k: 'status', id: dst.id, status, on: true })
-    dst.statuses[status] = {
-      until: Math.max(old?.until ?? 0, this.tick + ticks),
-      power: Math.max(old?.power ?? 0, power),
-      from: old && old.power > power ? old.from : from,
-    }
+    // 가장 센 것이 듣고, 그보다 약하지만 오래가는 것은 뒤에서 기다린다. 약한 것이 센 것의 시간을 늘리지 않는다.
+    const holds = [{ until: this.tick + ticks, power, from }, ...(old ? [old, ...old.rest] : [])].sort((a, b) => b.power - a.power || b.until - a.until)
+    let last = this.tick
+    const [top, ...rest] = holds.filter((h) => h.until > last && (last = h.until))
+    dst.statuses[status] = { until: top.until, power: top.power, from: top.power === power ? (from ?? top.from) : top.from, rest }
     return true
   }
 
@@ -321,6 +331,7 @@ export class Sim {
   private emitHp(f: Fighter, delta: number, crit = false, source?: Source, kind: HpKind = 'true', amount = 0): void {
     const by = source && { from: source.from, cause: source.cause, kind, amount }
     this.emit({ k: 'hp', id: f.id, hp: f.hp, shield: f.shield, delta, crit, by })
+    if (delta < 0) this.eachEffect(f, (e, n) => e.hurt?.(this, n, f))
   }
 
   /** 연장전에 들어간 뒤 몇 번째 1초인지. 연장전이 아니면 0 */
@@ -533,7 +544,13 @@ export class Sim {
       if (f.mods.length) f.mods = f.mods.filter((m) => m.until > this.tick)
       for (const name in f.statuses) {
         const status = name as Status
-        if (f.statuses[status]!.until <= this.tick) {
+        const hold = f.statuses[status]!
+        if (hold.until <= this.tick) {
+          const [next, ...rest] = hold.rest.filter((h) => h.until > this.tick)
+          if (next) {
+            f.statuses[status] = { ...next, rest }
+            continue
+          }
           delete f.statuses[status]
           if (f.alive) this.emit({ k: 'status', id: f.id, status, on: false })
         }

@@ -442,6 +442,11 @@ export default function Board({ fight, own = fight, speed, quality, onDone, onDr
   const tags = useRef<(TagApi | null)[]>([])
   const mine = trainers.findIndex((t) => t.mine)
   const me = () => people.current[mine]
+  // 구체를 줍던 트레이너가 싸움을 가리지 않게 제자리로 돌려보낸다.
+  const fighting = !!fight
+  useEffect(() => {
+    if (fighting) people.current[mine]?.walkTo(mine ? across(HOME) : HOME)
+  }, [fighting, mine])
   const [lost, setLost] = useState(false)
   return (
     <>

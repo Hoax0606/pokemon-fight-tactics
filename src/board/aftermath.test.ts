@@ -1,7 +1,9 @@
 import { expect, test } from 'vitest'
+import { CONFIG } from '../data/config'
 import { FLIGHT, Volley, volleyOf } from './aftermath'
+import { LINGER_TICKS } from './player'
 
-const LINGER = 2
+const LINGER = LINGER_TICKS / CONFIG.tickRate
 
 test('날아가는 빛이 깎는 양을 더하면 잃는 체력과 같고, 다음 라운드 전에 모두 닿는다', () => {
   for (const [amount, survivors] of [[3, 3], [9, 5], [17, 10], [2, 0], [8, 20]]) {
