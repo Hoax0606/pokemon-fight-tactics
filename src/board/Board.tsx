@@ -90,6 +90,8 @@ export interface BoardProps {
   /** 아직 줍지 않은 내 구체 */
   orbs?: readonly Orb[]
   onCollect?: (id: number) => void
+  /** 내 전투에서 진 트레이너가 맞았다. side 는 맞은 쪽이다. */
+  onHurt?: (side: Side, amount: number) => void
   onDone: () => void
   /** 첫 장면을 그렸다. */
   onDrawn?: () => void
@@ -159,7 +161,7 @@ function inspects(e: ThreeEvent<PointerEvent>): boolean {
   return true
 }
 
-type IdleProps = Omit<BoardProps, 'speed' | 'quality' | 'onDone' | 'onLog' | 'onResult' | 'onStage' | 'entrance' | 'abroad' | 'interest' | 'trainers' | 'round' | 'orbs' | 'onCollect' | 'side' | 'own' | 'pad'> & { effects: React.RefObject<EffectsApi | null> }
+type IdleProps = Omit<BoardProps, 'speed' | 'quality' | 'onDone' | 'onLog' | 'onResult' | 'onStage' | 'entrance' | 'abroad' | 'interest' | 'trainers' | 'round' | 'orbs' | 'onCollect' | 'onHurt' | 'side' | 'own' | 'pad'> & { effects: React.RefObject<EffectsApi | null> }
 
 function Idle({ effects, units, foes = NONE, room, level, lit, litSide = 'a', fight, selected, onMove, onSelect, onHover, onDrag, onDropOut, onInspect, pointed, returned }: IdleProps) {
   const { camera, gl } = useThree()
@@ -312,9 +314,8 @@ function Idle({ effects, units, foes = NONE, room, level, lit, litSide = 'a', fi
 
 /** 진 트레이너와 이긴 트레이너를 찾는 곳. 0은 아래, 1은 위에 선 사람이다. */
 type People = React.RefObject<(TrainerApi | null)[]>
-type Tags = React.RefObject<(TagApi | null)[]>
 /** 구체 색에 맞춘 효과 색 */
-const ORB_FX = { grey: 'steel', blue: 'water', gold: 'electric' } as const
+const ORB_FX = { grey: 'steel', blue: 'water', gold: 'electric', loose: 'electric' } as const
 const body = ({ x, z }: Point) => ({ x, y: 0.55, z })
 
 interface BattleProps extends Pick<BoardProps, 'onHover' | 'onSelect' | 'onInspect' | 'onLog' | 'pointed' | 'lit' | 'litSide'> {
@@ -324,7 +325,9 @@ interface BattleProps extends Pick<BoardProps, 'onHover' | 'onSelect' | 'onInspe
   paused: boolean
   effects: React.RefObject<EffectsApi | null>
   people: People
-  tags: Tags
+  /** 내 전투의 시계(틱). 구체가 언제 떨어질지 여기에 맞춘다. */
+  clock: React.RefObject<number>
+  onHurt?: (side: Side, amount: number) => void
   round: number
   onDone: () => void
   onResult?: () => void
@@ -332,7 +335,7 @@ interface BattleProps extends Pick<BoardProps, 'onHover' | 'onSelect' | 'onInspe
   onStage?: (stage: Stage | null) => void
 }
 
-function Battle({ fight, own, speed, paused, effects, people, tags, round, onDone, onResult, entrance, onStage, onHover, onSelect, onInspect, onLog, pointed, lit, litSide = 'a' }: BattleProps) {
+function Battle({ fight, own, speed, paused, effects, people, clock, round, onDone, onHurt, onResult, entrance, onStage, onHover, onSelect, onInspect, onLog, pointed, lit, litSide = 'a' }: BattleProps) {
   const home = useMemo(() => new BattlePlayer(own.result.events, entrance), [own, entrance])
   const player = useMemo(() => (fight === own ? home : new BattlePlayer(fight.result.events).seek(home.tick)), [fight, own, home])
   const finished = useRef(false)
@@ -340,6 +343,10 @@ function Battle({ fight, own, speed, paused, effects, people, tags, round, onDon
   const volleys = useRef<Volley[]>([])
   const stage = useRef<Stage | null>(null)
   useEffect(() => onLog?.(player.log), [player, onLog])
+  useLayoutEffect(() => {
+    clock.current = 0
+    return () => void (clock.current = Infinity)
+  }, [clock])
   useFrame((_, dt) => {
     if (paused) return
     if (!testPause.on) {
@@ -357,6 +364,7 @@ function Battle({ fight, own, speed, paused, effects, people, tags, round, onDon
         player.log.time = home.log.time
       }
     }
+    clock.current = home.over ? Infinity : home.tick
     if (home.stage !== stage.current) onStage?.((stage.current = home.stage))
     if (home.over && !told.current) {
       told.current = true
@@ -381,10 +389,10 @@ function Battle({ fight, own, speed, paused, effects, people, tags, round, onDon
           if (from) effects.current?.hurl(body(from), body(to.at()), by ? unitDef(by.defId).types[0] : 'fire', s.from === null, FLIGHT)
         },
         (s) => {
+          onHurt?.(v.target ? 'b' : 'a', s.amount)
           const to = people.current[v.target]
           if (!to || player !== home) return
           to.flinch()
-          tags.current[v.target]?.hit(s.amount)
           if (!calm.matches) effects.current?.pop(body(to.at()), 'fire', s.from === null)
         },
       )
@@ -434,12 +442,13 @@ function Resolution({ quality, onChange }: { quality: Settings['quality']; onCha
   return null
 }
 
-export default function Board({ fight, own = fight, speed, quality, onDone, onDrawn, onResult, entrance, onStage, abroad = false, interest, trainers = [], round = 1, orbs, onCollect, side = 236, pad = NO_PAD, onLog, ...rest }: BoardProps) {
+export default function Board({ fight, own = fight, speed, quality, onDone, onDrawn, onResult, entrance, onStage, abroad = false, interest, trainers = [], round = 1, orbs, onCollect, onHurt, side = 236, pad = NO_PAD, onLog, ...rest }: BoardProps) {
   const [dpr, setDpr] = useState(1)
   const world = useRef<THREE.Group>(null)
   const effects = useRef<EffectsApi>(null)
   const people = useRef<(TrainerApi | null)[]>([])
   const tags = useRef<(TagApi | null)[]>([])
+  const clock = useRef(fight ? 0 : Infinity)
   const mine = trainers.findIndex((t) => t.mine)
   const me = () => people.current[mine]
   // 구체를 줍던 트레이너가 싸움을 가리지 않게 제자리로 돌려보낸다.
@@ -477,6 +486,7 @@ export default function Board({ fight, own = fight, speed, quality, onDone, onDr
           {!!orbs?.length && (
             <Orbs
               orbs={orbs}
+              clock={clock}
               at={() => me()?.at()}
               onGo={(to) => me()?.walkTo(to)}
               onCollect={(orb, at) => {
@@ -486,7 +496,7 @@ export default function Board({ fight, own = fight, speed, quality, onDone, onDr
             />
           )}
           <Idle effects={effects} fight={fight} {...rest} />
-          {fight && own && <Battle people={people} tags={tags} round={round} fight={fight} own={own} speed={speed} paused={lost} effects={effects} onDone={onDone} onResult={onResult} entrance={entrance} onStage={onStage} onLog={onLog} onHover={rest.onHover} onSelect={rest.onSelect} onInspect={rest.onInspect} pointed={rest.pointed} lit={rest.lit} litSide={rest.litSide} />}
+          {fight && own && <Battle people={people} clock={clock} onHurt={onHurt} round={round} fight={fight} own={own} speed={speed} paused={lost} effects={effects} onDone={onDone} onResult={onResult} entrance={entrance} onStage={onStage} onLog={onLog} onHover={rest.onHover} onSelect={rest.onSelect} onInspect={rest.onInspect} pointed={rest.pointed} lit={rest.lit} litSide={rest.litSide} />}
           <Effects key={quality} ref={effects} world={world} max={calm.matches ? QUALITY.low.particles : QUALITY[quality].particles} />
         </group>
       </Canvas>

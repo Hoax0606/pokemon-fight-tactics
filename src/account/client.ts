@@ -1,5 +1,5 @@
 import { createClient, isAuthError, isAuthRetryableFetchError } from '@supabase/supabase-js'
-import { type Api, type Entered, SESSION, type Saved } from './account'
+import { type Api, type Data, type Entered, SESSION } from './account'
 import { PROJECT } from './config'
 
 /** Supabase 는 이메일로만 가입을 받아 아이디를 주소 모양으로 바꾼다. .invalid 는 아무도 가질 수 없는 주소다 (supabase/password.sql). */
@@ -86,7 +86,7 @@ export const client: Api = {
     must({ error })
     return 'ok'
   },
-  async save(uid, data: Saved) {
+  async save(uid, data: Data) {
     // 권한에 막히면 오류 없이 0줄이 바뀐다. 바뀐 줄을 돌려받아 확인한다.
     const r = await db.from('profiles').update({ data }).eq('id', uid).select('id')
     must(r)

@@ -1,8 +1,11 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { DEFAULT_KEYS } from '../ui/keys'
-import { type Api, SESSION, type Saved, cleanId, cleanNickname, createAccount } from './account'
+import { type Game, NO_CAREER } from '../save/career'
+import { type Api, type Data, SESSION, type Saved, cleanId, cleanNickname, createAccount } from './account'
 
 const saved = (reroll: string, team: string[] = []): Saved => ({ keys: { ...DEFAULT_KEYS, reroll }, plans: { active: 0, teams: [team, [], []] }, trainer: 'girl' })
+/** 서버에 보내는 것. 판을 하지 않았으면 전적은 비어 있다. */
+const sent = (reroll: string, games: Game[] = []): Data => ({ ...saved(reroll), career: games.length ? expect.objectContaining({ recent: games }) : NO_CAREER })
 const flush = () => vi.advanceTimersByTimeAsync(0)
 
 /** 서버와 브라우저를 흉내 낸다. */
@@ -11,7 +14,7 @@ function setup({ row = null as { nickname: string; data: unknown } | null, uid =
   if (session) items.set(SESSION, '{}')
   let reloads = 0
   const store = { getItem: (k: string) => items.get(k) ?? null, setItem: (k: string, v: string) => void items.set(k, v), removeItem: (k: string) => void items.delete(k) }
-  const server = { row, down: false, saves: [] as Saved[], taken: [] as string[], removed: false, out: 0, left: 0, google: false, users: new Map<string, string>() }
+  const server = { row, down: false, saves: [] as Data[], taken: [] as string[], removed: false, out: 0, left: 0, google: false, users: new Map<string, string>() }
   const browser = { now: local }
   const up = () => { if (server.down) throw new Error('fetch failed') }
   const api: Api = {
@@ -33,8 +36,9 @@ function setup({ row = null as { nickname: string; data: unknown } | null, uid =
     save: async (_, data) => { up(); if (!server.row) return 'gone'; server.saves.push(data); server.row = { ...server.row, data }; return 'ok' },
     remove: async () => { up(); server.removed = true },
   }
-  const account = createAccount({ enabled: true, session, returning, failed, api: async () => api, store, local: { read: () => browser.now, write: (s) => (browser.now = s) }, reload: () => void reloads++ })
-  return { account, server, browser, api, items, store, reloads: () => reloads, view: () => account.view(), cached: () => JSON.parse(items.get('pft:account') ?? 'null') }
+  const tab = (session: boolean) => createAccount({ enabled: true, session, returning, failed, api: async () => api, store, local: { read: () => browser.now, write: (s) => (browser.now = s) }, reload: () => void reloads++ })
+  const account = tab(session)
+  return { account, tab, server, browser, api, items, store, reloads: () => reloads, view: () => account.view(), cached: () => JSON.parse(items.get('pft:account') ?? 'null') }
 }
 
 beforeEach(() => void vi.useFakeTimers())
@@ -63,7 +67,7 @@ test('처음 로그인하면 닉네임을 묻고 브라우저의 설정을 옮�
   await flush()
   expect(t.view().state).toBe('new')
   await t.account.create('새벽산책')
-  expect(t.server.row).toEqual({ nickname: '새벽산책', data: { ...saved('KeyZ'), trainer: null } })
+  expect(t.server.row).toEqual({ nickname: '새벽산책', data: { ...saved('KeyZ'), trainer: null, career: NO_CAREER } })
   // 손님으로 고른 트레이너는 물려받지 않고 가입할 때 새로 고른다.
   expect(t.browser.now.trainer).toBeNull()
   expect(t.view()).toMatchObject({ state: 'in', nickname: '새벽산책', error: null })
@@ -100,7 +104,7 @@ test('못 보낸 변경이 있으면 브라우저 값이 이기고 다시 보낸
   await t.account.start()
   await flush()
   expect(t.browser.now.keys.reroll).toBe('KeyZ')
-  expect(t.server.saves).toEqual([saved('KeyZ')])
+  expect(t.server.saves).toEqual([sent('KeyZ')])
   expect(t.cached()).toMatchObject({ unsent: false })
 })
 
@@ -124,7 +128,7 @@ test('바꾸고 1초 뒤에 한 번만 보낸다', async () => {
   expect(t.server.saves).toEqual([])
   expect(t.cached()).toMatchObject({ unsent: true })
   await vi.advanceTimersByTimeAsync(1000)
-  expect(t.server.saves).toEqual([saved('KeyB')])
+  expect(t.server.saves).toEqual([sent('KeyB')])
   expect(t.view().unsent).toBe(false)
 })
 
@@ -137,7 +141,7 @@ test('계정을 읽는 동안 바꾼 것은 잃지 않는다', async () => {
   await going
   await vi.advanceTimersByTimeAsync(1000)
   expect(t.browser.now.keys.reroll).toBe('KeyN')
-  expect(t.server.saves.at(-1)).toEqual(saved('KeyN'))
+  expect(t.server.saves.at(-1)).toEqual(sent('KeyN'))
 })
 
 test('보내는 동안 또 바꾸면 나중 것까지 보내야 다 보낸 것이다', async () => {
@@ -150,7 +154,7 @@ test('보내는 동안 또 바꾸면 나중 것까지 보내야 다 보낸 것�
   t.browser.now = saved('KeyB'); t.account.changed(); free(); await flush()
   expect(t.view().unsent).toBe(true)
   await vi.advanceTimersByTimeAsync(1000); free(); await flush()
-  expect(t.server.saves).toEqual([saved('KeyA'), saved('KeyB')])
+  expect(t.server.saves).toEqual([sent('KeyA'), sent('KeyB')])
   expect(t.view().unsent).toBe(false)
 })
 
@@ -164,7 +168,7 @@ test('서버가 멈춰도 게임은 되고, 돌아오면 보낸다', async () =>
   await t.account.retry()
   await flush()
   expect(t.view()).toMatchObject({ state: 'in', unsent: false })
-  expect(t.server.saves).toEqual([saved('KeyN')])
+  expect(t.server.saves).toEqual([sent('KeyN')])
 })
 
 test('서버가 답하지 않으면 5초 뒤에 놓아주고, 늦은 답도 받는다', async () => {
@@ -201,7 +205,7 @@ test('로그아웃은 못 보낸 것을 먼저 보내고, 안 되면 묻는다',
   expect(t.view().state).toBe('in')
   t.server.down = false
   expect(await t.account.signOut()).toBe('ok')
-  expect(t.server.saves).toEqual([saved('KeyN')])
+  expect(t.server.saves).toEqual([sent('KeyN')])
   expect(t.view()).toMatchObject({ state: 'guest', nickname: null })
   expect(t.browser.now).toEqual(saved('KeyN'))
   await vi.advanceTimersByTimeAsync(2000)
@@ -251,7 +255,7 @@ test('로그인이 만료돼도 못 보낸 변경은 다시 로그인했을 때 
   t.api.session = async () => 'u1'
   await t.account.retry()
   await flush()
-  expect(t.server.saves).toEqual([saved('KeyZ')])
+  expect(t.server.saves).toEqual([sent('KeyZ')])
 })
 
 test('이 브라우저에서 처음 여는 계정은, 읽기 전에 바꾼 것이 계정을 덮지 않는다', async () => {
@@ -275,7 +279,7 @@ test('브라우저가 저장을 못 해도 끊긴 동안 바꾼 것을 보낸다
   t.server.down = false
   await t.account.retry()
   await flush()
-  expect(t.server.saves).toEqual([saved('KeyN')])
+  expect(t.server.saves).toEqual([sent('KeyN')])
 })
 
 test('로그인용 파일을 못 받아도 로그아웃하면 로그인 정보가 남지 않는다', async () => {
@@ -516,7 +520,7 @@ test('한 번 고른 트레이너는 다른 컴퓨터의 변경이 덮지 못한
   t.browser.now = { ...saved('KeyA'), trainer: 'boy' }
   t.account.changed()
   await vi.advanceTimersByTimeAsync(1500)
-  expect(t.server.row!.data).toEqual(saved('KeyA'))
+  expect(t.server.row!.data).toEqual(sent('KeyA'))
   expect(t.browser.now.trainer).toBe('girl')
 })
 
@@ -524,6 +528,192 @@ test('못 보낸 변경이 이겨도 계정의 트레이너는 그대로다', as
   const t = setup({ row: { nickname: '밤톨이', data: saved('KeyX') }, cache: { uid: 'u1', nickname: '밤톨이', unsent: true }, local: { ...saved('KeyZ'), trainer: 'boy' } })
   await t.account.start()
   await flush()
-  expect(t.server.row!.data).toEqual(saved('KeyZ'))
+  expect(t.server.row!.data).toEqual(sent('KeyZ'))
   expect(t.browser.now.trainer).toBe('girl')
+})
+
+const end = (place: number) => ({ place, team: [] })
+const counts = (...places: number[]) => Array.from({ length: 8 }, (_, i) => places.filter((p) => p === i + 1).length)
+const withGames = (...games: Game[]) => ({ nickname: '밤톨이', data: { ...saved('KeyX'), career: { places: counts(...games.map((g) => g.place)), recent: games } } })
+
+test('손님의 전적은 브라우저에 남고, 가입하면 계정으로 옮긴다', async () => {
+  const t = setup({ uid: null, session: false })
+  t.account.finish(end(3))
+  expect(t.view().career.places).toEqual(counts(3))
+  const again = setup()
+  again.items.set('pft:career', t.items.get('pft:career')!)
+  await again.account.start()
+  expect(again.view()).toMatchObject({ state: 'new', career: { places: counts(3) } })
+  await again.account.create('새벽산책')
+  expect((again.server.row!.data as Data).career.places).toEqual(counts(3))
+  expect(again.view().career.places).toEqual(counts(3))
+  expect(again.items.has('pft:career')).toBe(false)
+})
+
+test('판을 마치면 계정에 더하고, 로그아웃하면 보이지 않는다', async () => {
+  const t = setup({ row: withGames({ at: 1, place: 1, team: [] }) })
+  await t.account.start()
+  expect(t.view().career.places).toEqual(counts(1))
+  t.account.finish(end(4))
+  expect(t.view().career.places).toEqual(counts(1, 4))
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(t.server.saves).toHaveLength(1)
+  expect(t.server.saves[0].career.places).toEqual(counts(1, 4))
+  expect(t.view()).toMatchObject({ unsent: false, career: { places: counts(1, 4) } })
+  await t.account.signOut()
+  expect(t.view().career).toEqual(NO_CAREER)
+})
+
+test('그사이 다른 컴퓨터에서 한 판과 바꾼 단축키를 덮지 않는다', async () => {
+  const t = setup({ row: row() })
+  await t.account.start()
+  t.server.row = { ...withGames({ at: 5, place: 2, team: [] }), data: { ...withGames({ at: 5, place: 2, team: [] }).data, keys: saved('KeyB').keys } }
+  t.account.finish(end(7))
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(t.server.saves).toHaveLength(1)
+  expect(t.server.saves[0].career.places).toEqual(counts(2, 7))
+  expect(t.server.saves[0].keys.reroll).toBe('KeyB')
+  expect(t.view().career.places).toEqual(counts(2, 7))
+})
+
+test('끊긴 동안 한 판은 다시 켜도 남아 있다가 한 번만 더해진다', async () => {
+  const t = setup({ row: row(), cache: { ...mine, unsent: false } })
+  t.server.down = true
+  await t.account.start()
+  t.account.finish(end(2))
+  expect(t.cached().games).toHaveLength(1)
+  const again = setup({ row: row(), cache: t.cached() })
+  // 저장은 됐는데 답을 받지 못한 경우
+  const save = again.api.save
+  let lost = true
+  again.api.save = async (u, d) => { const r = await save(u, d); if (lost) { lost = false; throw new Error('lost') } return r }
+  await again.account.start()
+  await flush()
+  expect(again.view()).toMatchObject({ unsent: true, career: { places: counts(2) } })
+  again.account.online()
+  await flush()
+  expect(again.view()).toMatchObject({ unsent: false, career: { places: counts(2) } })
+  expect((again.server.row!.data as Data).career.places).toEqual(counts(2))
+  expect(again.browser.now.keys.reroll).toBe('KeyX')
+})
+
+test('다른 계정으로 바뀌면 앞 계정의 판을 섞지 않는다', async () => {
+  const t = setup({ row: row() })
+  await t.account.start()
+  t.account.finish(end(1))
+  t.api.session = async () => 'u2'
+  t.server.row = { nickname: '도토리', data: saved('KeyD') }
+  t.account.sessionChanged('u2')
+  await vi.advanceTimersByTimeAsync(2000)
+  expect(t.server.saves).toEqual([])
+  expect(t.view().career).toEqual(NO_CAREER)
+})
+
+test('손님이 두 탭에서 한 판은 모두 남고, 계정으로 옮긴 판이 되살아나지 않는다', () => {
+  const t = setup({ uid: null, session: false })
+  const other = t.tab(false)
+  other.finish(end(2))
+  vi.advanceTimersByTime(1)
+  t.account.finish(end(5))
+  expect(t.view().career.places).toEqual(counts(2, 5))
+  t.items.delete('pft:career')
+  vi.advanceTimersByTime(1)
+  other.finish(end(8))
+  expect(other.view().career.places).toEqual(counts(8))
+})
+
+test('가입한 답을 받지 못했어도 옮긴 판을 다음에 가입하는 사람에게 또 더하지 않는다', async () => {
+  const t = setup()
+  t.items.set('pft:career', JSON.stringify(withGames({ at: 1, place: 3, team: [] }).data.career))
+  await t.account.start()
+  const create = t.api.create
+  t.api.create = async (...a) => { await create(...a); throw new Error('lost') }
+  await t.account.create('새벽산책')
+  t.api.create = create
+  await t.account.create('새벽산책')
+  await flush()
+  expect(t.view()).toMatchObject({ state: 'in', career: { places: counts(3) } })
+  expect(t.items.has('pft:career')).toBe(false)
+})
+
+test('처음 로그인하다 끊긴 채 한 판도 다시 켜면 계정에 더해진다', async () => {
+  const t = setup({ row: row() })
+  const { load } = t.api
+  t.api.load = async () => { throw new Error('fetch failed') }
+  await t.account.start()
+  expect(t.view()).toMatchObject({ state: 'offline', nickname: null })
+  t.account.finish(end(2))
+  t.api.load = load
+  const again = t.tab(true)
+  await again.start()
+  await flush()
+  expect((t.server.row!.data as Data).career.places).toEqual(counts(2))
+})
+
+test('끊긴 동안 두 탭에서 한 판은 서로 지우지 않는다', async () => {
+  const t = setup({ row: row() })
+  const other = t.tab(true)
+  await t.account.start()
+  await other.start()
+  t.server.down = true
+  t.account.finish(end(1))
+  vi.advanceTimersByTime(1)
+  other.finish(end(4))
+  other.changed()
+  expect(t.cached().games).toHaveLength(2)
+  t.server.down = false
+  const again = t.tab(true)
+  await again.start()
+  await flush()
+  expect((t.server.row!.data as Data).career.places).toEqual(counts(1, 4))
+  expect(t.cached().games).toEqual([])
+})
+
+test('끊긴 동안 목록보다 많이 한 판도 한 번씩만 더해진다', async () => {
+  const t = setup({ row: row() })
+  await t.account.start()
+  t.server.down = true
+  for (let i = 0; i < 25; i++) {
+    t.account.finish(end(1))
+    vi.advanceTimersByTime(1)
+  }
+  t.server.down = false
+  t.account.online()
+  await vi.advanceTimersByTimeAsync(3000)
+  t.account.changed()
+  await vi.advanceTimersByTimeAsync(3000)
+  expect((t.server.row!.data as Data).career.places[0]).toBe(25)
+  expect(t.view().career.places[0]).toBe(25)
+})
+
+test('계정을 다 읽기 전에 바꾼 단축키가 계정의 팀을 덮지 않는다', async () => {
+  const data = saved('KeyX', ['palkia'])
+  const t = setup({ row: { nickname: '밤톨이', data } })
+  const { load } = t.api
+  t.api.load = async () => { throw new Error('fetch failed') }
+  await t.account.start()
+  t.account.changed()
+  t.account.finish(end(2))
+  t.api.load = load
+  const again = t.tab(true)
+  await again.start()
+  await vi.advanceTimersByTimeAsync(2000)
+  expect(t.server.row!.data).toMatchObject({ plans: data.plans, keys: data.keys, career: { places: counts(2) } })
+  expect(t.browser.now.plans).toEqual(data.plans)
+})
+
+test('다른 탭에서 마친 판이 못 보낸 단축키의 표시를 지우지 않는다', async () => {
+  const t = setup({ row: row() })
+  const other = t.tab(true)
+  await t.account.start()
+  await other.start()
+  t.server.down = true
+  t.browser.now = saved('KeyB')
+  t.account.changed()
+  other.finish(end(3))
+  t.server.down = false
+  await t.tab(true).start()
+  await vi.advanceTimersByTimeAsync(2000)
+  expect((t.server.row!.data as Data).keys.reroll).toBe('KeyB')
+  expect(t.cached().unsent).toBe(false)
 })

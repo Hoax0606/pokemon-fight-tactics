@@ -118,7 +118,7 @@ export function Title({ user, trainer, onTrainer, message, onNew, onSettings }: 
                 </span>
               </button>
             </nav>
-            <Profile name={user.nickname ?? (user.state === 'loading' ? '연결 중' : user.state === 'offline' ? '연결 안 됨' : '손님')} trainer={trainerOf(0, trainer)} />
+            <Profile user={user} trainer={trainerOf(0, trainer)} />
             <Friends />
             <PassCard onOpen={() => go('pass')} autoFocus={last === 'pass'} />
             {notice && <p role="status">{notice}</p>}

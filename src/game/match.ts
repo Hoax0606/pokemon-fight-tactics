@@ -4,7 +4,7 @@ import { UNITS, unitDef, wildTeam } from '../data/units'
 import { simulate } from './battle/sim'
 import { gainXp, income, lossDamage, nextStreak } from './economy'
 import { combine, equip } from './items'
-import { drawOrbs, fillOrbs, openOrb } from './orbs'
+import { deathsOf, drawOrbs, fillOrbs, openOrb, pickUp } from './orbs'
 import { Rng } from './rng'
 import { type Pool, newPool, rollShop } from './shop'
 import type { Command, Fight, MatchState, Outcome, Player, Side, Unit, VitaminId } from './types'
@@ -108,9 +108,9 @@ export function apply(state: MatchState, playerId: number, cmd: Command): Outcom
     }
     case 'collect': {
       const orb = me.orbs?.find((o) => o.id === cmd.id)
-      if (!orb || fighting) return reject('이미 주운 구체입니다')
+      if (!orb) return reject('이미 주운 구체입니다')
       const pool = { ...state.pool }
-      const { player, nextUid } = openOrb(me, orb, pool, state.nextUid)
+      const { player, nextUid } = pickUp(me, orb, pool, state.nextUid, fighting)
       return done(player, { pool, nextUid })
     }
     case 'unequip': {
@@ -221,7 +221,23 @@ function startBattle(state: MatchState): MatchState {
       },
     }
   })
-  return { ...state, rng: rng.seed, phase: 'battle', players, fights }
+  if (!wild) return { ...state, rng: rng.seed, phase: 'battle', players, fights }
+  // 어느 야생 포켓몬이 어떤 색 구체를 지녔는지는 모두에게 같고, 쓰러뜨린 것만 떨어진다. 한 라운드의 야생은 한 가지라 몇 번째로 쓰러졌는지만 본다.
+  const [now, ...later] = state.loot ?? drawOrbs(state.round, rng)
+  const wilds = wildTeam(state.round).length
+  const drops = now.map((slot) => ({ slot, from: rng.int(wilds) }))
+  const pool = { ...state.pool }
+  // 사람의 것은 싸우는 동안 바닥에 떨어지므로 미리 채워 둔다. AI 는 정산할 때 받는다.
+  for (const [i, p] of players.entries()) {
+    if (!p.human || p.place !== null) continue
+    const deaths = deathsOf(fights.find((f) => f.a === p.id)!.result, wilds)
+    const mine = drops.filter((d) => d.from < deaths.length)
+    players[i] = { ...p, orbs: fillOrbs(mine.map((d) => d.slot), state.round, p, pool, rng, mine.map((d) => deaths[d.from])) }
+  }
+  const begun: MatchState = { ...state, rng: rng.seed, phase: 'battle', players, fights, pool, drops }
+  if (later.length) begun.loot = later
+  else delete begun.loot
+  return begun
 }
 
 /** 승부가 나면 이긴 사람에게 승리 골드를 먼저 준다. 다음 라운드의 이자는 이 골드까지 넣어 계산한다. */
@@ -238,14 +254,25 @@ export function hpLoss(round: number, { result }: Fight, side: Side): number {
   return result.winner === side ? 0 : lossDamage(round, result.survivors[side === 'a' ? 'b' : 'a'])
 }
 
+/** 이번 전투에서 저마다 잃는 체력. 복제의 주인은 잃지 않는다. */
+export function hpLosses({ round, fights }: Pick<MatchState, 'round' | 'fights'>): Map<number, number> {
+  const lost = new Map<number, number>()
+  for (const f of fights) {
+    lost.set(f.a, hpLoss(round, f, 'a'))
+    if (f.b !== null && !f.ghost) lost.set(f.b, hpLoss(round, f, 'b'))
+  }
+  return lost
+}
+
 /** 전투 결과를 적용한다. */
 function settle(before: MatchState): MatchState {
-  const { paid: _, ...state } = payWins(before)
+  const { paid: _, drops = [], ...state } = payWins(before)
   const rng = new Rng(state.rng)
   const pvp = roundKind(state.round) === 'pvp'
   const players = state.players.map((p) => ({ ...p }))
   /** 저마다 쓰러뜨린 야생 포켓몬의 수 */
   const beaten = new Map<number, number>()
+  const lost = hpLosses(state)
 
   for (const fight of state.fights) {
     const { a, b, ghost, result } = fight
@@ -254,7 +281,7 @@ function settle(before: MatchState): MatchState {
     for (const [id, side, foe] of sides) {
       const p = players[id]
       const won = result.winner === side
-      p.hp = Math.max(0, p.hp - hpLoss(state.round, fight, side))
+      p.hp = Math.max(0, p.hp - lost.get(id)!)
       if (p.human) p.history = [...(p.history ?? []), { round: state.round, foe, won }]
       if (pvp) {
         p.streak = nextStreak(p.streak, won)
@@ -279,17 +306,9 @@ function settle(before: MatchState): MatchState {
 
   const over = survivors.length <= 1 || players.some((p) => p.human && p.place !== null)
   if (over) survivors.sort((x, y) => y.hp - x.hp || x.id - y.id).forEach((p, i) => (p.place = i + 1))
-  let loot = state.loot
-  if (!pvp && !over) {
-    // 어느 야생 포켓몬이 어떤 색 구체를 지녔는지는 모두에게 같고, 쓰러뜨린 것만 떨어진다. 한 라운드의 야생은 한 가지라 몇 마리인지만 본다.
-    const [now, ...later] = loot ?? drawOrbs(state.round, rng)
-    loot = later.length ? later : undefined
-    const owner = now.map(() => rng.int(wildTeam(state.round).length))
-    for (const p of survivors) p.orbs = fillOrbs(now.filter((_, i) => owner[i] < (beaten.get(p.id) ?? 0)), state.round, p, pool, rng)
-  }
+  if (!pvp && !over)
+    for (const p of survivors) if (!p.human) p.orbs = fillOrbs(drops.filter((d) => d.from < (beaten.get(p.id) ?? 0)).map((d) => d.slot), state.round, p, pool, rng)
   const settled: MatchState = { ...state, rng: rng.seed, players, pool, fights: [] }
-  if (loot) settled.loot = loot
-  else delete settled.loot
   if (over) return { ...settled, phase: 'over' }
   return nextRound(gather(settled, (p) => !p.human))
 }

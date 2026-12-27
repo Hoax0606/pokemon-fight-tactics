@@ -9,10 +9,11 @@ import { startStats } from './game/battle/sim'
 import type { BattleLog } from './game/battleLog'
 import { interest } from './game/economy'
 import { freeSpot } from './game/units'
-import { nextFoes, replay } from './game/match'
+import { hpLosses, nextFoes, replay } from './game/match'
 import type { Player, Fight, Command, MatchState, Side, Star, TypeId, Unit } from './game/types'
 import { account, useAccount } from './account/useAccount'
 import type { AccountView } from './account/account'
+import { givenUp } from './save/career'
 import { type Plans, type Settings, clearMatch, loadMatch, loadPlans, loadSettings, savePlans, saveSettings } from './save/save'
 import { Kbd, KeysContext } from './ui/Kbd'
 import { actionOf } from './ui/keys'
@@ -92,8 +93,13 @@ export function App() {
     }
     enter()
   }
+  const { ended } = view
+  useEffect(() => {
+    if (ended) account.finish(ended)
+  }, [ended])
   const quit = () => {
     setOpen(false)
+    if (match && match.phase !== 'over') account.finish(givenUp(match))
     clearMatch()
     dispatch({ t: 'quit' })
   }
@@ -140,7 +146,6 @@ export function App() {
       {boot !== 'gone' && <Loading leaving={boot === 'leaving'} onReady={ready} />}
       {open && (
         <SettingsDialog
-          user={user}
           saveFailed={saveFailed}
           settings={settings}
           onChange={change}
@@ -313,6 +318,13 @@ function Game({ rejoined, match, view, saveFailed, dispatch, settings, onSetting
   const latest = useRef(match)
   latest.current = match
   const fight = useMemo(() => (seen && seen !== own ? { ...seen, result: replay(latest.current, seen) } : seen), [seen, own])
+  // 승부가 나면 체력은 라운드가 끝나기 전에 바로 줄어 보인다. 내 전투의 두 사람은 맞을 때마다, 나머지는 한 번에 준다.
+  const [hurt, setHurt] = useState<{ fight: Fight | null; a: number; b: number }>({ fight: null, a: 0, b: 0 })
+  const losses = useMemo(() => (match.paid ? hpLosses({ round: match.round, fights: match.fights }) : null), [match.paid, match.round, match.fights])
+  const hpOf = (p: Player) => {
+    const mine = own && (p.id === own.a ? 'a' : p.id === own.b && !own.ghost ? 'b' : null)
+    return Math.max(0, p.hp - (mine ? (hurt.fight === own ? hurt[mine] : 0) : (losses?.get(p.id) ?? 0)))
+  }
   const [names, setNames] = useState<Record<Side, string>>({ a: '나', b: '상대' })
   // 전투가 시작되거나 끝나면 유닛이 바뀌므로 가리키던 것을 놓는다.
   const [stage, setStage] = useState<Stage | null>(null)
@@ -503,10 +515,16 @@ function Game({ rejoined, match, view, saveFailed, dispatch, settings, onSetting
               foe: above && interest(above.gold),
               onHover: (owner, x, y) => setSaving(owner && { owner, x, y }),
             }}
-            trainers={[below, ...(above ? [above] : [])].map((p) => ({ key: p.id, look: trainerOf(p.id, settings.trainer), hp: p.hp, mine: p.id === 0 }))}
+            trainers={[below, ...(above ? [above] : [])].map((p, i) => ({ key: p.id, look: trainerOf(p.id, settings.trainer), hp: i && seen?.ghost ? p.hp : hpOf(p), mine: p.id === 0 }))}
             round={match.round}
-            orbs={viewing === 0 && match.phase === 'prep' ? me.orbs : undefined}
+            orbs={viewing === 0 ? me.orbs : undefined}
             onCollect={(id) => send({ t: 'collect', id })}
+            onHurt={(side, n) =>
+              setHurt((h) => {
+                const now = h.fight === own ? h : { fight: own, a: 0, b: 0 }
+                return { ...now, [side]: now[side] + n }
+              })
+            }
             onResult={() => dispatch({ t: 'result' })}
             onDone={() => dispatch({ t: 'finish' })}
             onDrawn={() => setDrawn(true)}
@@ -531,6 +549,7 @@ function Game({ rejoined, match, view, saveFailed, dispatch, settings, onSetting
         <aside className="right">
           <Players
             players={match.players}
+            hpOf={hpOf}
             viewing={shown.id}
             foe={own?.b ?? null}
             ghost={!!own?.ghost}
@@ -572,7 +591,7 @@ function Game({ rejoined, match, view, saveFailed, dispatch, settings, onSetting
                 ? `${nameOf(shown)}의 보드, 이자 ${interest(shown.gold)}골드`
                 : item
                   ? '아이템 라운드입니다. 준비가 끝나면 다음을 누르세요.'
-                  : `배치 ${deployed}/${me.level}`}
+                  : `배치 ${deployed}/${me.level}${me.orbs?.length ? `, 바닥에 주울 것 ${me.orbs.length}개` : ''}`}
           </p>
           {(!mine || viewing !== 0) && (
             <button className="btn" onClick={() => visit(0)}>
@@ -585,9 +604,9 @@ function Game({ rejoined, match, view, saveFailed, dispatch, settings, onSetting
         <TopSynergy units={me.units} />
         <Toast view={view} />
         <Loot me={me} match={match} />
-        {match.phase === 'prep' && !!me.orbs?.length && (
+        {viewing === 0 && match.phase === 'prep' && !!me.orbs?.length && (
           <button className="collect" onClick={() => send({ t: 'collect', id: me.orbs![0].id })}>
-            구체 줍기 ({me.orbs.length}개 남음)
+            바닥에 떨어진 것 줍기 ({me.orbs.length}개 남음)
           </button>
         )}
         {saveFailed && <p className="save-failed">브라우저가 저장을 막아 이 판은 이어할 수 없습니다.</p>}

@@ -1,4 +1,5 @@
 import { type TrainerId, checkTrainer } from '../data/trainers'
+import { type Career, type Game, addGames, checkCareer, checkGames } from '../save/career'
 import { type Plans, checkPlans } from '../save/save'
 import { type Keys, loadKeys } from '../ui/keys'
 
@@ -8,6 +9,10 @@ export interface Saved {
   plans: Plans
   /** 가입할 때 한 번 고른다. 아직이면 null */
   trainer: TrainerId | null
+}
+/** 계정에 저장하는 전부 */
+export interface Data extends Saved {
+  career: Career
 }
 /** 아이디로 들어가려 한 결과. wrong 은 아이디나 비밀번호가 틀림, weak 는 서버가 약하다고 본 비밀번호, busy 는 너무 자주 시도함 */
 export type Entered = 'ok' | 'taken' | 'wrong' | 'weak' | 'busy'
@@ -29,9 +34,9 @@ export interface Api {
   signOut(): Promise<void>
   load(uid: string): Promise<{ nickname: string; data: unknown } | null>
   /** taken 은 남이 쓰는 이름, exists 는 이 계정이 이미 이름을 정한 것, gone 은 다른 곳에서 지운 계정 */
-  create(uid: string, nickname: string, data: Saved): Promise<'ok' | 'taken' | 'exists' | 'gone'>
+  create(uid: string, nickname: string, data: Data): Promise<'ok' | 'taken' | 'exists' | 'gone'>
   /** gone 은 고칠 줄이 없는 것. 다른 곳에서 계정을 지웠거나 다른 탭이 계정을 바꿨다. */
-  save(uid: string, data: Saved): Promise<'ok' | 'gone'>
+  save(uid: string, data: Data): Promise<'ok' | 'gone'>
   remove(): Promise<void>
 }
 
@@ -46,6 +51,8 @@ export interface AccountView {
   google: boolean
   /** 시작 화면을 보여야 한다. */
   ask: boolean
+  /** 아직 보내지 못한 판까지 더한 전적 */
+  career: Career
 }
 
 interface Options {
@@ -64,7 +71,7 @@ interface Options {
 
 /** Supabase 가 로그인 정보를 두는 이름 */
 export const SESSION = 'pft:session'
-const [CACHE, GUEST] = ['pft:account', 'pft:guest']
+const [CACHE, GUEST, CAREER] = ['pft:account', 'pft:guest', 'pft:career']
 /** 서버를 기다리는 한도와, 바꾼 뒤 보내기까지 기다리는 시간(ms) */
 const [GIVE_UP, SETTLE] = [5000, 1000]
 const LOST = '서버에 연결하지 못했습니다. 잠시 뒤에 다시 해 주세요.'
@@ -98,18 +105,28 @@ export function createAccount({ enabled, session, returning, failed, api, store,
       return null // 브라우저가 저장을 막아도 게임은 된다.
     }
   }
-  type Cache = { uid: string; nickname: string; unsent: boolean }
+  /** unsent 는 못 보낸 단축키나 팀이 있다는 표시, games 는 못 보낸 판 */
+  type Cache = { uid: string; nickname: string | null; unsent: boolean; career?: unknown; games?: unknown }
   const cache = () => quiet(() => JSON.parse(store.getItem(CACHE) ?? 'null') as Cache | null)
   const remember = (c: Cache | null) => void quiet(() => (c ? store.setItem(CACHE, JSON.stringify(c)) : store.removeItem(CACHE)))
 
+  /** 로그인하지 않고 한 판. 계정의 것과 섞이지 않게 따로 둔다. */
+  const guestCareer = () => checkCareer(quiet(() => JSON.parse(store.getItem(CAREER) ?? 'null')))
+
   const waiting = enabled && (session || returning)
+  /** 서버에 있는 전적과, 아직 보내지 못한 판 */
+  let career = waiting ? checkCareer(cache()?.career) : guestCareer()
+  let games: Game[] = waiting ? checkGames(cache()?.games) : []
+  /** 보내지 못한 단축키나 팀이 있다. */
+  let dirty = waiting && !!cache()?.unsent
   let view: AccountView = {
     state: !enabled ? 'off' : waiting ? 'loading' : 'guest',
     nickname: waiting ? (cache()?.nickname ?? null) : null,
-    unsent: waiting && !!cache()?.unsent,
+    unsent: dirty || games.length > 0,
     error: null,
     google: false,
     ask: enabled && (returning || (!session && quiet(() => store.getItem(GUEST)) !== '1')),
+    career: addGames(career, games),
   }
   const listeners = new Set<() => void>()
   const set = (next: Partial<AccountView>) => {
@@ -122,25 +139,40 @@ export function createAccount({ enabled, session, returning, failed, api, store,
   let owner = waiting ? (cache()?.uid ?? null) : null
   /** 로그인, 로그아웃마다 올린다. 그 전에 보낸 요청의 늦은 답을 버린다. */
   let turn = 0
-  /** 바꿀 때마다 올리는 번호와, 그 가운데 보낸 데까지 */
+  /** 바꾸거나 판을 마칠 때마다 올리는 번호 */
   let version = 0
-  let done = 0
   /** gone 을 받고 이미 다시 읽어 본 번호 */
   let checked = -1
-  /** 서버에 이미 고른 트레이너가 있다. 없으면 보내기 전에 다른 곳에서 골랐는지 본다. */
-  let chosen = false
   let timer: ReturnType<typeof setTimeout> | undefined
   let sending: Promise<unknown> = Promise.resolve()
 
-  const mark = (unsent: boolean) => {
-    if (uid && view.nickname) remember({ uid, nickname: view.nickname, unsent })
-    set({ unsent })
+  /** 이 탭이 보낸 판. 전적의 목록은 짧아서, 밀려난 판은 거기서 찾을 수 없다. */
+  const told = new Set<number>()
+  /** 다른 탭이 남긴, 같은 계정의 못 보낸 판을 넘겨받는다. 이미 보낸 판은 빼놓는다. */
+  const adopt = () => {
+    const old = cache()
+    if (old?.uid !== owner) return
+    games = [...games, ...checkGames(old?.games).filter((g) => !told.has(g.at) && ![...games, ...career.recent].some((x) => x.at === g.at))]
   }
+
+  /** 바뀐 것을 브라우저에 남기고 화면에 알린다. settled 는 단축키와 팀을 방금 보냈다는 뜻이다. 아니면 다른 탭이 남긴 못 보낸 표시를 지우지 않는다. */
+  const keep = (settled = false) => {
+    adopt()
+    // 끊긴 동안 다른 탭에서 다른 계정으로 들어갔으면 그 계정의 것을 덮지 않는다. 처음 로그인하다 끊겼으면 아직 아무것도 없다.
+    const old = cache()
+    if (owner && (view.state === 'in' || old?.uid === owner || (!old && !view.nickname))) remember({ uid: owner, nickname: view.nickname, unsent: dirty || (!settled && old?.uid === owner && !!old.unsent), career, games })
+    set({ unsent: dirty || games.length > 0, career: addGames(career, games) })
+  }
+
+  const savedIn = (raw: unknown): Saved => {
+    const data = raw as Partial<Saved> | null | undefined
+    return { keys: loadKeys(data?.keys), plans: checkPlans(data?.plans), trainer: checkTrainer(data?.trainer) }
+  }
+  const careerIn = (raw: unknown) => checkCareer((raw as Partial<Data> | null | undefined)?.career)
 
   /** 트레이너는 한 번만 고른다. 계정에 있으면 이 브라우저의 것보다 먼저다. */
   const keepTrainer = (data: unknown) => {
-    const trainer = checkTrainer((data as Partial<Saved> | null | undefined)?.trainer)
-    chosen = trainer !== null
+    const { trainer } = savedIn(data)
     if (trainer && trainer !== local.read().trainer) local.write({ ...local.read(), trainer })
   }
 
@@ -149,25 +181,31 @@ export function createAccount({ enabled, session, returning, failed, api, store,
     const mine = turn
     const run = async () => {
       if (mine !== turn || !uid || view.state !== 'in' || !view.unsent) return
-      const sent = version
       try {
         const server = await api()
-        if (!chosen) {
-          const row = await server.load(uid)
-          if (mine !== turn) return
-          keepTrainer(row?.data)
-        }
-        const data = local.read()
-        const r = await server.save(uid, data)
+        // 다른 컴퓨터에서 그사이 한 판과 고른 트레이너, 바꾼 단축키를 덮지 않게 먼저 읽는다.
+        const row = await server.load(uid)
         if (mine !== turn) return
-        chosen ||= r !== 'gone' && data.trainer !== null
+        if (row) keepTrainer(row.data)
+        const [sent, going] = [version, games]
+        const now = local.read()
+        const whole = dirty
+        const data: Data = {
+          ...(whole ? now : { ...savedIn(row?.data), trainer: now.trainer }),
+          career: addGames(careerIn(row?.data), going),
+        }
+        const r = row ? await server.save(uid, data) : 'gone'
+        if (mine !== turn) return
         if (r === 'gone') {
           if (checked !== sent) void read(false)
           checked = sent
           return
         }
-        done = sent
-        if (sent === version) mark(false)
+        career = data.career
+        for (const g of going) told.add(g.at)
+        games = games.filter((g) => !going.includes(g))
+        if (sent === version) dirty = false
+        keep(whole && !dirty)
       } catch {
         // unsent 가 남아 다음에 바꾸거나 켤 때, 인터넷이 돌아올 때 다시 보낸다. 만료된 것이면 다시 로그인해야 한다.
         const who = await api().then((a) => a.session()).catch(() => undefined)
@@ -183,9 +221,11 @@ export function createAccount({ enabled, session, returning, failed, api, store,
     turn++
     uid = null
     owner = null
-    done = version
+    dirty = false
+    career = guestCareer()
+    games = []
     clearTimeout(timer)
-    set({ state: 'guest', nickname: null, unsent: false, google: false, error, ask })
+    set({ state: 'guest', nickname: null, unsent: false, google: false, error, ask, career })
   }
 
   /** 서버나 로그인용 파일에 닿지 못해도 이 브라우저에는 아무것도 남기지 않는다. */
@@ -203,24 +243,31 @@ export function createAccount({ enabled, session, returning, failed, api, store,
       const who = await server.session()
       if (mine !== turn) return
       if (!who) return leave(back ? '로그인하지 못했습니다. 다시 해 주세요.' : null, back)
+      // 계정을 읽다가 끊겨도 그사이 마친 판은 이 계정의 것이다.
+      owner ??= who
       const [row, google] = await Promise.all([server.load(who), server.google()])
       if (mine !== turn) return
-      if (owner !== who) done = version
-      uid = owner = who
-      if (!row) return set({ state: 'new', nickname: null, google })
       const old = cache()
+      const known = old?.uid === who ? old : null
       // 이 브라우저에서 처음 여는 계정이면, 여기 있던 값은 이 계정의 것이 아니다.
-      const mineWins = old?.uid === who && (old.unsent || done !== version)
-      set({ state: 'in', nickname: row.nickname, google, ask: false })
-      if (mineWins) keepTrainer(row.data)
-      else {
-        done = version
-        const data = row.data as Partial<Saved> | null
-        local.write({ keys: loadKeys(data?.keys), plans: checkPlans(data?.plans), trainer: checkTrainer(data?.trainer) })
-        chosen = local.read().trainer !== null
+      dirty = (owner === who && !!view.nickname && dirty) || !!known?.unsent
+      // 누구인지 알기 전에 마친 판은 지금 들어온 사람의 것이다.
+      const played = owner && owner !== who ? [] : games
+      games = [...played, ...checkGames(known?.games).filter((g) => !played.some((p) => p.at === g.at))]
+      uid = owner = who
+      if (!row) {
+        career = guestCareer()
+        return set({ state: 'new', nickname: null, google, career: addGames(career, games) })
       }
-      mark(mineWins)
-      if (mineWins) void send()
+      career = careerIn(row.data)
+      // 가입한 답을 받지 못했을 때, 이미 옮긴 손님의 판을 지운다.
+      const moved = guestCareer().recent
+      if (moved.length && moved.every((g) => career.recent.some((x) => x.at === g.at))) quiet(() => store.removeItem(CAREER))
+      set({ state: 'in', nickname: row.nickname, google, ask: false })
+      if (dirty) keepTrainer(row.data)
+      else local.write(savedIn(row.data))
+      keep()
+      if (view.unsent) void send()
     } catch {
       if (mine === turn) set({ state: 'offline', ask: false })
     } finally {
@@ -232,6 +279,7 @@ export function createAccount({ enabled, session, returning, failed, api, store,
   async function signOut(force = false, ask = false): Promise<'ok' | 'unsent'> {
     if (!force) {
       const mine = turn
+      keep()
       await send()
       // 보내다가 만료된 것을 알았으면 이미 손님이다. 못 보낸 표시를 지우지 않는다.
       if (mine !== turn && !uid) return 'ok'
@@ -256,6 +304,16 @@ export function createAccount({ enabled, session, returning, failed, api, store,
     } catch {
       return false
     }
+  }
+
+  /** 계정에 저장하지 않는 상태 */
+  const away = () => view.state === 'off' || view.state === 'guest' || view.state === 'new'
+  const soon = () => {
+    version++
+    keep()
+    if (view.state !== 'in') return
+    clearTimeout(timer)
+    timer = setTimeout(() => void send(), SETTLE)
   }
 
   return {
@@ -351,33 +409,44 @@ export function createAccount({ enabled, session, returning, failed, api, store,
       const mine = turn
       set({ error: null })
       // 트레이너는 계정마다 가입할 때 고른다. 손님으로 고른 것을 물려받지 않는다.
-      const fresh = { ...local.read(), trainer: null }
+      const fresh: Data = { ...local.read(), trainer: null, career: view.career }
       try {
         const r = await (await api()).create(uid, nickname, fresh)
         if (mine !== turn) return
         if (r === 'gone') return void (await signOut(true, true))
         if (r === 'exists') return void read(false)
         if (r === 'taken') return set({ error: '이미 다른 사람이 쓰는 닉네임입니다.' })
-        local.write(fresh)
-        chosen = false
+        local.write({ keys: fresh.keys, plans: fresh.plans, trainer: null })
+        // 계정으로 옮겼다. 남겨 두면 다음에 가입하는 사람에게 또 더해진다.
+        quiet(() => store.removeItem(CAREER))
+        career = fresh.career
+        games = []
+        dirty = false
         set({ state: 'in', nickname, ask: false })
-        mark(false)
+        keep(true)
       } catch {
         if (mine === turn) set({ error: LOST })
       }
     },
     /** 단축키나 팀을 브라우저에 저장한 뒤 부른다. */
     changed() {
-      if (view.state === 'off' || view.state === 'guest' || view.state === 'new') return
-      version++
-      const old = cache()
-      if (view.state !== 'in') {
-        if (old && old.uid === owner) remember({ ...old, unsent: true })
-        return set({ unsent: true })
+      // 계정을 아직 모르면 여기 있는 값은 그 계정의 것이 아니다. 표시해 두면 계정의 팀까지 덮는다.
+      if (away() || !view.nickname) return
+      dirty = true
+      soon()
+    },
+    /** 판을 마쳤다. */
+    finish(end: Omit<Game, 'at'>) {
+      const game = { ...end, at: Date.now() }
+      if (!away()) {
+        games = [...games, game]
+        return soon()
       }
-      mark(true)
-      clearTimeout(timer)
-      timer = setTimeout(() => void send(), SETTLE)
+      // 다른 탭에서 한 판이 있을 수 있어 다시 읽고 더한다. 브라우저가 저장을 막았으면 이 탭의 것에 더한다.
+      quiet(() => (career = checkCareer(JSON.parse(store.getItem(CAREER) ?? 'null'))))
+      career = addGames(career, [game])
+      quiet(() => store.setItem(CAREER, JSON.stringify(career)))
+      set({ career: addGames(career, games) })
     },
     /** 인터넷이 돌아왔다. */
     online() {

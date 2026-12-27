@@ -66,6 +66,7 @@ async function visitor(db = { row: null, taken: [], saves: 0, down: false, cance
 }
 const step = async (name, f) => { try { await f() } catch (e) { ok(`${name}: ${e.message.split('\n')[0]}`, false) } }
 const button = (p, name) => p.getByRole('button', { name, exact: true })
+const profile = (p) => p.getByRole('button', { name: /^프로필/ }).click()
 const rebind = async (p, label, key) => { await p.locator('.settings').getByRole('button', { name: new RegExp(label) }).click(); await p.keyboard.press(key) }
 
 await step('로그인 없이', async () => {
@@ -88,8 +89,8 @@ await step('로그인 없이', async () => {
 
 await step('처음 로그인', async () => {
   const one = await visitor(); const { p, db } = one
-  await button(p, '로그인 없이 하기').click(); await lobby(p); await button(p, '설정').click()
-  ok('손님의 설정에는 계정 칸이 없음', !(await p.locator('.account').count()))
+  await button(p, '로그인 없이 하기').click(); await lobby(p); await profile(p)
+  ok('손님의 프로필에는 계정 칸이 없음', (await p.locator('.profile-dialog').isVisible()) && !(await p.locator('.account').count())); await p.keyboard.press('Escape'); await button(p, '설정').click()
   await rebind(p, '상점 새로고침', 'z'); await p.keyboard.press('Escape')
   await button(p, '로그인').click(); await button(p, 'Google로 시작').click(); await p.getByLabel(/다른 사람에게/).waitFor(); await p.locator('.boot').waitFor({ state: 'detached' })
   ok('주소에 로그인 값이 남지 않음', p.url() === process.env.URL); await shot(p, 'login-name')
@@ -112,16 +113,28 @@ await step('처음 로그인', async () => {
   ok('서버가 멈춰도 하던 판으로 돌아옴', await p.locator('.game').isVisible())
   await p.evaluate(() => localStorage.removeItem('pft:match')); await p.reload(); await p.locator('.boot').waitFor({ state: 'detached' })
   ok('서버가 멈춰도 바로 로비', await p.locator('.lobby').isVisible())
-  await button(p, '설정').click().catch(() => {}); await button(p, '다시 연결').waitFor({ timeout: 40000 }); await shot(p, 'login-offline')
-  await rebind(p, '상점 새로고침', 'v'); db.down = false; await button(p, '다시 연결').click(); await p.waitForTimeout(1500)
+  await button(p, '설정').click(); await rebind(p, '상점 새로고침', 'v'); await p.keyboard.press('Escape')
+  await profile(p); await button(p, '다시 연결').waitFor({ timeout: 40000 }); await shot(p, 'login-offline'); db.down = false; await button(p, '다시 연결').click(); await p.waitForTimeout(1500)
   ok('연결되면 못 보낸 것을 보냄', db.row.data.keys.reroll === 'KeyV')
   await button(p, '로그아웃').click(); await p.locator('.account').waitFor({ state: 'detached' }); await p.keyboard.press('Escape')
   ok('로그아웃하면 손님', (await button(p, '로그인').isVisible()) && (await p.evaluate(() => localStorage.getItem('pft:session') === null)))
 
-  await button(p, '로그인').click(); await button(p, 'Google로 시작').click(); await lobby(p); await p.locator('.boot').waitFor({ state: 'detached' }); await button(p, '설정').click()
+  await button(p, '로그인').click(); await button(p, 'Google로 시작').click(); await lobby(p); await p.locator('.boot').waitFor({ state: 'detached' }); await profile(p)
   p.once('dialog', (d) => d.dismiss()); await button(p, '계정 삭제').click(); ok('삭제를 취소하면 그대로', !db.deleted)
   p.once('dialog', (d) => d.accept()); await button(p, '계정 삭제').click(); await p.locator('.account').waitFor({ state: 'detached' }); await p.keyboard.press('Escape')
   ok('삭제하면 시작 화면', db.deleted && (await p.locator('.login').isVisible())); await one.c.close()
+})
+await step('전적', async () => {
+  const c = await b.newContext({ viewport: { width: 1280, height: 720 } }); const p = await c.newPage(); p.on('pageerror', (e) => errs.add(`PAGE ${e.message}`)); p.on('dialog', (d) => d.accept())
+  await c.addInitScript(() => { localStorage['pft:settings'] ??= '{"trainer":"girl"}' })
+  await p.goto(process.env.URL); await p.locator('.boot').waitFor({ state: 'detached' }); if (await button(p, '로그인 없이 하기').count()) await button(p, '로그인 없이 하기').click()
+  await profile(p); ok('처음에는 끝낸 판이 없음', await p.getByText('아직 끝낸 판이 없습니다').isVisible()); await shot(p, 'profile-empty'); await p.keyboard.press('Escape')
+  await menu(p, 'AI 대전'); await button(p, '설정').click(); await button(p, '기권하고 나가기').click(); await lobby(p); await profile(p)
+  ok('기권한 판은 한 번만, 8위로 남음', (await p.locator('.record ol > li').count()) === 1 && (await p.locator('.record ol > li b').innerText()) === '8위'); await p.keyboard.press('Escape')
+  await p.evaluate(() => { const ids = ['dragonite', 'charizard', 'blastoise', 'venusaur', 'kingdra', 'raichu', 'chandelure', 'palkia', 'jynx', 'lopunny']; localStorage['pft:career'] = JSON.stringify({ places: [6, 5, 4, 5, 3, 2, 2, 1], recent: Array.from({ length: 20 }, (_, i) => ({ at: Date.now() - i * 5e7, place: (i * 5) % 8 + 1, team: ids.slice(0, i ? 10 - (i % 5) : 10).map((id, j) => [id, (j + i) % 3 + 1]) })) }) })
+  await p.reload(); await p.locator('.boot').waitFor({ state: 'detached' }); await profile(p); await shot(p, 'profile'); ok('새로고침해도 전적이 남음', (await p.locator('.record ol > li').count()) === 20)
+  const wide = await p.locator('.profile-dialog .dialog-body').evaluate((e) => e.scrollWidth - e.clientWidth); ok(`옆으로 넘치지 않음 ${wide}`, wide <= 0)
+  await p.setViewportSize({ width: 1920, height: 1080 }); await shot(p, 'profile-1080'); await c.close()
 })
 const type = async (p, ...values) => { for (const [i, v] of values.entries()) await p.locator('.login input').nth(i).fill(v); await p.keyboard.press('Enter') }
 await step('아이디로 가입', async () => {
@@ -137,12 +150,12 @@ await step('아이디로 가입', async () => {
   await type(p, 'Chorok_1', 'dotori1234', 'dotori1234'); await p.getByLabel(/다른 사람에게/).waitFor()
   ok('아이디는 소문자로, 이메일이 아닌 주소로 가입', db.users['chorok_1@id.pft.invalid'] === 'dotori1234')
   await p.getByLabel(/다른 사람에게/).fill('초록모자'); await p.keyboard.press('Enter'); await lobby(p)
-  await button(p, '설정').click(); await shot(p, 'login-link')
+  await profile(p); await shot(p, 'login-link')
   db.cancel = true; await button(p, 'Google 연결').click(); await p.getByText('Google을 연결하지 못했습니다').waitFor(); await p.locator('.boot').waitFor({ state: 'detached' }); await shot(p, 'login-link-failed')
   ok('연결을 그만둬도 로그인한 채', (await p.locator('.user', { hasText: '초록모자' }).isVisible()) && p.url() === process.env.URL)
-  db.cancel = false; await button(p, '설정').click(); await button(p, 'Google 연결').click(); await p.waitForURL((u) => !u.search); await p.locator('.boot').waitFor({ state: 'detached' }); await button(p, '설정').click(); await p.getByText('Google 연결됨').waitFor()
+  db.cancel = false; await profile(p); await button(p, 'Google 연결').click(); await p.waitForURL((u) => !u.search); await p.locator('.boot').waitFor({ state: 'detached' }); await profile(p); await p.getByText('Google 연결됨').waitFor()
   ok('연결하면 단추가 사라짐', !(await button(p, 'Google 연결').count())); await shot(p, 'login-linked')
-  await button(p, '로그아웃').click(); await p.locator('.account').waitFor({ state: 'detached' }); await p.keyboard.press('Escape')
+  await button(p, '로그아웃').click(); await p.locator('.account').waitFor({ state: 'detached' }); ok('로그아웃해도 초점이 창에 남음', await p.locator('.profile-dialog .close').evaluate((e) => e === document.activeElement)); await p.keyboard.press('Escape')
   ok('로그아웃하면 로비', await p.locator('.lobby').isVisible())
   await button(p, '로그인').click(); await type(p, 'chorok_1', 'dotori1234'); await p.locator('.user', { hasText: '초록모자' }).waitFor(); ok('아이디로 다시 로그인', true)
   await c.close()

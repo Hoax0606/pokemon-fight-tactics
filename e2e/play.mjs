@@ -28,7 +28,10 @@ try {
   // 많은 유닛, 아이템, 후반
   await patch(`s=>{const me=s.players[0],o=s.players[1];s.round=22;me.level=9;me.gold=87;me.streak=4;me.items=['hp','atk','def+mana','spAtk','mana'];const ids=Object.keys(s.pool);me.units=ids.slice(0,14).map((d,i)=>({uid:900+i,defId:d,star:1+i%3,items:i%2?['hp+atk','def']:[],pos:i<9?{zone:'board',row:i%4,col:(i*3)%7}:{zone:'bench',slot:i-9}}));for(const q of s.players.slice(1)){q.level=8;q.hp=60-q.id*3;q.units=ids.slice(q.id,q.id+8).map((d,i)=>({uid:1000+q.id*20+i,defId:d,star:1+i%3,items:[],pos:{zone:'board',row:i%4,col:(i*2)%7}}))}s.nextUid=5000}`)
   await p.reload(); await reconnect(p); await p.waitForTimeout(900)
-  await p.locator('.items button').nth(0).click(); await p.locator('.items button').nth(1).click(); await p.waitForTimeout(150); ok('아이템 합치기', (await save()).players[0].items.includes('hp+atk'))
+  const [i0, i1] = [await p.locator('[data-item="0"]').boundingBox(), await p.locator('[data-item="1"]').boundingBox()]
+  const hold = async (ms) => { await p.mouse.move(i0.x + 20, i0.y + 18); await p.mouse.down(); await p.mouse.move(i1.x + 20, i1.y + 18, { steps: 5 }); await p.waitForTimeout(ms) }
+  await hold(450); ok('재료 위에 대면 게이지가 참', await p.locator('.brew').isVisible()); await shot('b-brew'); await p.mouse.up(); await p.waitForTimeout(700); ok('다 차기 전에 놓으면 안 합쳐짐', (await save()).players[0].items.length === 5)
+  await hold(1250); ok('다 차면 합쳐짐', (await save()).players[0].items.includes('hp+atk') && !(await p.locator('.brew').count())); await p.mouse.up()
   await shot('b-late'); await p.keyboard.press('KeyD'); await p.waitForTimeout(100); ok('D 새로고침', (await save()).players[0].gold === 85)
   await p.getByRole('button', { name: '전투 시작' }).click(); await p.waitForTimeout(4500); await shot('b-battle')
   ok('전투 중 저장은 준비 단계 그대로', (await save()).phase === 'prep')

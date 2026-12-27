@@ -57,13 +57,16 @@ await step('아이템 고르기', async () => { await shot(p, 'fb-offer'); await
 await load(`s=>{${HEAD}s.round=4;me.level=1;me.gold=10;me.items=[];me.units=[u(900,0,3,B(0,3)),...Array.from({length:8},(_,i)=>u(910+i,20+i,1,S(i)))];me.orbs=[{id:1,look:'gold',at:{r:1,c:4},gold:15,units:[],items:[],removers:0},{id:2,look:'blue',at:{r:3,c:6},gold:0,units:[ids[40],ids[41]],items:[],removers:0},{id:3,look:'blue',at:{r:2,c:1},gold:0,units:[],items:['atk'],removers:0}]}`)
 await step('구체 줍기', async () => {
   await p.waitForTimeout(1200); await shot(p, 'fb-orbs'); await p.mouse.click(726, 158)
-  await p.waitForFunction(() => JSON.parse(localStorage['pft:match']).players[0].orbs.length < 3, null, { timeout: 6000 })
-  const me = (await save()).players[0]; ok('걸어가서 닿은 구체만 열림', me.gold === 25 && me.orbs.length === 2); await p.waitForTimeout(150)
-  ok('나온 것을 알림', (await p.locator('.loot li').innerText()).includes('15골드')); await shot(p, 'fb-orb-open')
-  await load(`s=>{s.players[0].orbs.push({id:9,look:'grey',at:{r:0,c:0},gold:2,units:[],items:[],removers:0})}`); await p.locator('.collect').focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(100)
-  ok('키보드로도 줍는다', (await save()).players[0].orbs.length === 2)
-  await p.getByRole('button', { name: '전투 시작' }).click(); await p.waitForFunction(() => document.querySelectorAll('.loot li').length >= 2, null, { timeout: 4000 }); await shot(p, 'fb-orbs-auto')
-  ok('남은 구체는 저절로, 벤치가 가득 차면 골드로', (await p.locator('.loot').innerText()).includes('골드로 받음') && (await p.locator('.items [data-item]').count()) === 1)
+  await p.waitForFunction(() => JSON.parse(localStorage['pft:match']).players[0].orbs.length > 3, null, { timeout: 6000 })
+  const me = (await save()).players[0]; ok('구체를 열면 골드가 바닥에 흩어짐', me.gold === 10 && me.orbs.filter((o) => o.look === 'loose' && o.gold === 3).length === 5); await p.waitForTimeout(700); await shot(p, 'fb-orb-open')
+  const pile = me.orbs.find((o) => o.look === 'loose'), turn = pile.id * 2.4, far = pile.id % 2 ? 1.25 : 1.65
+  await p.mouse.click(726 + Math.cos(turn) * far * 56, 168 + Math.sin(turn) * far * 46, { button: 'right' })
+  await p.waitForFunction(() => JSON.parse(localStorage['pft:match']).players[0].gold > 10, null, { timeout: 6000 }); await p.waitForTimeout(200); await shot(p, 'fb-coin')
+  ok('걸어가 닿으면 골드를 받고 머리 위에 뜸', (await p.locator('.loot span').allInnerTexts()).some((t) => t.includes('+3')))
+  await load(`s=>{s.players[0].orbs.unshift({id:90,look:'grey',at:{r:0,c:0},gold:2,units:[],items:[],removers:0})}`); const n = (await save()).players[0].orbs.length; await p.locator('.collect').focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(100)
+  ok('키보드로도 줍는다', (await save()).players[0].orbs.length === n + 1)
+  await p.getByRole('button', { name: '전투 시작' }).click(); await p.waitForFunction(() => document.querySelectorAll('.loot span').length >= 2, null, { timeout: 4000 }); await p.waitForTimeout(250); await shot(p, 'fb-orbs-auto')
+  ok('남은 것은 저절로, 벤치가 가득 차면 골드로', (await p.locator('.loot [role=status]').innerText()).includes('대신') && (await p.locator('.items [data-item]').count()) === 1)
 })
 await load(`s=>{${HEAD}s.round=8;me.level=3;me.gold=30;me.shop=[ids[0],ids[0],null,null,null];const w=(i,o)=>({...u(o+i,2,3,B(3,i*2)),items:['def+def','hp+hp','spDef+spDef']});me.units=[0,1,2].map(i=>w(i,900));for(const q of s.players.slice(1)){q.level=3;q.units=[0,1,2].map(i=>w(i,1000+q.id*20)).concat({...u(1500+q.id,5,1,B(0,0)),pos:{zone:'bench',slot:1}})}}`)
 await step('관전과 연장전', async () => {

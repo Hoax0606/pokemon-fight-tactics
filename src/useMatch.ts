@@ -2,6 +2,7 @@ import { useEffect, useReducer, useState } from 'react'
 import { roundKind } from './data/config'
 import { apply, payWins } from './game/match'
 import type { Command, MatchState } from './game/types'
+import { type Game, gameOf } from './save/career'
 import { clearMatch, saveMatch } from './save/save'
 import { proceed, startMatch } from './session'
 
@@ -10,6 +11,8 @@ export interface MatchView {
   error: string | null
   /** 방금 끝난 라운드의 결과 */
   notice: string | null
+  /** 방금 끝난 판. 끝까지 한 판에만 있다. */
+  ended?: Omit<Game, 'at'>
 }
 export type Action =
   | { t: 'new'; seed: number }
@@ -31,7 +34,6 @@ export function summarize(prev: MatchState, next: MatchState): string {
   const [before, after] = [prev.players[HUMAN], next.players[HUMAN]]
   const parts = [fight ? RESULT[fight.result.winner] : '']
   if (after.hp < before.hp) parts.push(`체력 -${before.hp - after.hp}`)
-  if (after.orbs?.length) parts.push(`구체 ${after.orbs.length}개가 나왔습니다. 걸어가서 줍거나, 두면 다음 전투 때 들어옵니다`)
   return parts.filter(Boolean).join(' · ')
 }
 
@@ -58,7 +60,9 @@ export function matchReducer(s: MatchView, a: Action): MatchView {
     return show(paid, fight ? RESULT[fight.result.winner] : null)
   }
   const next = proceed(paid)
-  return show(next, summarize(paid, next))
+  const view = show(next, summarize(paid, next))
+  // 탈락하면 유닛이 풀로 돌아가므로 마지막 팀은 끝나기 전 상태에서 본다.
+  return next.phase === 'over' ? { ...view, ended: gameOf(paid.players[HUMAN].units, next.players[HUMAN].place!) } : view
 }
 
 export function useMatch() {

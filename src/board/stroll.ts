@@ -1,7 +1,7 @@
 import { BENCH_Z, type Point } from './coords'
 
 /** 트레이너가 처음 서는 곳. 받침대와 벤치 사이의 빈 땅이다. 상대는 맞은편에 선다. */
-export const HOME: Point = { x: -7.4, z: 4.7 }
+export const HOME: Point = { x: -7.4, z: 5.05 }
 /** 걸어 다닐 수 있는 가장자리. 나무와 풀숲으로 들어가지 않는다. */
 const [EDGE_X, EDGE_Z] = [8, BENCH_Z + 0.5]
 /** 1초에 가는 거리 */

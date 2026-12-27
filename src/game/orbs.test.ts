@@ -5,7 +5,7 @@ import { UNITS, unitDef, wildTeam } from '../data/units'
 import { toBattleHex } from './hex'
 import { advance, apply, createMatch } from './match'
 import { newPool } from './shop'
-import type { MatchState, Orb, Player, Star, Unit } from './types'
+import type { MatchState, Orb, OrbLook, Player, Star, Unit } from './types'
 import { openOrb } from './orbs'
 import { copies } from './units'
 
@@ -92,8 +92,50 @@ test('구체에 든 포켓몬은 풀에서 빠지고, 줍거나 라운드가 지
   }
 })
 
-test('주우면 골드, 아이템, 제거기, 포켓몬을 받고 구체는 사라진다', () => {
-  const s = wild(4, 1, { units: [], items: [], gold: 5, orbs: [orb({ gold: 3, items: ['atk'], removers: 1, units: [UNITS[0].id] }), orb({ id: 2 })] })
+test('구체는 야생 포켓몬이 쓰러지는 순간 그 자리에서 나온다', () => {
+  let seen = 0
+  for (let seed = 0; seed < 20; seed++) {
+    const fight = advance(wild(10, seed))
+    const { events } = fight.fights[0].result
+    for (const o of fight.players[0].orbs!) {
+      const fallen = events.flatMap((e) => (e.k === 'death' && e.t === o.t ? [e.id] : []))
+      const spots = fallen.map((id) => events.flatMap((e) => (e.t <= o.t! && 'id' in e && e.id === id ? (e.k === 'spawn' ? [e.at] : e.k === 'move' ? [e.to] : []) : [])).at(-1))
+      expect(spots).toContainEqual(o.from)
+      seen++
+    }
+    // 정산해도 싸우는 동안 떨어진 것이 그대로 남는다.
+    expect(advance(fight).players[0].orbs).toEqual(fight.players[0].orbs)
+  }
+  expect(seen).toBeGreaterThan(20)
+})
+
+test('싸우는 중에도 주울 수 있고, 받은 포켓몬은 보드의 유닛과 바로 합치지 않는다', () => {
+  const pair: Unit[] = [0, 1].map((col) => ({ uid: 700 + col, defId: UNITS[0].id, star: 1, items: [], pos: { zone: 'board', row: 0, col } }))
+  const fight = { ...wild(4, 1, { units: pair, orbs: [orb({ units: [UNITS[0].id] })] }), phase: 'battle' as const }
+  const me = collect(fight, 1).players[0]
+  expect(me.units).toHaveLength(3)
+  expect(me.units.every((u) => u.star === 1)).toBe(true)
+})
+
+test('구체를 열면 포켓몬은 바로 오고, 골드와 아이템은 바닥에 흩어져 하나씩 줍는다', () => {
+  let s = wild(4, 1, { units: [], items: [], gold: 5, orbs: [orb({ gold: 15, items: ['atk'], removers: 1, units: [UNITS[0].id] }), orb({ id: 2 })] })
+  s = collect(s, 1)
+  const [me] = s.players
+  expect(me).toMatchObject({ gold: 5, items: [] })
+  expect(me.units).toHaveLength(1)
+  const loose = me.orbs!.filter((o) => o.look === 'loose')
+  expect(loose.map((o) => o.gold).filter(Boolean).reduce((a, b) => a + b)).toBe(15)
+  expect(loose.filter((o) => o.gold).length).toBeLessThanOrEqual(5)
+  expect(new Set(me.orbs!.map((o) => o.id)).size).toBe(me.orbs!.length)
+  for (const o of loose) {
+    expect([o.gold > 0, o.items.length === 1, o.removers === 1].filter(Boolean)).toHaveLength(1)
+    s = collect(s, o.id)
+  }
+  expect(s.players[0]).toMatchObject({ gold: 20, items: ['atk'], removers: 1, orbs: [{ id: 2 }] })
+})
+
+test('바닥에 떨어진 것을 주우면 골드, 아이템, 제거기, 포켓몬을 받고 사라진다', () => {
+  const s = wild(4, 1, { units: [], items: [], gold: 5, orbs: [orb({ look: 'loose', gold: 3, items: ['atk'], removers: 1, units: [UNITS[0].id] }), orb({ id: 2 })] })
   const me = collect(s, 1).players[0]
   expect(me).toMatchObject({ gold: 8, items: ['atk'], removers: 1, orbs: [{ id: 2 }] })
   expect(me.units).toMatchObject([{ defId: UNITS[0].id, star: 1, pos: { zone: 'bench', slot: 0 } }])
@@ -153,7 +195,7 @@ test('같은 색 구체는 무엇이 나와도 값이 비슷하다', () => {
   const range = { grey: [[2, 3], [3, 4]], blue: [[6, 7], [8, 9]], gold: [[14, 17], [16, 18]] } as const
   for (const [look, tables] of Object.entries(ORB_LOOT))
     tables.forEach(({ loot }, i) => {
-      const [low, high] = range[look as Orb['look']][i]
+      const [low, high] = range[look as OrbLook][i]
       for (const l of loot) {
         const value = (l.gold ?? 0) + (l.units ?? []).reduce((a, c) => a + c, 0) + (l.items ?? 0) * 7 + (l.made ?? 0) * 14 + (l.removers ?? 0)
         expect(value, `${look} ${JSON.stringify(l)}`).toBeGreaterThanOrEqual(low)

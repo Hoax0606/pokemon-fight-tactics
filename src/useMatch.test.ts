@@ -56,8 +56,7 @@ test('라운드가 끝나면 결과를 한 줄로 알려준다', () => {
   const hurt = { ...prev, players: prev.players.map((p) => ({ ...p, hp: p.hp - 3 })) }
   expect(summarize(prev, hurt)).toBe('패배 · 체력 -3')
   const won = { ...prev, fights: [{ ...prev.fights[0], result: { ...result, winner: 'a' as const } }] }
-  const gift = { ...won, players: won.players.map((p) => ({ ...p, orbs: [{ id: 1, look: 'blue' as const, at: { r: 0, c: 0 }, gold: 0, units: [], items: ['hp' as const], removers: 0 }] })) }
-  expect(summarize(won, gift)).toBe('승리 · 구체 1개가 나왔습니다. 걸어가서 줍거나, 두면 다음 전투 때 들어옵니다')
+  expect(summarize(won, won)).toBe('승리')
 })
 
 test('골드와 이자는 알리지 않고 들어오기만 한다', () => {
@@ -80,4 +79,17 @@ test('미리 계산한 전투 시작은 그 사이에 판이 바뀌었으면 버
   const begun = matchReducer(changed, { t: 'begin', ready })
   expect(begun.match).toMatchObject({ phase: 'battle' })
   expect(begun.match!.players[0].locked).toBe(!s.match!.players[0].locked)
+})
+
+test('판이 끝나면 순위와 마지막 팀을 남긴다', () => {
+  // 유닛 하나로 버티면 곧 탈락한다. 탈락하면 유닛이 풀로 돌아가 결과 화면에는 팀이 없다.
+  let s = start()
+  while (s.match!.phase !== 'over') {
+    expect(s.ended).toBeUndefined()
+    s = roundKind(s.match!.round) === 'item' ? matchReducer(s, { t: 'nextItemRound' }) : matchReducer(matchReducer(s, { t: 'begin' }), { t: 'finish' })
+  }
+  const me = s.match!.players[0]
+  expect(me.units).toEqual([])
+  expect(s.ended!.place).toBe(me.place)
+  expect(s.ended!.team.length).toBeGreaterThan(0)
 })

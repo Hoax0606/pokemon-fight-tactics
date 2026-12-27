@@ -13,8 +13,8 @@ export interface HitNumbersApi {
 /** 한꺼번에 떠 있을 수 있는 글자 수. 넘으면 오래된 것부터 지운다. */
 const MAX = 256
 const LIFE = 0.8
-/** 잇달아 맞아도 겹치지 않게 번갈아 띄우는 자리(글자의 px) */
-const LANES = [[13, 0], [-13, 3], [16, 9], [-16, 12]]
+/** 잇달아 맞아도 겹치지 않게 번갈아 띄우는 자리(글자의 px). 체력바를 덮지 않게 위에서 시작한다. */
+const LANES = [[13, 8], [-13, 11], [16, 17], [-16, 20]]
 const drawing = new THREE.Vector2()
 const color = new THREE.Color()
 

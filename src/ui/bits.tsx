@@ -1,3 +1,4 @@
+import { COIN, COIN_COLORS } from '../board/coin'
 import { FACE, FACE_SIZE, SHEET_URLS, faceAt } from '../board/sheets'
 import { SYNERGIES } from '../data/synergies'
 import { unitDef } from '../data/units'
@@ -21,15 +22,15 @@ export function Icon({ name }: { name: keyof typeof PATHS }) {
   )
 }
 
-/** 가운데에 몬스터볼을 새긴 금화 */
+/** 색마다 한 줄로 이은 금화의 도트 */
+const COIN_PATHS = Object.entries(COIN_COLORS).map(([ch, color]) => [color, COIN.flatMap((row, y) => [...row].map((c, x) => (c === ch ? `M${x} ${y}h1v1h-1z` : ''))).join('')])
+
 export function Coin() {
   return (
-    <svg className="coin" viewBox="0 0 20 20" aria-hidden="true">
-      <circle cx="10" cy="10" r="9" fill="#ffd34d" stroke="#8a5310" strokeWidth="1.6" />
-      <path d="M3.5 10a6.5 6.5 0 0 1 13 0Z" fill="#e07b1c" />
-      <path d="M3.5 10h13" stroke="#8a5310" strokeWidth="1.7" />
-      <circle cx="10" cy="10" r="6.5" fill="none" stroke="#8a5310" strokeWidth="1.3" />
-      <circle cx="10" cy="10" r="2.4" fill="#fff6cf" stroke="#8a5310" strokeWidth="1.5" />
+    <svg className="coin" viewBox="0 0 16 16" shapeRendering="crispEdges" aria-hidden="true">
+      {COIN_PATHS.map(([color, d]) => (
+        <path key={color} fill={color} d={d} />
+      ))}
     </svg>
   )
 }

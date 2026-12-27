@@ -1,7 +1,10 @@
 import { useState } from 'react'
 import { TRAINER_H, TRAINER_W, trainerUrl } from '../board/trainerSheets'
 import { STARTERS, TRAINERS, type TrainerId } from '../data/trainers'
+import type { AccountView } from '../account/account'
 import { LobbyDialog } from './LobbyDialog'
+import { AccountPanel } from './Login'
+import { Record } from './Record'
 
 const nameOf = (id: TrainerId) => TRAINERS.find((t) => t.id === id)!.name
 
@@ -18,8 +21,9 @@ export function Portrait({ look, scale, walking = false }: { look: TrainerId; sc
   )
 }
 
-/** 로비 왼쪽 위의 내 카드. 누르면 내 트레이너를 크게 보여 준다. */
-export function Profile({ name, trainer }: { name: string; trainer: TrainerId }) {
+/** 로비 왼쪽 위의 내 카드. 누르면 트레이너, 전적, 계정을 보여 준다. */
+export function Profile({ user, trainer }: { user: AccountView; trainer: TrainerId }) {
+  const name = user.nickname ?? (user.state === 'loading' ? '연결 중' : user.state === 'offline' ? '연결 안 됨' : '손님')
   const [open, setOpen] = useState(false)
   return (
     <>
@@ -35,14 +39,17 @@ export function Profile({ name, trainer }: { name: string; trainer: TrainerId })
       </button>
       {open && (
         <LobbyDialog title="프로필" className="profile-dialog" onClose={() => setOpen(false)}>
-          <figure>
-            <Portrait look={trainer} scale={6} walking />
-            <figcaption>
-              <b>{name}</b>
-              <span>트레이너: {nameOf(trainer)}</span>
-            </figcaption>
-          </figure>
-          <p>보드 옆에 서 있습니다. 빈 땅을 우클릭하면 그곳으로 걸어갑니다.</p>
+          <div className="profile-head">
+            <figure>
+              <Portrait look={trainer} scale={4} walking />
+              <figcaption>
+                <b>{name}</b>
+                <span>{nameOf(trainer)}</span>
+              </figcaption>
+            </figure>
+            {user.state !== 'off' && user.state !== 'guest' && <AccountPanel view={user} />}
+          </div>
+          <Record career={user.career} />
         </LobbyDialog>
       )}
     </>

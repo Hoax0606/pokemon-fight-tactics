@@ -4,7 +4,7 @@ create table public.profiles (
   id uuid primary key references auth.users (id) on delete cascade,
   -- src/account/account.ts 의 cleanNickname 과 같은 규칙
   nickname text not null check (nickname ~ '^[가-힣A-Za-z0-9]{2,12}$'),
-  -- 단축키와 짜 둔 팀
+  -- 단축키, 짜 둔 팀, 전적
   data jsonb not null default '{}' check (jsonb_typeof(data) = 'object' and octet_length(data::text) <= 16384)
 );
 

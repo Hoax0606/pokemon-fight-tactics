@@ -1,5 +1,6 @@
 import { type PointerEvent as Press, useContext, useEffect, useRef, useState } from 'react'
 import { ITEM_COLORS } from '../board/art'
+import { ITEM_ART } from '../board/itemArt'
 import { REMOVER_ICON, REMOVER_NAME, VITAMINS, itemIcon, itemName, madeItem, ITEM } from '../data/items'
 import { SYNERGIES } from '../data/synergies'
 import { combine, isVitamin, itemStats } from '../game/items'
@@ -12,12 +13,10 @@ const STAT: Record<VitaminId, string> = {
 }
 const PERCENT: VitaminId[] = ['atkSpeed', 'crit']
 
-/** 이름으로 찾는 아이템 그림 */
-const ART = Object.fromEntries(
-  Object.entries(import.meta.glob<string>('../assets/items/*.png', { eager: true, import: 'default' })).map(([path, url]) => [path.split('/').at(-1)!.slice(0, -4), url]),
-)
 /** 아이템 대신 제거기를 집었을 때의 번호 */
 export const REMOVER = -1
+/** 재료를 다른 재료 위에 이만큼(ms) 대고 있으면 합쳐진다. */
+const BREW = 1000
 
 /** 재료에서 온 능력치 */
 export function itemStatText(item: ItemId): string {
@@ -42,14 +41,14 @@ export function ItemTile({ item }: { item: ItemId }) {
   const [a, b = a] = parts.map((v) => ITEM_COLORS[v])
   return (
     <span className="item" data-made={!isVitamin(item)} style={{ borderImage: `linear-gradient(135deg, ${a} 50%, ${b} 50%) 1` }}>
-      <img src={ART[itemIcon(item)]} alt="" draggable={false} />
+      <img src={ITEM_ART[itemIcon(item)]} alt="" draggable={false} />
     </span>
   )
 }
 
 export const RemoverTile = ({ count }: { count?: number }) => (
   <span className="item remover">
-    <img src={ART[REMOVER_ICON]} alt="" draggable={false} />
+    <img src={ITEM_ART[REMOVER_ICON]} alt="" draggable={false} />
     {count !== undefined && <b>{count}</b>}
   </span>
 )
@@ -86,43 +85,57 @@ export function Items({ items, removers, picked, onPick, onCombine, onDrop }: Pr
   const latest = useRef({ items, onCombine, onDrop })
   latest.current = { items, onCombine, onDrop }
   const moved = useRef(false)
+  /** 끌던 재료를 대고 있는 다른 재료의 번호 */
+  const [brew, setBrew] = useState<number | null>(null)
+  useEffect(() => {
+    if (brew === null || !drag) return
+    const id = setTimeout(() => {
+      latest.current.onCombine(drag.index, brew)
+      setDrag(null)
+    }, BREW)
+    return () => clearTimeout(id)
+  }, [brew, drag])
   useEffect(() => {
     if (!drag) return
     const move = (e: PointerEvent) => {
+      // 창 밖에서 떼어 놓친 것이면 그만둔다.
+      if (!(e.buttons & 1)) return cancel()
       if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) moved.current = true
       const g = ghost.current!
       g.hidden = !moved.current
       g.style.translate = `${e.clientX - 22}px ${e.clientY - 18}px`
+      const { items } = latest.current
+      const over = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-item]')
+      const b = over ? Number(over.dataset.item) : drag.index
+      setBrew(moved.current && b !== drag.index && items[b] && items[drag.index] && combine(items[b], items[drag.index]) ? b : null)
     }
     const up = (e: PointerEvent) => {
       setDrag(null)
       if (!moved.current) return
-      const { items, onCombine, onDrop } = latest.current
-      const onto = document.elementFromPoint(e.clientX, e.clientY)
-      const other = onto?.closest<HTMLElement>('[data-item]')
-      if (other) {
-        const b = Number(other.dataset.item)
-        if (b !== drag.index && items[b] && items[drag.index] && isVitamin(items[b]) && isVitamin(items[drag.index])) onCombine(drag.index, b)
-      } else if (onto?.tagName === 'CANVAS') onDrop(drag.index)
+      if (document.elementFromPoint(e.clientX, e.clientY)?.tagName === 'CANVAS') latest.current.onDrop(drag.index)
     }
     const cancel = () => setDrag(null)
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', up)
     window.addEventListener('pointercancel', cancel)
+    window.addEventListener('blur', cancel)
     return () => {
+      setBrew(null)
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)
       window.removeEventListener('pointercancel', cancel)
+      window.removeEventListener('blur', cancel)
     }
   }, [drag])
 
   if (!items.length && !removers) return null
   const held = picked === null ? null : items[picked]
-  const click = (i: number) => {
+  /** 마우스로는 끌어다 대야 합쳐진다. 키보드로는 차례로 고르면 합쳐진다. */
+  const click = (i: number, byKey = false) => {
     // 끌어다 놓은 다음에 따라오는 클릭은 버린다.
     if (moved.current) return
     if (picked === i) onPick(null)
-    else if (held && i !== REMOVER && isVitamin(held) && isVitamin(items[i])) onCombine(picked!, i)
+    else if (byKey && held && i !== REMOVER && combine(held, items[i])) onCombine(picked!, i)
     else onPick(i)
   }
   const press = (index: number) => (e: Press) => {
@@ -138,6 +151,7 @@ export function Items({ items, removers, picked, onPick, onCombine, onDrop }: Pr
           <li key={i}>
             <button
               data-item={i}
+              data-brew={brew === i}
               aria-pressed={picked === i}
               aria-expanded={open === i}
               aria-label={`${itemName(item)}, ${itemText(item)}`}
@@ -152,7 +166,7 @@ export function Items({ items, removers, picked, onPick, onCombine, onDrop }: Pr
                 key()
                 if (e.code === recipe && !e.repeat && !e.metaKey && !e.ctrlKey) setOpen(open === i ? null : i)
               }}
-              onClick={() => click(i)}
+              onClick={(e) => click(i, e.detail === 0)}
             >
               <ItemTile item={item} />
             </button>
@@ -169,11 +183,24 @@ export function Items({ items, removers, picked, onPick, onCombine, onDrop }: Pr
       {picked !== null && (
         <p className="hint" role="status">
           {held
-            ? `${itemName(held)}: ${itemText(held).replace(/\.$/, '')}. 줄 유닛을 누르세요.${isVitamin(held) ? ' 다른 재료를 누르면 합쳐집니다.' : ''}`
+            ? `${itemName(held)}: ${itemText(held).replace(/\.$/, '')}. 줄 유닛을 누르세요.${isVitamin(held) ? ' 다른 재료 위에 끌어다 대고 있으면 합쳐집니다.' : ''}`
             : `${REMOVER_NAME}: 아이템을 뺄 유닛을 누르세요.`}
+          {held && isVitamin(held) && <span className="sr"> 키보드로는 다른 재료에서 Enter를 누르면 합쳐집니다.</span>}
         </p>
       )}
       {open !== null && items[open] && <Recipes item={items[open]} items={items} index={open} />}
+      {drag && brew !== null && items[brew] && (
+        <div key={brew} className="popover brew">
+          <ItemTile item={combine(items[drag.index], items[brew])!} />
+          <p>
+            <b>{itemName(combine(items[drag.index], items[brew])!)}</b>
+            <small>조합 중</small>
+          </p>
+          <span>
+            <i style={{ animationDuration: `${BREW}ms` }} />
+          </span>
+        </div>
+      )}
       <span ref={ghost} className="item-ghost" hidden>
         {drag && (drag.index === REMOVER ? <RemoverTile /> : <ItemTile item={items[drag.index]} />)}
       </span>

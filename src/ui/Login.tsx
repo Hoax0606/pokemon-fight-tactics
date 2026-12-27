@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { AccountView } from '../account/account'
 import { account } from '../account/useAccount'
 import logo from './logo-wide.png'
@@ -87,7 +87,7 @@ export function Login({ view, onSkip }: { view: AccountView; onSkip: () => void 
                 </label>
               )}
               {error}
-              {join && <p>비밀번호를 잊으면 찾을 수 없습니다. 가입한 뒤 설정에서 Google을 연결해 두면 Google로 들어올 수 있습니다.</p>}
+              {join && <p>비밀번호를 잊으면 찾을 수 없습니다. 가입한 뒤 프로필에서 Google을 연결해 두면 Google로 들어올 수 있습니다.</p>}
               {join ? (
                 <nav>
                   <button type="button" className="wide" disabled={busy} onClick={turn}>
@@ -123,10 +123,12 @@ export function Login({ view, onSkip }: { view: AccountView; onSkip: () => void 
   )
 }
 
-/** 설정 창의 계정 칸 */
-export function AccountSettings({ view, playing }: { view: AccountView; playing: boolean }) {
+/** 프로필 창의 계정 칸. 로비에서만 열려서 연결하러 게임을 떠나도 판을 잃지 않는다. */
+export function AccountPanel({ view }: { view: AccountView }) {
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState<string | null>(null)
+  // 로그아웃하면 누른 단추가 없어진다. 키보드 초점을 창에 남긴다.
+  useEffect(() => () => document.querySelector<HTMLElement>('.profile-dialog[open] .close')?.focus(), [])
   const run = async (f: () => Promise<unknown>) => {
     setBusy(true)
     setFailed(null)
@@ -137,7 +139,7 @@ export function AccountSettings({ view, playing }: { view: AccountView; playing:
     if ((await account.signOut()) === 'unsent' && confirm('아직 계정에 저장하지 못한 변경이 있습니다. 그래도 로그아웃할까요?')) await account.signOut(true)
   }
   const remove = async () => {
-    if (!confirm('계정을 삭제하면 닉네임, 계정에 저장한 단축키와 팀이 지워지고 되돌릴 수 없습니다. 삭제할까요?')) return
+    if (!confirm('계정을 삭제하면 닉네임, 전적, 계정에 저장한 단축키와 팀이 지워지고 되돌릴 수 없습니다. 삭제할까요?')) return
     if (!(await account.remove())) setFailed('삭제하지 못했습니다. 잠시 뒤에 다시 해 주세요.')
   }
   const link = async () => {
@@ -146,19 +148,17 @@ export function AccountSettings({ view, playing }: { view: AccountView; playing:
   const offline = view.state === 'offline'
   return (
     <fieldset className="account">
-      <legend>계정</legend>
+      <legend className="sr">계정</legend>
       <p>
-        <b>{view.nickname ?? '닉네임 없음'}</b>
         <span role="status">
           {failed ?? (offline ? `서버에 연결하지 못했습니다.${view.nickname ? ' 바꾼 내용은 연결되면 저장합니다.' : ''}` : view.unsent ? '계정에 저장하는 중' : view.google ? 'Google 연결됨' : '')}
         </span>
       </p>
-      {/* 연결하려면 게임을 떠나야 해서 판 도중에는 보이지 않는다. */}
-      {view.state === 'in' && !view.google && !playing && (
+      {view.state === 'in' && !view.google && (
         <p>Google을 연결해 두면 비밀번호를 잊어도 Google로 들어올 수 있습니다.</p>
       )}
       <nav>
-        {view.state === 'in' && !view.google && !playing && (
+        {view.state === 'in' && !view.google && (
           <button disabled={busy} onClick={() => run(link)}>
             Google 연결
           </button>

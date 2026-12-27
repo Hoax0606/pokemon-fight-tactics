@@ -172,12 +172,15 @@ export interface Unit {
 export type OrbLook = 'grey' | 'blue' | 'gold'
 /** 나올 구체 하나. item 은 재료가 하나 든 파란 구체다. */
 export type OrbSlot = OrbLook | 'item'
-/** 야생 라운드의 구체. 든 것은 생길 때 정하고, 포켓몬은 그때 풀에서 뺀다. */
+/** 야생 라운드의 구체. 든 것은 전투가 시작될 때 정하고, 포켓몬은 그때 풀에서 뺀다. loose 는 구체에서 나와 바닥에 놓인 골드나 아이템 하나다. */
 export interface Orb {
   id: number
-  look: OrbLook
+  look: OrbLook | 'loose'
   /** 놓인 칸. 늘 상대 진영이다. */
   at: Hex
+  /** 지닌 야생 포켓몬이 쓰러진 칸과 그때의 전투 시계 */
+  from?: Hex
+  t?: number
   gold: number
   units: string[]
   items: ItemId[]
@@ -286,6 +289,8 @@ export interface MatchState {
   paid?: boolean
   /** 첫 스테이지의 남은 야생 라운드에 나올 구체 */
   loot?: OrbSlot[][]
+  /** 이번 야생 라운드의 구체와, 저마다 몇 번째로 쓰러진 야생 포켓몬이 떨어뜨리는지 */
+  drops?: { slot: OrbSlot; from: number }[]
 }
 
 export type Command =

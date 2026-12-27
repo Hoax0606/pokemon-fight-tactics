@@ -15,6 +15,8 @@ export const faceOf = (p: Player) =>
 
 interface Props {
   players: Player[]
+  /** 지금 보여 줄 체력. 전투 끝의 피해가 라운드가 끝나기 전에 들어온다. */
+  hpOf: (p: Player) => number
   viewing: number
   /** 지금 싸우는 상대 */
   foe: number | null
@@ -28,7 +30,7 @@ interface Props {
 /** 목록에 보이는 순서. 체력이 많은 사람이 위, 탈락한 사람은 아래다. */
 export const ranked = (players: Player[]) => [...players].sort((a, b) => (a.place ?? 0) - (b.place ?? 0) || b.hp - a.hp || a.id - b.id)
 
-export function Players({ players, viewing, foe, ghost, next, onView }: Props) {
+export function Players({ players, hpOf, viewing, foe, ghost, next, onView }: Props) {
   const rows = ranked(players)
   return (
     <section className="players" aria-label="플레이어">
@@ -36,6 +38,7 @@ export function Players({ players, viewing, foe, ghost, next, onView }: Props) {
         {rows.map((p) => {
           const face = faceOf(p)
           const out = p.place !== null
+          const hp = hpOf(p)
           return (
             <li key={p.id}>
               <button
@@ -55,11 +58,11 @@ export function Players({ players, viewing, foe, ghost, next, onView }: Props) {
                 <span className="who">
                   <b>{nameOf(p)}</b> <small>{out ? `${p.place}위 탈락` : foe === p.id && ghost ? '복제' : streakText(p.streak)}</small>
                 </span>
-                <span className="hp" aria-label={`체력 ${p.hp}`}>
-                  {p.hp}
+                <span className="hp" aria-label={`체력 ${hp}`}>
+                  {hp}
                 </span>
                 <span className="hp-bar">
-                  <i style={{ width: `${(p.hp / CONFIG.startHp) * 100}%` }} />
+                  <i style={{ width: `${(hp / CONFIG.startHp) * 100}%` }} />
                 </span>
                 <span className="face">
                   {face && <Portrait defId={face.defId} star={face.star} />}
