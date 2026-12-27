@@ -1,7 +1,7 @@
 import { CONFIG } from '../data/config'
 import { madeItem } from '../data/items'
 import { unitDef } from '../data/units'
-import { itemMult, itemStats } from './items'
+import { equip, itemMult, itemStats } from './items'
 import type { Cost, ItemId, Pos, Skill, Star, Stats, Unit } from './types'
 
 export const copies = (u: Unit): number => CONFIG.starCopies[u.star - 1]
@@ -61,7 +61,7 @@ export function freeSlot(units: Unit[]): number | null {
   return null
 }
 
-/** 같은 계열, 같은 별이 셋이면 하나로 합친다. 더 합칠 것이 없을 때까지 한다. */
+/** 같은 계열, 같은 별이 셋이면 하나로 합친다. 들고 있던 재료끼리도 완성품이 된다. 더 합칠 것이 없을 때까지 한다. */
 export function mergeAll(units: Unit[]): { units: Unit[]; spareItems: ItemId[] } {
   let all = units
   const spareItems: ItemId[] = []
@@ -72,9 +72,14 @@ export function mergeAll(units: Unit[]): { units: Unit[]; spareItems: ItemId[] }
         if (same.length < 3) break
         const keep = same.find((u) => u.pos.zone === 'board') ?? same[0]
         const used = [keep, ...same.filter((u) => u !== keep)].slice(0, 3)
-        const items = used.flatMap((u) => u.items)
-        spareItems.push(...items.slice(CONFIG.maxItems))
-        const merged: Unit = { ...keep, star: (star + 1) as Star, items: items.slice(0, CONFIG.maxItems) }
+        // 하나씩 들려 주는 것과 같다. 재료끼리는 합쳐지고, 들 자리가 없으면 돌려준다.
+        let items: ItemId[] = []
+        for (const item of used.flatMap((u) => u.items)) {
+          const next = equip(items, item)
+          if (next) items = next
+          else spareItems.push(item)
+        }
+        const merged: Unit = { ...keep, star: (star + 1) as Star, items }
         all = all.filter((u) => u === keep || !used.includes(u)).map((u) => (u === keep ? merged : u))
       }
   return { units: all, spareItems }

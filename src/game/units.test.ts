@@ -35,14 +35,14 @@ test('3성은 더 합치지 않는다', () => {
   expect(r.units).toHaveLength(3)
 })
 
-test('승급하면 아이템은 3개까지 남고 나머지는 돌려받는다', () => {
-  const r = addUnit(
-    [unit(1, A, board(0, 0), 1, ['hp', 'atk+def']), unit(2, A, bench(0), 1, ['mana', 'hp+hp'])],
-    A,
-    3,
-  )!
-  expect(r.units[0].items).toEqual(['hp', 'atk+def', 'mana'])
-  expect(r.spareItems).toEqual(['hp+hp'])
+test('승급하면 들고 있던 재료끼리 합치고, 3개까지 남기고 나머지는 돌려받는다', () => {
+  const up = (a: Unit['items'], b: Unit['items']) => {
+    const r = addUnit([unit(1, A, board(0, 0), 1, a), unit(2, A, bench(0), 1, b)], A, 3)!
+    return [r.units[0].items, r.spareItems]
+  }
+  expect(up(['atkSpeed'], ['atk'])).toEqual([['atk+atkSpeed'], []])
+  expect(up(['hp', 'atk+def'], ['mana', 'hp+hp'])).toEqual([['hp+mana', 'atk+def', 'hp+hp'], []])
+  expect(up(['hp+hp', 'atk+def', 'hp'], ['mana+mana', 'mana'])).toEqual([['hp+hp', 'atk+def', 'hp+mana'], ['mana+mana']])
 })
 
 test('벤치가 가득 차면 승급이 되는 구매만 받는다', () => {
