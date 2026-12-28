@@ -1,4 +1,4 @@
-import type { BattleEvent, HpKind, ItemId, Side, Star, StartStats } from './types'
+import type { BattleEvent, HpKind, ItemId, ModStat, Side, Star, StartStats } from './types'
 
 export interface LogUnit {
   id: number
@@ -14,6 +14,23 @@ export interface LogUnit {
   alive: boolean
   /** 시너지와 전투 중에 바뀐 것까지 반영한 지금 능력치 */
   stats?: StartStats
+  /** 시작할 때의 능력치. 싸우는 중에 받은 아이템은 더한다. */
+  base?: StartStats
+}
+
+/** 지금 능력치가 바탕보다 올랐으면 1, 내렸으면 -1 */
+export function shiftOf({ stats, base }: LogUnit, stat: ModStat): -1 | 0 | 1 {
+  if (!stats || !base) return 0
+  const [gap, slack] = [stats[stat] - base[stat], base[stat] * 0.02 + 0.001]
+  return gap > slack ? 1 : gap < -slack ? -1 : 0
+}
+
+/** 아이템을 받은 뒤의 바탕. 엔진처럼 방어는 더한 만큼, 나머지는 곱한 만큼 옮긴다. */
+function rebase(base: StartStats, was: StartStats, now: StartStats): StartStats {
+  const out = { ...now }
+  for (const k of ['def', 'spDef'] as const) out[k] = base[k] + now[k] - was[k]
+  for (const k of ['atk', 'spAtk', 'atkSpeed'] as const) out[k] = was[k] ? (base[k] * now[k]) / was[k] : now[k]
+  return out
 }
 
 export type Tab = 'dealt' | 'taken' | 'healed'
@@ -38,7 +55,7 @@ export class BattleLog {
     this.version++
     if (e.k === 'spawn') {
       const { id, side, defId, star, clone, items, hp, stats } = e
-      this.units.set(id, { id, side, defId, star, clone, items, hp, maxHp: hp, shield: 0, mana: 0, alive: true, stats })
+      this.units.set(id, { id, side, defId, star, clone, items, hp, maxHp: hp, shield: 0, mana: 0, alive: true, stats, base: stats })
       for (const tab of ['dealt', 'taken', 'healed'] as const) this.row(side, tab, id)
       return
     }
@@ -47,7 +64,10 @@ export class BattleLog {
     if (!u) return
     if (e.k === 'mana') u.mana = e.mana
     else if (e.k === 'stats') u.stats = u.stats && { ...u.stats, ...e.now }
-    else if (e.k === 'gear') [u.items, u.hp, u.maxHp, u.stats] = [e.items, e.hp, e.maxHp, e.stats]
+    else if (e.k === 'gear') {
+      if (u.base && u.stats) u.base = rebase(u.base, u.stats, e.stats)
+      ;[u.items, u.hp, u.maxHp, u.stats] = [e.items, e.hp, e.maxHp, e.stats]
+    }
     else if (e.k === 'revive') [u.hp, u.shield] = [e.hp, 0]
     else if (e.k === 'death') [u.hp, u.alive] = [0, false]
     else if (e.k === 'hp') {

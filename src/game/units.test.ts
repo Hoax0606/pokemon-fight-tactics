@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest'
 import { CONFIG } from '../data/config'
 import { UNITS } from '../data/units'
-import type { Pos, Star, Unit } from './types'
-import { addUnit, freeSpot, moveUnit, sellPrice } from './units'
+import type { Cost, Pos, Star, Unit } from './types'
+import { addUnit, freeSpot, moveUnit, sellPrice, starScale } from './units'
 
 const [A, B] = UNITS.map((u) => u.id)
 const bench = (slot: number): Pos => ({ zone: 'bench', slot })
@@ -86,4 +86,9 @@ test('W: 벤치에서는 근거리는 앞줄, 원거리는 뒷줄의 첫 빈칸�
   expect(freeSpot(units, units[3])).toEqual(bench(2))
   const full = Array.from({ length: CONFIG.benchSize }, (_, i) => unit(10 + i, A, bench(i)))
   expect(freeSpot([...full, units[3]], units[3])).toBeUndefined()
+})
+
+test('1성 5코스트만 1.2배로 시작하고 2성과 3성의 배율은 그대로다', () => {
+  expect([1, 2, 3, 4, 5].map((cost) => starScale(1, cost as Cost))).toEqual([1, 1, 1, 1, 1.2])
+  expect([starScale(2, 5), starScale(3, 5)]).toEqual([1.8, 8])
 })

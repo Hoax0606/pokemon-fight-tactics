@@ -13,7 +13,7 @@ export function sellPrice(u: Unit): number {
 
 /** 별에 따른 HP, 공격, 기술 위력 배율 */
 export const starScale = (star: Star, cost: Cost): number =>
-  star === 1 ? 1 : star === 2 ? CONFIG.starMult : CONFIG.star3Mult[cost - 1]
+  star === 1 ? CONFIG.star1Mult[cost - 1] : star === 2 ? CONFIG.starMult : CONFIG.star3Mult[cost - 1]
 
 /** 이 별에서 쓰는 기술 */
 export function skillOf({ defId, star }: Pick<Unit, 'defId' | 'star'>): Skill {

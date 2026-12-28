@@ -158,7 +158,7 @@ test('기준 전투의 결과가 의도 없이 바뀌지 않는다', () => {
   expect(summary).toMatchInlineSnapshot(`
     [
       "b 0:3 236",
-      "b 0:6 245",
+      "b 0:7 245",
       "b 0:5 448",
     ]
   `)

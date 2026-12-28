@@ -181,7 +181,8 @@ kbd { font: inherit; font-size: 12px; padding: 0 5px; border: 1px solid currentC
 [data-kind='shield'] { background: repeating-linear-gradient(90deg, #dfe7ea 0 3px, #9fb0b6 3px 5px); }
 
 .stage aside > .items { flex: none; pointer-events: auto; padding: 6px; background: var(--veil); border-radius: 6px; }
-.items ul { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; max-height: 134px; overflow-y: auto; padding: 2px; }
+/* 한 줄에 다섯, 네 줄까지 보이고 그보다 많으면 굴린다. */
+.items ul { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px 3px; scrollbar-width: thin; max-height: 176px; overflow-y: auto; padding: 2px; }
 .items button { width: 100%; padding: 0; border: 0; background: none; cursor: grab; touch-action: none; }
 .items button:hover .item { background: #569683; }
 .items button[aria-pressed='true'] .item { color: var(--ink); background: var(--gold); }
@@ -314,6 +315,10 @@ kbd { font: inherit; font-size: 12px; padding: 0 5px; border: 1px solid currentC
 .info dl div:last-child { grid-column: 1 / 3; }
 .info dt { display: flex; align-items: center; gap: 6px; color: var(--pale); }
 .info dd { margin: 0; }
+.info dd > i { margin-right: 4px; font-style: normal; }
+.info dd[data-shift='1'] { color: #8dff7a; }
+.info dd[data-shift='-1'] { color: #ffa196; }
+.info dd .tip { color: #fff; }
 .stat-icon { width: 20px; height: 20px; }
 .stat { position: relative; }
 .stat .tip { display: none; position: absolute; z-index: 1; left: 0; bottom: calc(100% + 4px); width: 232px; pointer-events: none; }

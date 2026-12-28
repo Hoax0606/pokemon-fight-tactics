@@ -1,11 +1,12 @@
 import { expect, test } from 'vitest'
+import { CONFIG } from '../../data/config'
 import { VITAMIN_STATS } from '../../data/items'
 import { SKILLS, ULTIMATES } from '../../data/skills'
 import { EFFECT, SYNERGIES } from '../../data/synergies'
 import { UNITS, unitDef } from '../../data/units'
 import { distance } from '../hex'
 import { skillText } from '../skillText'
-import { skillOf, unitStats } from '../units'
+import { skillOf, starScale, unitStats } from '../units'
 import type { Aim, Skill, SkillStep, Star, Unit } from '../types'
 import { Sim, seconds } from './sim'
 import { castSkill, runSkill } from './skills'
@@ -30,6 +31,9 @@ const wait = (s: Sim, secs: number) => {
   for (let i = 0; i < seconds(secs); i++) s.step()
 }
 const use = (s: Sim, steps: SkillStep[], id = 0) => runSkill(s, s.fighters[id], steps, 1, 0)
+
+/** 1성 5코스트의 배율 */
+const RARE = CONFIG.star1Mult[4]
 
 test('설명에 적힌 수치는 실제 단계의 수치와 같다', () => {
   const numbers = (list: string[]) => [...new Set(list)].sort()
@@ -125,8 +129,8 @@ test('설명은 능력치의 몇 %인지 별마다 적고 지금 값을 함께 �
   expect(skillText(unit('aggron', 2, ['def']))).toContain(`방어의 200%/360%/1600%(${Math.round(3.6 * (unitDef('aggron').stats.def + VITAMIN_STATS.def))})`)
   expect(skillText(unit('nihilego', 2))).toContain('특수공격력의 170%/306%/551%(306)만큼 특수 피해')
   // 강화된 기술도 1성과 같은 문장이고 수치만 다르다.
-  expect(skillText(unit('palkia', 1))).toContain('특수공격력의 250%/450%/3200%(250)만큼')
-  expect(skillText(unit('palkia', 3)).replace('(3200)', '(250)')).toBe(skillText(unit('palkia', 1)))
+  expect(skillText(unit('palkia', 1))).toContain('특수공격력의 300%/450%/3200%(300)만큼')
+  expect(skillText(unit('palkia', 3)).replace('(3200)', '(300)')).toBe(skillText(unit('palkia', 1)))
   // 야생은 별이 오르지 않는다.
   expect(skillText(unit('pidgey', 1))).toContain('공격력의 240%(120)만큼')
   // 아이템과 시너지는 지금 값에만 들어간다.
@@ -569,7 +573,7 @@ test('번개펀치 동안 공격이 더 아프고 기력이 차지 않는다', (
   dst.hp = dst.maxHp = 1e5
   s.cast(src)
   s.attack(src, dst)
-  expect(damages(s, dst.id).some((d) => Math.abs(d - SKILLS.electivire.steps[0].onHit!.physical) < 0.01)).toBe(true)
+  expect(damages(s, dst.id).some((d) => Math.abs(d - SKILLS.electivire.steps[0].onHit!.physical * RARE) < 0.01)).toBe(true)
   expect(src.mana).toBe(0)
   wait(s, 5.1)
   s.attack(src, dst)
@@ -712,7 +716,7 @@ test('뛰어오르기 동안 피해를 받지 않고 내려오며 때린다', ()
   expect(lost(s, 0)).toBe(0)
   expect(lost(s, 1)).toBe(0)
   wait(s, 1.05)
-  expect(lost(s, 1)).toBeCloseTo(340)
+  expect(lost(s, 1)).toBeCloseTo(340 * RARE)
   expect(s.has(dst, 'stun')).toBe(true)
 })
 
@@ -835,7 +839,7 @@ test('뿌리박기는 나중에 다가온 적도 묶고 때린다', () => {
   s.useSkill(src, 1)
   dst.at = { r: 6, c: 0 }
   wait(s, 1.05)
-  expect(lost(s, 1)).toBeCloseTo(50)
+  expect(lost(s, 1)).toBeCloseTo(50 * RARE)
   expect(s.has(dst, 'root')).toBe(true)
   wait(s, 3.3)
   expect(s.has(dst, 'root')).toBe(false)
@@ -958,7 +962,7 @@ test('방어나 특수방어를 따르는 기술은 그 능력치만큼, 별마�
     for (const star of [1, 2] as const) {
       const steps = unitDef(id).skill.steps
       const rate = steps.reduce((n, x) => n + [x.physicalBy, x.healBy, x.shieldBy].reduce((m, by) => m + (by?.def ?? 0) + (by?.spDef ?? 0), 0) * (x.repeat?.times ?? 1), 0)
-      const gained = (power(id, star, 100) - power(id, star, 0)) / 100 / (star === 2 ? 1.8 : 1)
+      const gained = (power(id, star, 100) - power(id, star, 0)) / 100 / starScale(star, unitDef(id).cost)
       expect(gained, `${id} ${star}성`).toBeCloseTo(rate, 1)
     }
 })

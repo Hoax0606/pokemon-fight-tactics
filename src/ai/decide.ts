@@ -4,7 +4,7 @@ import { unitDef } from '../data/units'
 import { equip, isVitamin } from '../game/items'
 import type { Rng } from '../game/rng'
 import type { BoardPos, Command, ItemId, MatchState, Player, TypeId, Unit } from '../game/types'
-import { copies, freeSlot, samePos, upgradeTo } from '../game/units'
+import { freeSlot, samePos, upgradeTo } from '../game/units'
 import type { Personality } from './personalities'
 
 export interface PublicPlayer {
@@ -57,6 +57,7 @@ const choose = <T>(ranked: T[], rng: Rng): T | undefined =>
 
 function buy(me: Player, main: TypeId[], reserve: number, rng: Rng): Command | null {
   const room = freeSlot(me.units) !== null
+  const weakest = Math.min(...me.units.filter(onBoard).map((u) => power(u, main)))
   const offers = me.shop.flatMap((id, slot) => {
     if (!id) return []
     const def = unitDef(id)
@@ -65,8 +66,10 @@ function buy(me: Player, main: TypeId[], reserve: number, rng: Rng): Command | n
     if (def.cost > me.gold || (!room && !merges) || owned.some((u) => u.star === 3)) return []
     const short = me.units.length < me.level
     const fits = def.types.filter((t) => main.includes(t)).length
+    // 타입이 안 맞아도 보드의 가장 약한 유닛보다 세면 바꿀 만하다.
+    const better = strength(def.cost, 1) * (1 + 0.3 * fits) > weakest
     const score = (merges ? 100 : 0) + (owned.length ? 20 : 0) + fits * 10 + (short ? 5 : 0) + def.cost
-    const wanted = merges || short || ((owned.length > 0 || fits > 0) && me.gold - def.cost >= reserve)
+    const wanted = merges || short || ((owned.length > 0 || fits > 0 || better) && me.gold - def.cost >= reserve)
     return wanted ? [{ slot, score }] : []
   })
   const pick = choose(offers.sort((a, b) => b.score - a.score), rng)
@@ -81,8 +84,12 @@ function spend(me: Player, p: Personality, reserve: number, round: number): Comm
   return null
 }
 
+/** 1성 5코스트는 마릿수로 치는 것보다 이만큼 세다. 2성 2코스트와 2성 3코스트 사이다. */
+const RARE = 1.6
+const strength = (cost: number, star: number) => cost * CONFIG.starCopies[star - 1] * (cost === 5 && star === 1 ? RARE : 1)
+
 const power = (u: Unit, main: TypeId[]) =>
-  unitDef(u.defId).cost * copies(u) * (1 + 0.3 * unitDef(u.defId).types.filter((t) => main.includes(t)).length) +
+  strength(unitDef(u.defId).cost, u.star) * (1 + 0.3 * unitDef(u.defId).types.filter((t) => main.includes(t)).length) +
   u.items.length
 
 function sell(me: Player, main: TypeId[]): Command | null {

@@ -1,8 +1,10 @@
 import { expect, test } from 'vitest'
 import { Sim, simulate } from './battle/sim'
 import { randomTeam, team } from './battle/testkit'
-import { BattleLog } from './battleLog'
+import { BattleLog, shiftOf } from './battleLog'
+import { UNITS } from '../data/units'
 import { Rng } from './rng'
+import type { StartStats } from './types'
 
 const logOf = (events: Sim['events']) => {
   const log = new BattleLog()
@@ -144,4 +146,19 @@ test('전투가 끝날 때 상태창의 능력치는 살아 있는 유닛의 지
     for (const f of s.fighters.filter((x) => x.alive))
       for (const stat of ['atk', 'spAtk', 'def', 'spDef'] as const) expect(units.get(f.id)!.stats![stat], `${seed} ${f.defId} ${stat}`).toBeCloseTo(s.statOf(f, stat))
   }
+})
+
+test('능력치가 시작보다 올랐는지 내렸는지 알고, 싸우는 중에 받은 아이템은 오른 것으로 치지 않는다', () => {
+  const stats = { atk: 100, spAtk: 100, def: 40, spDef: 40, atkSpeed: 1 } as StartStats
+  const log = logOf([{ t: 0, k: 'spawn', id: 1, side: 'a', defId: UNITS[0].id, star: 1, at: { r: 0, c: 0 }, hp: 500, scale: 1, clone: false, items: [], stats }])
+  const u = log.units.get(1)!
+  const now = () => (['atk', 'spAtk', 'def', 'spDef', 'atkSpeed'] as const).map((k) => shiftOf(u, k))
+  expect(now()).toEqual([0, 0, 0, 0, 0])
+  log.add({ t: 5, k: 'stats', id: 1, now: { atk: 75, spAtk: 100, def: 70, spDef: 40, atkSpeed: 1.3 } })
+  expect(now()).toEqual([-1, 0, 1, 0, 1])
+  log.add({ t: 6, k: 'gear', id: 1, items: ['def'], hp: 500, maxHp: 500, stats: { ...stats, atk: 90, def: 90, atkSpeed: 1.3 } })
+  expect(now()).toEqual([-1, 0, 1, 0, 1])
+  // 기술이 풀리면 아이템까지 더한 새 바탕으로 돌아온다.
+  log.add({ t: 9, k: 'stats', id: 1, now: { atk: 120, spAtk: 100, def: 60, spDef: 40, atkSpeed: 1 } })
+  expect(now()).toEqual([0, 0, 0, 0, 0])
 })

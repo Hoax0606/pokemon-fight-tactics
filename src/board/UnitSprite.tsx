@@ -6,7 +6,7 @@ import { unitDef } from '../data/units'
 import type { ItemId, Star } from '../game/types'
 import { skillOf } from '../game/units'
 import { BENCH_STEP, BENCH_Z, sameSpot } from './coords'
-import { ART_SIZE, barArt, barScale, INK, itemAt, itemBoxes, LARGE, SMALL } from './healthBar'
+import { ART_SIZE, barArt, barScale, INK, itemAt, itemBoxes, LARGE, SMALL, type Spot, spread } from './healthBar'
 import { itemPixels } from './itemArt'
 import { EVOLVE, type Look, evolveLook } from './evolve'
 import { type UnitView, sizeOf } from './player'
@@ -49,6 +49,12 @@ function fitBars(gl: THREE.WebGLRenderer) {
   large.value = fit.large
   scale.value = fit.scale
 }
+/** 싸우는 유닛들의 체력바. 한 프레임에 한 번 서로 비킨다. */
+const spots: Spot[] = []
+let spaced = -1
+/** 머리에서 이보다 멀리 비키지 않는다(720p 의 px). */
+const MOST_PUSH = 34
+const up = new THREE.Vector3()
 /** 체력바의 세로줄 하나가 뜻하는 체력 */
 const HP_PER_LINE = 300
 
@@ -163,6 +169,7 @@ const barMaterial = (side: 'a' | 'b', star: Star, items: ItemId[]) =>
     uniforms: {
       uScreen: screen, uLarge: large, uScale: scale, uArt: { value: artOf(star, items) },
       uBench: { value: false }, uLift: { value: items.length ? 1 : 0 }, uTop: { value: new THREE.Vector2(itemBoxes(SMALL, star, 1)[0][1], itemBoxes(LARGE, star, 1)[0][1]) }, uHp: { value: 1 }, uShield: { value: 0 }, uMana: { value: 0 }, uMaxHp: { value: 1 },
+      uUp: { value: false }, uDown: { value: false },
     },
     vertexShader: `
       uniform vec2 uScreen;
@@ -179,7 +186,7 @@ const barMaterial = (side: 'a' | 'b', star: Star, items: ItemId[]) =>
       }`,
     fragmentShader: `
       varying vec2 vPx;
-      uniform bool uLarge, uBench;
+      uniform bool uLarge, uBench, uUp, uDown;
       uniform vec2 uTop;
       uniform sampler2D uArt;
       uniform float uHp, uShield, uMana, uMaxHp;
@@ -193,6 +200,14 @@ const barMaterial = (side: 'a' | 'b', star: Star, items: ItemId[]) =>
         if (c.a < 0.5) {
           float line = ${pick((s) => s.line)}, hp = ${pick((s) => s.hp)};
           vec2 size = vec2(${pick((s) => s.w)}, ${pick((s) => s.h)});
+          // 막대 오른쪽의 화살표. 위는 오른 능력치, 아래는 내린 능력치
+          float tall = ${pick((s) => s.arrow[1])}, side = abs(p.x - ${pick((s) => s.arrow[0])}), low = 2.0 * tall - p.y;
+          bool rises = uUp && p.y >= 0.0 && p.y < tall && side <= p.y, falls = uDown && low >= 0.0 && low < tall && side <= low;
+          if (rises || falls || (uUp && p.y >= -1.0 && p.y <= tall && side <= p.y + 1.0) || (uDown && low >= -1.0 && low <= tall && side <= low + 1.0)) {
+            gl_FragColor = vec4(rises ? ${rgb('#8dff7a')} : falls ? ${rgb('#ff7d6e')} : ${rgb(INK)}, 1.0);
+            #include <colorspace_fragment>
+            return;
+          }
           if (p.x < 0.0 || p.y < 0.0 || p.x >= size.x || p.y >= size.y) discard;
           c = vec4(${rgb(INK)}, 1.0);
           float wide = size.x - 2.0 * line;
@@ -279,6 +294,18 @@ export function UnitSprite({ view, now, selected = false, lit = false, onPointer
     [geometry, material, bars],
   )
 
+  const spot = useRef<Spot & { now: number }>(null)
+  const fighting = !!now
+  useEffect(() => {
+    if (!fighting) return
+    const mine = (spot.current = { x: NaN, y: 0, w: 0, h: 0, push: 0, now: 0 })
+    spots.push(mine)
+    return () => {
+      spots.splice(spots.indexOf(mine), 1)
+      spot.current = null
+    }
+  }, [fighting])
+
   const over = useRef<ItemId | null>(null)
   const tell = useRef(onItem)
   tell.current = onItem
@@ -345,6 +372,24 @@ export function UnitSprite({ view, now, selected = false, lit = false, onPointer
     )
     fitBars(gl)
     b.visible = view.alive && whole && (view.evolving ?? EVOLVE.burst) >= EVOLVE.burst
+    const mine = spot.current
+    if (mine) {
+      if (spaced !== gl.info.render.frame) {
+        spaced = gl.info.render.frame
+        spread(spots, MOST_PUSH * scale.value * (large.value ? 1.5 : 1))
+      }
+      const spec = large.value ? LARGE : SMALL
+      anchor.copy(b.position).add(g.position).applyMatrix4(camera.matrixWorldInverse)
+      /** 이 거리에서 화면 1px 의 크기 */
+      const px = (-2 * anchor.z) / (camera.projectionMatrix.elements[5] * screen.value.y)
+      const tall = items.length ? itemBoxes(spec, star, 1)[0][1] + spec.item : spec.h - spec.area[1]
+      mine.x = b.visible ? anchor.x / px : NaN
+      mine.y = anchor.y / px + (spec.rise + (items.length ? spec.lift : 0) - tall) * scale.value
+      mine.w = (spec.w - 2 * spec.area[0]) * scale.value
+      mine.h = (tall - spec.area[1]) * scale.value
+      mine.now += (mine.push - mine.now) * (calm.matches ? 1 : Math.min(1, dt * 10))
+      b.position.addScaledVector(up.setFromMatrixColumn(camera.matrixWorld, 1), mine.now * px)
+    }
     // 체력바는 화면 픽셀에 맞춰 그리므로 광선이 아니라 화면에서 잰다. 셰이더의 자리 계산과 같다.
     let held: ItemId | null = null
     // 다른 창이 덮고 있으면 마우스가 캔버스 위에 없다.
@@ -360,6 +405,8 @@ export function UnitSprite({ view, now, selected = false, lit = false, onPointer
     if (status) i.material = statusMaterial(status)
     const u = bars.uniforms
     u.uBench.value = !now && Math.abs(view.z) > BENCH_Z - BENCH_STEP / 2
+    u.uUp.value = !!view.up
+    u.uDown.value = !!view.down
     u.uMaxHp.value = view.maxHp
     u.uHp.value = view.hp / view.maxHp
     u.uShield.value = view.shield / view.maxHp

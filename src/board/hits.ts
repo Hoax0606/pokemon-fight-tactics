@@ -3,6 +3,8 @@ import type { BattleEvent, HpKind } from '../game/types'
 /** 유닛 위에 띄울 숫자 하나 */
 export interface HitNumber {
   id: number
+  kind: Exclude<HpKind, 'shield'>
+  amount: number
   text: string
   color: string
   crit: boolean
@@ -21,9 +23,48 @@ export function hitNumbers(events: BattleEvent[]): HitNumber[] {
     if (sum) [sum.amount, sum.crit] = [sum.amount + amount, sum.crit || e.crit]
     else sums.set(`${e.id} ${kind}`, { id: e.id, kind, amount, crit: e.crit })
   }
-  return [...sums.values()]
-    .filter((s) => Math.round(s.amount) > 0)
-    .map(({ id, kind, amount, crit }) => ({ id, text: `${kind === 'heal' ? '+' : ''}${Math.round(amount)}${crit ? '!' : ''}`, color: COLORS[kind], crit }))
+  return [...sums.values()].filter((s) => Math.round(s.amount) > 0).map((s) => ({ ...s, text: textOf(s), color: COLORS[s.kind] }))
+}
+
+const textOf = ({ kind, amount, crit }: Pick<HitNumber, 'kind' | 'amount' | 'crit'>) => `${kind === 'heal' ? '+' : ''}${Math.round(amount)}${crit ? '!' : ''}`
+
+/** 숫자가 떠 있는 시간(초)과, 떠 있는 숫자에 더하는 시간 */
+export const LIFE = 0.8
+const MERGE = 0.25
+/** 잇달아 맞아도 겹치지 않게 나누어 띄우는 자리(글자의 px). 체력바를 덮지 않게 위에서 시작한다. */
+export const LANES = [[13, 8], [-13, 11], [16, 17], [-16, 20]]
+
+/** 떠 있는 숫자 */
+export interface Floating extends HitNumber {
+  born: number
+  lane: number
+  /** 그린 글자의 번호. 그리는 쪽이 적는다. */
+  glyphs: number[]
+}
+
+/** 유닛마다 떠 있는 숫자를 안다. 잇달아 맞은 것은 더하고, 나머지는 빈 자리에 놓아 겹치지 않게 한다. */
+export class HitStack {
+  private readonly units = new Map<number, Floating[]>()
+
+  add(n: HitNumber, now: number): Floating {
+    const live = (this.units.get(n.id) ?? []).filter((f) => now - f.born < LIFE)
+    this.units.set(n.id, live)
+    const same = live.find((f) => f.kind === n.kind && now - f.born < MERGE)
+    if (same) {
+      same.amount += n.amount
+      same.crit ||= n.crit
+      same.text = textOf(same)
+      return same
+    }
+    const free = LANES.findIndex((_, lane) => !live.some((f) => f.lane === lane))
+    const made: Floating = { ...n, born: now, lane: free < 0 ? live.at(-LANES.length)!.lane : free, glyphs: [] }
+    live.push(made)
+    return made
+  }
+
+  clear(): void {
+    this.units.clear()
+  }
 }
 
 /** 5x7 도트 글자 */

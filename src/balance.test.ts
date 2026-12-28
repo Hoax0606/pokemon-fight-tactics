@@ -25,7 +25,7 @@ test.runIf(GAMES)('밸런스 표', { timeout: 600_000 }, () => {
     let s = playAiTurns(createMatch(seed, Array.from({ length: 8 }, (_, i) => NAMES[(i + seed) % NAMES.length])))
     expect(s.players.some((p) => p.human)).toBe(false)
     const last = new Map<number, Player>()
-    while (s.phase !== 'over' && s.round <= 60) {
+    while (s.phase !== 'over' && s.round <= 80) {
       for (const p of s.players) if (p.place === null) last.set(p.id, p)
       s = proceed(s)
       if (s.phase === 'battle' && roundKind(s.round) === 'pvp')

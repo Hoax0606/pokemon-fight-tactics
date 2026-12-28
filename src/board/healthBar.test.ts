@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { Star } from '../game/types'
-import { ART_SIZE, barArt, barBoxes, barScale, itemAt, itemBoxes, LARGE, SMALL } from './healthBar'
+import { ART_SIZE, barArt, barBoxes, barScale, itemAt, itemBoxes, LARGE, SMALL, spread } from './healthBar'
 
 const bounds = (spec: typeof SMALL, star: Star) => {
   const all = barBoxes(spec, star)
@@ -59,4 +59,20 @@ test('화면의 점이 어느 아이템 위인지 안다', () => {
           const [x, y, , h] = boxes[0]
           expect([at([x - 1, y + 2]), at([x + 2, y - 1]), at([x + 2, y + h + 1])]).toEqual([-1, -1, -1])
         }
+})
+
+test('겹친 체력바는 뒤에 선 쪽이 위로 비키고, 떨어진 것은 그대로다', () => {
+  const at = (x: number, y: number) => ({ x, y, w: 50, h: 15, push: 0 })
+  const [front, back, third, far] = [at(0, 0), at(20, 6), at(10, 12), at(200, 5)]
+  spread([third, far, back, front], 40)
+  expect([front, back, third, far].map((s) => s.push)).toEqual([0, 9, 18, 0])
+  // 얼굴에서 너무 멀어지지 않는다.
+  spread([third, far, back, front], 10)
+  expect([front, back, third, far].map((s) => s.push)).toEqual([0, 9, 10, 0])
+})
+
+test('소수점이 어긋나도 끝난다', { timeout: 2000 }, () => {
+  const spots = [[17.21892449612236, 1.4343738603363585], [12.429255132916612, -3.958563349919379]].map(([x, y]) => ({ x, y, w: 52, h: 15, push: 0 }))
+  spread(spots, 34)
+  expect(spots[1].push).toBeCloseTo(9.607)
 })

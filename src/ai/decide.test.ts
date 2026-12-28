@@ -106,3 +106,20 @@ test('벤치가 가득 차면 하나를 판다', () => {
   const me = play(make({ gold: 0, level: 1, shop: [null, null, null, null, null], units: [main, ...units] }))
   expect(me.units.length).toBe(CONFIG.benchSize)
 })
+
+test('타입이 안 맞아도 보드의 가장 약한 유닛보다 세면 산다', () => {
+  const who = PERSONALITIES[0]
+  const [a, b] = UNITS.filter((u) => u.cost === 1)
+  const five = UNITS.find((u) => u.cost === 5 && !u.types.some((t) => [...a.types, ...b.types, ...who.favorite].includes(t)))!
+  const on = (uid: number, col: number, defId: string, star: Unit['star']): Unit => ({ ...bench(uid, 0, defId, star), pos: { zone: 'board', row: 0, col } })
+  const buys = (star: Unit['star']) => play(make({ gold: 15, level: 2, shop: [null, five.id, null, null, null], units: [on(50, 0, a.id, star), on(51, 1, b.id, star)] }), who).units.some((u) => u.defId === five.id)
+  expect(buys(1)).toBe(true)
+  expect(buys(3)).toBe(false)
+})
+
+test('1성 5코스트를 2성 2코스트보다 세게 보고 보드에 올린다', () => {
+  const two = UNITS.find((u) => u.cost === 2 && u.types.length === 1)!
+  const five = UNITS.find((u) => u.cost === 5 && !u.types.some((t) => [...two.types, ...PERSONALITIES[0].favorite].includes(t)))!
+  const me = play(make({ gold: 0, level: 1, shop: [null, null, null, null, null], units: [{ ...bench(50, 0, two.id, 2), pos: { zone: 'board', row: 0, col: 3 } }, bench(51, 0, five.id)] }))
+  expect(me.units.find((u) => u.defId === five.id)!.pos.zone).toBe('board')
+})

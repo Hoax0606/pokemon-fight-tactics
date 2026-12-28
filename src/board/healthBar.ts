@@ -20,7 +20,9 @@ interface Spec {
   lift: number
   /** 왼쪽 마개. 오른쪽은 뒤집어 쓴다. */
   caps: Record<Star, Box[]>
-  /** 마개와 아이템까지 모두 들어가는 칸 */
+  /** 능력치가 바뀐 화살표의 가운데 줄과 높이. 막대 오른쪽에 붙는다. */
+  arrow: [x: number, h: number]
+  /** 마개와 아이템, 화살표까지 모두 들어가는 칸 */
   area: Box
 }
 
@@ -28,12 +30,14 @@ interface Spec {
 export const SMALL: Spec = {
   w: 42, h: 9, line: 1, hp: 4, shine: 1, mana: 2, rise: 15, item: 14, lift: 11,
   caps: { 1: [[-3, 0, 4, 9]], 2: [[-4, -2, 5, 13]], 3: [[-4, -1, 5, 11], [-5, -3, 7, 4], [-5, 8, 7, 4]] },
-  area: [-5, -3, 52, 29],
+  arrow: [52, 4],
+  area: [-5, -3, 62, 29],
 }
 export const LARGE: Spec = {
   w: 63, h: 14, line: 2, hp: 6, shine: 2, mana: 3, rise: 22, item: 21, lift: 17,
   caps: { 1: [[-4, 0, 6, 14]], 2: [[-5, -3, 7, 20]], 3: [[-6, -2, 8, 18], [-8, -5, 11, 7], [-8, 12, 11, 7]] },
-  area: [-8, -5, 79, 45],
+  arrow: [78, 6],
+  area: [-8, -5, 93, 45],
 }
 /** 큰 그림은 작은 그림 아래에 붙인다. */
 export const ART_SIZE = [LARGE.area[2], SMALL.area[3] + LARGE.area[3]] as const
@@ -79,6 +83,36 @@ export function itemBoxes({ w, h, item, caps }: Spec, star: Star, n: number): Bo
   const top = Math.max(h, ...caps[star].map(([, y, , tall]) => y + tall))
   const first = Math.floor((w - (n * (item - 1) + 1)) / 2)
   return Array.from({ length: n }, (_, i) => [first + i * (item - 1), top, item, item])
+}
+
+/** 화면에 놓인 체력바 하나(px). x 는 가운데, y 는 아랫변이고 위로 갈수록 커진다. 보이지 않으면 x 가 NaN 이다. */
+export interface Spot {
+  x: number
+  y: number
+  w: number
+  h: number
+  /** 겹치지 않으려고 위로 비킬 거리 */
+  push: number
+}
+
+/** 겹친 체력바는 뒤에 선 쪽을 위로 비킨다. most 보다 멀리는 가지 않는다. */
+export function spread(spots: Spot[], most: number): void {
+  // 이미 비킨 쪽을 조금 더 뒤로 쳐서, 나란할 때 둘이 번갈아 비키지 않게 한다.
+  spots.sort((a, b) => a.y + a.push / 2 - (b.y + b.push / 2))
+  for (let i = 0; i < spots.length; i++) {
+    const s = spots[i]
+    s.push = 0
+    for (let j = 0; j < i; j++) {
+      const o = spots[j]
+      // 넣을 값과 견준다. 더한 자리끼리 견주면 소수점이 어긋나 끝나지 않는다.
+      const over = o.y + o.push + o.h - s.y
+      if (Math.abs(s.x - o.x) < (s.w + o.w) / 2 && s.push < over && s.y + s.push + s.h > o.y + o.push) {
+        s.push = over
+        j = -1
+      }
+    }
+    s.push = Math.min(s.push, most)
+  }
 }
 
 /** 체력바가 붙는 점에서 오른쪽으로 dx, 아래로 dy 떨어진 곳(화면 px)에 있는 아이템의 번호. 없으면 -1 */

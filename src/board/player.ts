@@ -1,8 +1,8 @@
 import { CONFIG } from '../data/config'
 import { EFFECT } from '../data/synergies'
 import { unitDef } from '../data/units'
-import { BattleLog } from '../game/battleLog'
-import type { BattleEvent, ItemId, Side, Star, Status, UnitDef } from '../game/types'
+import { BattleLog, shiftOf } from '../game/battleLog'
+import type { BattleEvent, ItemId, ModStat, Side, Star, Status, UnitDef } from '../game/types'
 import { type Point, hexToWorld } from './coords'
 import { Entering, type EntranceKind, type Stage } from './entrance'
 import { ONCE, dirOf } from './sheets'
@@ -24,6 +24,9 @@ export interface UnitView extends Point {
   statuses: Set<Status>
   /** 쓰러질 피해를 버텨서 무적인가. 뛰어올라 무적인 것과 달리 땅에 서 있다. */
   braced?: boolean
+  /** 오른 능력치, 내린 능력치가 있는가 */
+  up?: boolean
+  down?: boolean
   anim: Anim
   /** 비행 시너지로 적 뒤까지 날아가는 중인가 */
   flying?: boolean
@@ -40,6 +43,7 @@ export interface UnitView extends Point {
   /** 별이 올라 진화하기 시작한 뒤로 지난 초. 진화하는 중에만 있다. */
   evolving?: number
 }
+const MODS: ModStat[] = ['atk', 'spAtk', 'def', 'spDef', 'atkSpeed']
 /** 볼 없이 서 있는 모습 */
 export const STANDING = { out: 1, ballSize: 0, ballY: 0, ballOpen: false }
 
@@ -277,6 +281,11 @@ export class BattlePlayer {
     if (!('id' in e)) return
     const v = this.views.get(e.id)
     if (!v) return
+    if (e.k === 'stats' || e.k === 'gear') {
+      const unit = this.log.units.get(e.id)!
+      v.up = MODS.some((k) => shiftOf(unit, k) > 0)
+      v.down = MODS.some((k) => shiftOf(unit, k) < 0)
+    }
     switch (e.k) {
       case 'move':
         this.bodies.get(e.id)!.foe = null

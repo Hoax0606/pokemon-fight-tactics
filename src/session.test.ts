@@ -14,7 +14,7 @@ function playOut(seed: number) {
   const names = EIGHT.map((_, i) => EIGHT[(i + seed) % 8])
   let s = playAiTurns(createMatch(seed, names))
   let seconds = 0
-  while (s.phase !== 'over' && s.round <= 60) {
+  while (s.phase !== 'over' && s.round <= 80) {
     if (s.phase === 'prep' && roundKind(s.round) !== 'item') seconds += prepSeconds(s.round)
     if (s.phase === 'prep' && s.round > 3)
       for (const p of s.players)

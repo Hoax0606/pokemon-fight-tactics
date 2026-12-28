@@ -15,6 +15,9 @@ await step('뒤 유닛', async () => {
   await shot(p, 'regress-units')
 })
 const inStage = () => p.evaluate(() => { const r = document.querySelector('.info').getBoundingClientRect(), s = document.querySelector('.stage').getBoundingClientRect(); return r.height > 0 && r.top >= s.top && r.bottom <= s.bottom && r.left >= 0 && r.right <= innerWidth })
+await load(`s=>{(${team})(s);s.players[0].items=Array.from({length:20},()=>'hp')}`)
+await step('가방', async () => { ok('아이템 스무 개가 굴리지 않고 다 보임', await p.locator('.items ul').evaluate((e) => e.children.length === 20 && e.scrollHeight <= e.clientHeight + 1)) })
+await load(team)
 await step('툴팁', async () => {
   await p.keyboard.press('Escape'); await p.mouse.move(640, 80); await p.waitForTimeout(150)
   await p.mouse.move(622, 300); await p.waitForTimeout(150)

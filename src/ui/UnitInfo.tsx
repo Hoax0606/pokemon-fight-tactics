@@ -3,7 +3,7 @@ import { Fragment, useContext, useEffect, useState } from 'react'
 import { itemName } from '../data/items'
 import { SYNERGIES } from '../data/synergies'
 import { UNITS, unitDef } from '../data/units'
-import type { BattleLog, LogUnit } from '../game/battleLog'
+import { type BattleLog, type LogUnit, shiftOf } from '../game/battleLog'
 import { skillText } from '../game/skillText'
 import type { ItemId, StartStats, TypeId, Unit } from '../game/types'
 import { sellPrice, unitStats } from '../game/units'
@@ -169,17 +169,21 @@ export function UnitInfo({ unit, fighter, log, onSell, onClose, foe = false, sta
       <Gauge name="체력" now={fighter?.hp ?? full} max={full} extra={fighter?.shield} />
       <Gauge name="기력" now={fighter?.mana ?? s.manaStart} max={s.manaMax} />
       <dl>
-        {stats.map(([icon, name, value, title]) => (
+        {stats.map(([icon, name, value, title]) => {
+          const shift = !fighter || icon === 'range' || icon === 'crit' ? 0 : shiftOf(fighter, icon === 'spd' ? 'atkSpeed' : icon)
+          return (
           <div key={name} className="stat" tabIndex={0}>
             <dt>
               <StatIcon name={icon} /> {name}
             </dt>
-            <dd>
+            <dd data-shift={shift}>
+              {shift !== 0 && <i role="img" aria-label={shift > 0 ? '오름' : '내림'}>{shift > 0 ? '▲' : '▼'}</i>}
               {value}
               <span className="tip">{title}</span>
             </dd>
           </div>
-        ))}
+          )
+        })}
       </dl>
       <div className="detail" role="status">
         {typeof shown === 'string' ? (

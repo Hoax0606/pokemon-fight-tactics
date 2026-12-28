@@ -1,7 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useImperativeHandle, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { CELL, GLYPHS, type HitNumber, glyphArt } from './hits'
+import { CELL, GLYPHS, type HitNumber, HitStack, LANES, LIFE, glyphArt } from './hits'
 import type { UnitView } from './player'
 import { calm } from './UnitSprite'
 
@@ -12,9 +12,6 @@ export interface HitNumbersApi {
 
 /** 한꺼번에 떠 있을 수 있는 글자 수. 넘으면 오래된 것부터 지운다. */
 const MAX = 256
-const LIFE = 0.8
-/** 잇달아 맞아도 겹치지 않게 번갈아 띄우는 자리(글자의 px). 체력바를 덮지 않게 위에서 시작한다. */
-const LANES = [[13, 8], [-13, 11], [16, 17], [-16, 20]]
 /** 아이템을 든 유닛은 체력바가 올라가므로 숫자도 그만큼 위에서 시작한다(글자의 px). */
 const GEAR_LIFT = 7
 const drawing = new THREE.Vector2()
@@ -24,7 +21,8 @@ const color = new THREE.Color()
 export function HitNumbers({ ref }: { ref: React.Ref<HitNumbersApi> }) {
   const clock = useRef(0)
   const head = useRef(0)
-  const lane = useRef(0)
+  const stack = useRef<HitStack>(null)
+  stack.current ??= new HitStack()
   const { geometry, material, attrs } = useMemo(() => {
     const geometry = new THREE.InstancedBufferGeometry()
     const quad = new THREE.PlaneGeometry(1, 1)
@@ -93,10 +91,15 @@ export function HitNumbers({ ref }: { ref: React.Ref<HitNumbersApi> }) {
   useImperativeHandle(ref, () => ({
     show(numbers, views) {
       if (!numbers.length) return
-      for (const { id, text, color: hex, crit } of numbers) {
-        const v = views.get(id)
+      for (const number of numbers) {
+        const v = views.get(number.id)
         if (!v) continue
-        const [x, low] = LANES[lane.current++ % LANES.length]
+        const shown = stack.current!.add(number, clock.current)
+        const { text, color: hex, crit, born, lane, glyphs } = shown
+        // 더한 숫자는 앞서 띄운 글자를 지우고 그 자리에 다시 쓴다.
+        for (const n of glyphs) attrs.aBorn.setX(n, -LIFE)
+        glyphs.length = 0
+        const [x, low] = LANES[lane]
         const y = low + (v.items.length ? GEAR_LIFT : 0)
         color.set(hex)
         // 글자 사이는 테두리를 한 줄 겹친다.
@@ -104,15 +107,17 @@ export function HitNumbers({ ref }: { ref: React.Ref<HitNumbersApi> }) {
         for (let i = 0; i < text.length; i++) {
           const n = head.current
           head.current = (n + 1) % MAX
+          glyphs.push(n)
           attrs.aAt.setXYZ(n, v.x, 0.55, v.z)
           attrs.aColor.setXYZ(n, color.r, color.g, color.b)
           attrs.aGlyph.setXYZW(n, x + (i - text.length / 2) * step, y, GLYPHS.indexOf(text[i]), crit ? 1 : 0)
-          attrs.aBorn.setX(n, clock.current)
+          attrs.aBorn.setX(n, born)
         }
       }
       for (const a of Object.values(attrs)) a.needsUpdate = true
     },
     clear() {
+      stack.current!.clear()
       attrs.aBorn.array.fill(-LIFE)
       attrs.aBorn.needsUpdate = true
     },
