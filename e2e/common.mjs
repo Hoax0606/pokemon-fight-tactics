@@ -20,6 +20,9 @@ export async function open({ headless = true, args = ['--use-angle=metal', '--en
   return { b, p, errs }
 }
 
+/** 저장한 판을 고칠 때 앞에 붙인다. 싸우는 중이었어도 준비 단계에서 시작하게 한다. */
+export const PREP = `s.phase='prep';s.fights=[];delete s.paid;delete s.drops;`
+
 export const shot = (p, name) => p.screenshot({ path: new URL(`./out/${name}.png`, import.meta.url).pathname.replaceAll('%20', ' ') })
 
 /** 결과를 한 줄씩 찍고, 하나라도 틀리면 실패로 끝낸다. */

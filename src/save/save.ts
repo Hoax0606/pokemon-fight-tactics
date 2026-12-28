@@ -1,7 +1,8 @@
 import { CONFIG } from '../data/config'
 import { type TrainerId, checkTrainer } from '../data/trainers'
-import { UNITS } from '../data/units'
-import type { MatchState } from '../game/types'
+import { UNITS, unitDef } from '../data/units'
+import { reviveFight } from '../game/match'
+import type { Fight, MatchState } from '../game/types'
 import { type Keys, loadKeys } from '../ui/keys'
 
 export interface Settings {
@@ -17,7 +18,8 @@ type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
 const MATCH = 'pft:match'
 const SETTINGS = 'pft:settings'
-const VERSION = 1
+/** 1 은 준비 단계만 저장하던 형식이다. 그대로 읽을 수 있다. */
+const VERSIONS = [1, 2]
 
 /** localStorage는 접근만 해도 예외가 날 수 있어 모든 사용을 이 함수로 감싼다. */
 function guard<T>(fallback: T, use: () => T): T {
@@ -29,19 +31,28 @@ function guard<T>(fallback: T, use: () => T): T {
 }
 
 export function saveMatch(s: MatchState, store?: Store): boolean {
-  if (s.phase !== 'prep') return false
+  if (s.phase === 'over') return false
   return guard(false, () => {
-    ;(store ?? localStorage).setItem(MATCH, JSON.stringify(s))
+    // 전투의 결과는 크고, 씨앗으로 똑같이 다시 계산할 수 있어 저장하지 않는다.
+    const fights = s.fights.map(({ a, b, ghost, seed, teams, gifts }) => ({ a, b, ghost, seed, teams, gifts }))
+    ;(store ?? localStorage).setItem(MATCH, JSON.stringify({ ...s, fights }))
     return true
   })
 }
+
+const isFight = ({ a, b, seed, teams, gifts }: Fight): boolean =>
+  [a, b ?? 0].every((id) => Number.isInteger(id) && id >= 0 && id < 8) &&
+  Number.isInteger(seed) &&
+  gifts.every((g) => Number.isInteger(g.t) && Number.isInteger(g.uid) && Array.isArray(g.items)) &&
+  // 야생 포켓몬까지 있으므로 정의를 직접 찾아본다. 없으면 예외가 난다.
+  [teams.a, teams.b].every((team) => team.every((u) => !!unitDef(u.defId) && !!u.pos && Array.isArray(u.items)))
 
 /** 저장 형식이 바뀌었거나 유닛 목록이 달라진 판을 걸러낸다. */
 function isMatch(s: MatchState): boolean {
   const known = new Set(UNITS.map((u) => u.id))
   return (
-    s.version === VERSION &&
-    s.phase === 'prep' &&
+    VERSIONS.includes(s.version) &&
+    (s.phase === 'prep' || (s.phase === 'battle' && s.fights.some((f) => f.a === 0) && s.fights.every(isFight))) &&
     [s.rng, s.nextUid, s.round].every(Number.isInteger) &&
     s.players.length === 8 &&
     s.players.every(
@@ -55,6 +66,7 @@ function isMatch(s: MatchState): boolean {
         p.shop.every((id) => id === null || known.has(id)) &&
         (p.orbs ?? []).every((o) => o.units.every((id) => known.has(id)) && Array.isArray(o.items) && Number.isFinite(o.gold) && Number.isInteger(o.at.r) && Number.isInteger(o.at.c)),
     ) &&
+    (s.drops ?? []).every((d) => Number.isInteger(d.from)) &&
     (s.loot?.length !== 0) &&
     (s.loot ?? []).every((round) => round.every((o) => ['item', 'grey', 'blue', 'gold'].includes(o))) &&
     Object.keys(s.pool).length === known.size &&
@@ -67,12 +79,35 @@ export function loadMatch(store?: Store): MatchState | 'none' | 'broken' {
   if (raw === null) return 'none'
   return guard<MatchState | 'broken'>('broken', () => {
     const s = JSON.parse(raw) as MatchState
-    return isMatch(s) ? s : 'broken'
+    if (!isMatch(s)) return 'broken'
+    if (s.phase === 'prep') return s
+    return {
+      ...s,
+      fights: s.fights.map((f) => reviveFight(f, s.players[f.a].human)),
+      // JSON 에는 Infinity 가 없어 아직 떨어지지 않은 구체의 때가 null 로 남는다.
+      players: s.players.map((p) => (p.orbs ? { ...p, orbs: p.orbs.map((o) => (o.t === null ? { ...o, t: Infinity } : o)) } : p)),
+    }
   })
 }
 
 export function clearMatch(store?: Store): void {
   guard(undefined, () => (store ?? localStorage).removeItem(MATCH))
+}
+
+const CLOCK = 'pft:clock'
+/** 내 전투를 어디까지 봤는지. tick 은 전투 시계, at 은 그때의 시각(ms) */
+export interface Clock {
+  tick: number
+  at: number
+}
+/** 판과 따로 두어 1초마다 적어도 가볍다. */
+export function saveClock(seed: number, { tick, at }: Clock, store?: Store): void {
+  guard(undefined, () => (store ?? localStorage).setItem(CLOCK, JSON.stringify({ seed, tick, at })))
+}
+/** 다른 전투의 기록이거나 없으면 null */
+export function loadClock(seed: number, store?: Store): Clock | null {
+  const c = guard<(Clock & { seed: number }) | null>(null, () => JSON.parse((store ?? localStorage).getItem(CLOCK) ?? 'null'))
+  return c?.seed === seed && Number.isFinite(c.tick) && Number.isFinite(c.at) ? { tick: c.tick, at: c.at } : null
 }
 
 /** 미리 짜 둔 팀 셋. active 는 상점에서 표시할 팀이다. */

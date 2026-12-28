@@ -296,7 +296,7 @@ export interface Fight {
 }
 
 export interface MatchState {
-  version: 1
+  version: 1 | 2
   rng: number
   nextUid: number
   round: number

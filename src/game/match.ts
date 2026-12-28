@@ -27,7 +27,7 @@ export function createMatch(seed: number, aiNames: string[]): MatchState {
       items: [], shop: rolled.shop, locked: false, met: [], place: null,
     }
   })
-  return { version: 1, rng: rng.seed, nextUid: names.length + 1, round: 1, phase: 'prep', players, pool, fights: [] }
+  return { version: 2, rng: rng.seed, nextUid: names.length + 1, round: 1, phase: 'prep', players, pool, fights: [] }
 }
 
 /** 플레이어의 명령을 처리한다. 입력 상태는 바꾸지 않는다. */
@@ -175,6 +175,9 @@ function fightOf({ a, b, ghost }: Pair, seed: number, teams: Fight['teams'], rec
     },
   }
 }
+
+/** 저장했던 전투를 되살린다. */
+export const reviveFight = (f: Fight, human: boolean): Fight => fightOf(f, f.seed, f.teams, human, f.gifts)
 
 /** 기록하지 않은 전투를 같은 씨앗으로 다시 계산해 사건까지 얻는다. */
 export const replay = ({ teams, seed, gifts }: Fight): Fight['result'] => simulate({ units: teams.a }, { units: teams.b }, seed, true, gifts)

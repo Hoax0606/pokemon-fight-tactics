@@ -1,8 +1,8 @@
 // 직접 해 보고 정한 화면: 야생 미리 보기, 상점 설명, 아이템 끌기와 제거기, 아이템 고르기, 레벨 업, 관전, 연장전
-import { menu, ok, open, reconnect, shot } from './common.mjs'
+import { PREP, menu, ok, open, reconnect, shot } from './common.mjs'
 const { b, p, errs } = await open()
 const save = () => p.evaluate(() => JSON.parse(localStorage['pft:match']))
-const load = async (f) => { await p.evaluate(`{const s=JSON.parse(localStorage['pft:match']);(${f})(s);localStorage['pft:match']=JSON.stringify(s)}`); await p.reload(); await reconnect(p); await p.waitForSelector('canvas'); await p.waitForTimeout(800) }
+const load = async (f) => { await p.evaluate(`{const s=JSON.parse(localStorage['pft:match']);${PREP}(${f})(s);localStorage['pft:match']=JSON.stringify(s)}`); await p.reload(); await reconnect(p); await p.waitForSelector('canvas'); await p.waitForTimeout(800) }
 const step = async (n, f) => { try { await f() } catch (e) { ok(`${n}: ${e.message.split('\n')[0].slice(0, 120)}`, false) } }
 const HEAD = `const me=s.players[0];s.nextUid=5000;const ids=Object.keys(s.pool);const u=(uid,d,star,pos,items=[])=>({uid,defId:ids[d],star,items,pos});const B=(row,col)=>({zone:'board',row,col});const S=(slot)=>({zone:'bench',slot});`
 await menu(p, 'AI 대전'); await p.waitForSelector('canvas'); await p.waitForTimeout(800)

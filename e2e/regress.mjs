@@ -1,8 +1,8 @@
 // 검수에서 찾은 문제가 다시 생기지 않는지 본다.
-import { menu, ok, open, reconnect, shot, still } from './common.mjs'
+import { PREP, menu, ok, open, reconnect, shot, still } from './common.mjs'
 const { b, p, errs } = await open()
 const save = () => p.evaluate(() => JSON.parse(localStorage['pft:match']))
-const load = async (f) => { await p.evaluate(`{const s=JSON.parse(localStorage['pft:match']);(${f})(s);localStorage['pft:match']=JSON.stringify(s)}`); await p.reload(); await reconnect(p); await p.waitForSelector('canvas'); await p.waitForTimeout(700) }
+const load = async (f) => { await p.evaluate(`{const s=JSON.parse(localStorage['pft:match']);${PREP}(${f})(s);localStorage['pft:match']=JSON.stringify(s)}`); await p.reload(); await reconnect(p); await p.waitForSelector('canvas'); await p.waitForTimeout(700) }
 const team = `s=>{const me=s.players[0];s.round=4;me.level=9;me.gold=50;me.items=['hp'];s.nextUid=5000;const ids=Object.keys(s.pool);const u=(uid,d,row,col,items=[])=>({uid,defId:ids[d],star:1,items,pos:{zone:'board',row,col}});me.units=[u(900,0,0,3,['hp+atk','def+def','mana']),u(901,2,1,2),u(902,4,1,3)];for(const q of s.players.slice(1))q.units=[0,1].map(i=>({...u(1000+q.id*9+i,2,0,2+i),star:2}))}`
 const step = async (n, f) => { try { await f() } catch (e) { ok(`${n}: ${e.message.split('\n')[0].slice(0, 90)}`, false) } }
 await menu(p, 'AI 대전'); await p.waitForSelector('canvas'); await p.waitForTimeout(400)

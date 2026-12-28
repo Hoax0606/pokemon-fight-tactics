@@ -38,7 +38,7 @@ export function SettingsDialog({ settings, saveFailed, onChange, onClose, onQuit
       {settings.shortcuts && <KeySettings keys={settings.keys} onChange={(keys) => onChange({ ...settings, keys })} />}
       {onQuit && (
         <div className="leave-match">
-          <p>{saveFailed ? '브라우저가 저장을 막아, 튕기면 이 판에 다시 접속할 수 없습니다.' : '튕기거나 창을 닫아도, 다시 접속하면 이번 라운드 준비 단계로 돌아옵니다.'}</p>
+          <p>{saveFailed ? '브라우저가 저장을 막아, 튕기면 이 판에 다시 접속할 수 없습니다.' : '튕기거나 창을 닫아도, 다시 접속하면 하던 판으로 돌아옵니다.'}</p>
           <button onClick={() => confirm('기권하면 이 판은 끝나고 되돌릴 수 없습니다. 기권할까요?') && onQuit()}>기권하고 나가기</button>
         </div>
       )}

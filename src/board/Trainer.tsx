@@ -12,9 +12,11 @@ const DOT = 0.0494
 const plane = new THREE.PlaneGeometry(TRAINER_W * DOT, TRAINER_H * DOT).translate(0, (TRAINER_H * DOT) / 2, 0)
 const shadow = new THREE.CircleGeometry(0.32, 24).rotateX(-Math.PI / 2)
 const shadowMaterial = new THREE.MeshBasicMaterial({ color: '#16301f', transparent: true, opacity: 0.35, depthWrite: false })
-/** 걸음 하나의 시간(초). 한 발, 서기, 다른 발, 서기 */
-const STEP = 0.11
+/** 그림 한 장으로 가는 거리. 한 발, 서기, 다른 발, 서기 */
+const STEP = 0.42
 const GAIT = [0, 1, 2, 1]
+/** 서 있을 때 숨 한 번의 시간(초). 내쉬는 동안 도트 한 줄만큼 낮아진다. */
+const BREATH = 1.7
 
 const loader = new THREE.TextureLoader()
 
@@ -36,7 +38,8 @@ export function Trainer({ look, home, onMove, ref }: { look: TrainerId; home: Po
   const root = useRef<THREE.Group>(null)
   const body = useRef<THREE.Mesh>(null)
   const at = useRef(standAt(home))
-  const gait = useRef(0)
+  /** 둘이 똑같이 숨 쉬지 않게 선 곳마다 다르게 시작한다. */
+  const breath = useRef(home.x > 0 ? BREATH * 0.6 : 0)
   const pain = useRef(0)
   const shown = useRef({ x: NaN, y: NaN })
   const material = useMemo(() => {
@@ -71,8 +74,9 @@ export function Trainer({ look, home, onMove, ref }: { look: TrainerId; home: Po
     if (!g || !m) return
     // 움직임을 줄인 화면에서는 걷지 않고 바로 옮긴다.
     walk(s, calm.matches ? 100 : Math.min(dt, 0.1))
-    gait.current = s.walking ? gait.current + dt : 0
-    const pose = s.walking ? GAIT[Math.floor(gait.current / STEP) % 4] : 1
+    const pose = s.walking ? GAIT[Math.floor(s.gone / STEP) % 4] : 1
+    breath.current = (breath.current + dt) % BREATH
+    m.scale.y = !calm.matches && !s.walking && breath.current > BREATH * 0.55 ? 1 - 1 / TRAINER_H : 1
     const row = s.facing === 0 ? 0 : s.facing === 2 ? 3 : s.left ? 1 : 2
     material.map!.offset.set(pose / POSES, 1 - (row + 1) / FACINGS)
     pain.current = Math.max(0, pain.current - dt)

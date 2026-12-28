@@ -82,7 +82,7 @@ export function useMatch() {
     setTimeout(() => dispatch({ t: 'begin', ready: { from: match, view: next } }), 20)
   }
   useEffect(() => {
-    if (match?.phase === 'prep' && match.players[HUMAN].place === null) setSaveFailed(!saveMatch(match))
+    if (match && match.phase !== 'over' && match.players[HUMAN].place === null) setSaveFailed(!saveMatch(match))
   }, [match])
   // 탈락하면 내 판은 끝난 것이다. 관전하다가 새로고침하면 메인 화면으로 간다.
   // 그때 한 번만 지운다. 관전하는 동안 다른 탭에서 시작한 판을 지우지 않게 한다.

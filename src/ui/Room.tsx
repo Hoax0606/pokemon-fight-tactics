@@ -4,6 +4,8 @@ import type { TrainerId } from '../data/trainers'
 import { type Friend, FRIENDS, MARK, STATE } from './Friends'
 import { LobbyDialog } from './LobbyDialog'
 import { LobbyIcon } from './LobbyIcon'
+import { Planner } from './Planner'
+import type { Plans } from '../save/save'
 import { Face, Portrait, playerName } from './Profile'
 
 /** 나 말고 들어올 수 있는 자리 */
@@ -12,6 +14,8 @@ const SEATS = 7
 interface Props {
   user: AccountView
   trainer: TrainerId
+  plans: Plans
+  plan: (p: Plans) => void
   onStart: () => void
   /** 로비를 닫고 메인 화면으로 */
   onClose: () => void
@@ -19,8 +23,9 @@ interface Props {
 }
 
 /** 판을 시작하기 전에 모이는 로비. 가운데가 나이고 둘레가 초대할 자리다. */
-export function Room({ user, trainer, onStart, onClose, friends = FRIENDS }: Props) {
+export function Room({ user, trainer, plans, plan, onStart, onClose, friends = FRIENDS }: Props) {
   const [inviting, setInviting] = useState(false)
+  const [planning, setPlanning] = useState(false)
   return (
     <div className="room">
       <ul>
@@ -46,7 +51,11 @@ export function Room({ user, trainer, onStart, onClose, friends = FRIENDS }: Pro
         <button className="start-match" onClick={onStart} autoFocus>
           게임 시작
         </button>
+        <button className="plan-team-open" onClick={() => setPlanning(true)}>
+          팀 짜기
+        </button>
       </nav>
+      {planning && <Planner plans={plans} onChange={plan} onClose={() => setPlanning(false)} />}
       {/* 온라인 서버가 생기기 전까지는 초대를 보낼 수 없다. */}
       {inviting && (
         <LobbyDialog title="친구 초대" className="invite" onClose={() => setInviting(false)}>

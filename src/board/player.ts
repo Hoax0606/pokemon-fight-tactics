@@ -187,6 +187,18 @@ export class BattlePlayer {
     return this
   }
 
+  /** 튕겼다 돌아왔다. tick 까지 본 뒤로 seconds 초가 흐른 모습으로 간다. 그사이 승부가 났으면 결과부터 보여 준다. */
+  resume(tick: number, seconds: number): this {
+    this.seek(tick).pass(seconds)
+    return this
+  }
+
+  /** 화면을 못 본 seconds 초를 한 번에 흘려보낸다. 승부가 나면 거기서 멈춘다. */
+  pass(seconds: number): void {
+    for (let left = seconds; left > 0 && !this.over; left -= MAX_STEP) this.step(Math.min(MAX_STEP, left), 1)
+    this.ahead = this.next
+  }
+
   private play(v: UnitView, anim: Anim): void {
     v.anim = anim
     v.animFrom = this.tick

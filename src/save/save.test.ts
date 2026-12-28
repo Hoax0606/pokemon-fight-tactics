@@ -1,9 +1,10 @@
 import { expect, test } from 'vitest'
 import { UNITS } from '../data/units'
+import { apply } from '../game/match'
 import type { MatchState } from '../game/types'
 import { proceed, startMatch } from '../session'
 import { DEFAULT_KEYS } from '../ui/keys'
-import { clearMatch, loadMatch, loadPlans, loadSettings, saveMatch, savePlans, saveSettings } from './save'
+import { clearMatch, loadClock, loadMatch, loadPlans, loadSettings, saveClock, saveMatch, savePlans, saveSettings } from './save'
 
 const memory = (init: Record<string, string> = {}) => {
   const data = new Map(Object.entries(init))
@@ -29,10 +30,55 @@ test('저장한 판을 불러와 똑같이 이어서 한다', () => {
   expect(loadMatch(store)).toBe('none')
 })
 
-test('준비 단계만 저장한다', () => {
+test('싸우는 중에 저장한 판도 같은 전투로 이어진다', () => {
   const store = memory()
-  expect(saveMatch(proceed(startMatch(7)), store)).toBe(false)
+  let s = proceed(startMatch(7))
+  // 야생과의 전투와, 사람끼리의 첫 전투
+  for (const round of [1, 4]) {
+    while (s.round < round || s.phase !== 'battle') s = proceed(s)
+    expect(saveMatch(s, store)).toBe(true)
+    const loaded = loadMatch(store) as MatchState
+    expect(loaded.phase).toBe('battle')
+    expect(loaded.players).toEqual(s.players)
+    expect(loaded.fights.map((f) => f.result)).toEqual(s.fights.map((f) => f.result))
+    expect(proceed(loaded)).toEqual(proceed(s))
+  }
+})
+
+test('싸우는 중에 준 아이템도 저장된다', () => {
+  const store = memory()
+  let s = proceed(startMatch(7))
+  s = { ...s, players: s.players.map((p, i) => (i ? p : { ...p, items: ['atk'] })) }
+  const given = apply(s, 0, { t: 'equip', item: 0, uid: s.players[0].units[0].uid, at: 30 })
+  if (!given.ok) throw new Error(given.reason)
+  saveMatch(given.state, store)
+  const loaded = loadMatch(store) as MatchState
+  expect(loaded.fights[0].gifts).toHaveLength(1)
+  expect(loaded.fights[0].result).toEqual(given.state.fights[0].result)
+})
+
+test('끝난 판은 저장하지 않고, 망가진 전투는 broken이다', () => {
+  const store = memory()
+  const s = proceed(startMatch(7))
+  expect(saveMatch({ ...s, phase: 'over' }, store)).toBe(false)
   expect(loadMatch(store)).toBe('none')
+  saveMatch(s, store)
+  const saved = JSON.parse(store.getItem('pft:match')!)
+  const [first, ...rest] = saved.fights
+  for (const fights of [undefined, [], [{ ...first, seed: 'x' }, ...rest], [{ ...first, a: 8 }, ...rest], [{ ...first, gifts: null }, ...rest], [{ ...first, gifts: [null] }, ...rest], [{ ...first, teams: { a: [{ ...first.teams.a[0], defId: '없음' }], b: [] } }, ...rest]])
+    expect(loadMatch(memory({ 'pft:match': JSON.stringify({ ...saved, fights }) }))).toBe('broken')
+  for (const drops of [5, [null]]) expect(loadMatch(memory({ 'pft:match': JSON.stringify({ ...saved, drops }) }))).toBe('broken')
+})
+
+test('떠난 때는 그 전투에만 쓴다', () => {
+  const store = memory()
+  expect(loadClock(5, store)).toBeNull()
+  saveClock(5, { tick: 123.4, at: 1000 }, store)
+  expect(loadClock(5, store)).toEqual({ tick: 123.4, at: 1000 })
+  expect(loadClock(6, store)).toBeNull()
+  expect(loadClock(5, memory({ 'pft:clock': '{"seed":5,"tick":"x","at":1}' }))).toBeNull()
+  expect(loadClock(5, memory({ 'pft:clock': '{"seed":5,"tick":1}' }))).toBeNull()
+  expect(loadClock(5, blocked)).toBeNull()
 })
 
 test('깨졌거나 버전이 다른 저장은 broken이다', () => {
@@ -45,7 +91,7 @@ test('깨졌거나 버전이 다른 저장은 broken이다', () => {
   expect(loadMatch(memory({ 'pft:match': JSON.stringify(patched({ orbs: [orb] })) }))).not.toBe('broken')
   for (const raw of [
     '{', 'null', '3', '[]', '{"version":1}',
-    JSON.stringify({ ...good, version: 2 }),
+    JSON.stringify({ ...good, version: 3 }),
     JSON.stringify({ ...good, loot: [['없는 구체']] }),
     JSON.stringify({ ...good, players: undefined }),
     JSON.stringify({ ...good, players: good.players.slice(1) }),

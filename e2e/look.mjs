@@ -9,7 +9,7 @@ await p.reload(); await reconnect(p); await p.waitForSelector('canvas'); await p
 await shot(p, 'look-prep')
 await p.setViewportSize({ width: 1920, height: 1080 }); await p.waitForTimeout(700)
 await p.getByRole('button', { name: '전투 시작' }).click(); await p.waitForTimeout(3500); await shot(p, 'look-fight')
-await p.evaluate(() => { const s = JSON.parse(localStorage['pft:match']); s.players[0].hp = 1; s.players[0].units = []; localStorage['pft:match'] = JSON.stringify(s) })
+await p.evaluate(() => { const s = JSON.parse(localStorage['pft:match']); s.phase = 'prep'; s.fights = []; s.players[0].hp = 1; s.players[0].units = []; localStorage['pft:match'] = JSON.stringify(s) })
 await p.reload(); await reconnect(p); await p.getByRole('button', { name: '전투 시작' }).click()
 await p.waitForSelector('.knocked', { timeout: 20000 }); await p.waitForTimeout(700); await shot(p, 'look-knocked')
 ok('탈락하면 최종 순위와 나가기, 관전하기', (await p.locator('.knocked').innerText()).replace(/\s+/g, ' ') === '최종 순위 8위 나가기 관전하기' && !(await p.locator('.shop, .items').count()))

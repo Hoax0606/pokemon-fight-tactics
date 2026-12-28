@@ -1,10 +1,10 @@
 // 배치, 구매, 저장, 결과 화면까지 실제로 눌러 본다.
-import { menu, ok, open, reconnect, shot as save_ } from './common.mjs'
+import { PREP, menu, ok, open, reconnect, shot as save_ } from './common.mjs'
 const { b, p, errs } = await open(); const shot = (n) => save_(p, `play-${n}`)
 const banner = () => p.locator('.banner').innerText().then((t) => t.replace(/\s+/g, ' '))
 const drag = async (x, y, x2, y2) => { await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move((x + x2) / 2, (y + y2) / 2, { steps: 4 }); await p.mouse.move(x2, y2, { steps: 4 }); await p.waitForTimeout(80); if (x2 === 640) await shot('a-drag'); await p.mouse.up(); await p.waitForTimeout(150) }
 const save = () => p.evaluate(() => JSON.parse(localStorage['pft:match']))
-const patch = (f) => p.evaluate(`{const s=JSON.parse(localStorage['pft:match']);(${f})(s);localStorage['pft:match']=JSON.stringify(s)}`)
+const patch = (f) => p.evaluate(`{const s=JSON.parse(localStorage['pft:match']);${PREP}(${f})(s);localStorage['pft:match']=JSON.stringify(s)}`)
 try {
   await menu(p, 'AI 대전'); await p.waitForSelector('canvas'); await p.waitForTimeout(900)
   // 처음 받은 것과 산 두 장이 모두 같으면 2성으로 합쳐져 칸이 빈다. 다섯 장이 다 같지 않는 한 다른 것을 산다.
@@ -37,7 +37,7 @@ try {
   await hold(1250); await p.mouse.up(); await p.waitForTimeout(100); ok('다 찬 뒤에 놓으면 합쳐짐', (await bag()).includes('hp+atk') && !(await p.locator('.brew').count()))
   await shot('b-late'); await p.keyboard.press('KeyD'); await p.waitForTimeout(100); ok('D 새로고침', (await save()).players[0].gold === 85)
   await p.getByRole('button', { name: '전투 시작' }).click(); await p.waitForTimeout(4500); await shot('b-battle')
-  ok('전투 중 저장은 준비 단계 그대로', (await save()).phase === 'prep')
+  ok('전투 중에는 싸우던 판을 저장', (await save()).phase === 'battle')
   await patch(`s=>{s.players[0].hp=1;s.players[0].units=[]}`); await p.reload(); await reconnect(p); await p.waitForTimeout(500)
   await p.getByRole('button', { name: '전투 시작' }).click(); await p.waitForSelector('.knocked', { timeout: 15000 }); await shot('c-result')
   ok('끝난 판은 지움', await p.evaluate(() => !localStorage['pft:match']))

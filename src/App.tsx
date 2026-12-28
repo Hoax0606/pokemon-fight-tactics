@@ -15,7 +15,7 @@ import type { Player, Fight, Command, ItemId, MatchState, Orb, Side, Star, TypeI
 import { account, useAccount } from './account/useAccount'
 import type { AccountView } from './account/account'
 import { givenUp } from './save/career'
-import { type Plans, type Settings, clearMatch, loadMatch, loadPlans, loadSettings, savePlans, saveSettings } from './save/save'
+import { type Plans, type Settings, clearMatch, loadClock, loadMatch, loadPlans, loadSettings, saveClock, savePlans, saveSettings } from './save/save'
 import { Kbd, KeysContext } from './ui/Kbd'
 import { actionOf } from './ui/keys'
 import { About, Items, Offer, REMOVER } from './ui/Items'
@@ -136,7 +136,7 @@ export function App() {
       </main>
     )
   else if (boot === 'closed') screen = null
-  else if (!match) screen = <Start user={user} trainer={settings.trainer} onTrainer={(trainer) => change({ ...settings, trainer })} inRoom={inRoom} start={start} settings={() => setOpen(true)} />
+  else if (!match) screen = <Start user={user} trainer={settings.trainer} onTrainer={(trainer) => change({ ...settings, trainer })} inRoom={inRoom} plans={plans} plan={plan} start={start} settings={() => setOpen(true)} />
   else if (left)
     screen = (
       <>
@@ -203,7 +203,7 @@ function Backdrop({ quality, units }: { quality: Settings['quality']; units: Uni
   )
 }
 
-function Start({ user, trainer, onTrainer, inRoom, start, settings }: { user: AccountView; trainer: TrainerId | null; onTrainer: (id: TrainerId) => void; inRoom: boolean; start: () => void; settings: () => void }) {
+function Start({ user, trainer, onTrainer, inRoom, plans, plan, start, settings }: { plans: Plans; plan: (p: Plans) => void; user: AccountView; trainer: TrainerId | null; onTrainer: (id: TrainerId) => void; inRoom: boolean; start: () => void; settings: () => void }) {
   const [saved] = useState(() => loadMatch())
   return (
     <Title
@@ -212,6 +212,8 @@ function Start({ user, trainer, onTrainer, inRoom, start, settings }: { user: Ac
       onTrainer={onTrainer}
       message={saved === 'broken' ? '저장된 판을 불러올 수 없습니다. 새 판을 시작해 주세요.' : null}
       inRoom={inRoom}
+      plans={plans}
+      plan={plan}
       onNew={start}
       onSettings={settings}
     />
@@ -377,15 +379,34 @@ function Game({ rejoined, match, view, saveFailed, dispatch, settings, onSetting
   const [returned, setReturned] = useState(false)
   const entrance = useMemo(() => (own ? entranceOf(own, calm.matches || out) : undefined), [own, out])
   const [began, setBegan] = useState(own)
+  /** 싸우다 튕겼으면 마지막으로 본 때 */
+  const from = useMemo(() => (own && rejoined ? loadClock(own.seed) : null), [own?.seed, rejoined])
   if (began !== own) {
     setBegan(own)
-    setStage(entrance === 'away' ? 'leave' : null)
+    setStage(entrance === 'away' && !from?.tick ? 'leave' : null)
     setReturned(!own && stage === 'back')
     // 구경하다가 전투가 시작되면 내 전투를 보여 준다.
     if (own && !out) setViewing(0)
     // 구경하다가 끝나면 기록이 내 전투로 돌아오므로 이름도 되돌린다.
     else if (began) setNames(sidesOf(began, match.players))
   }
+  const seed = out ? undefined : own?.seed
+  useEffect(() => {
+    if (seed === undefined || !log) return
+    // 화면이 멈춘 동안(숨긴 탭)과 등장하는 동안에는 시계가 가지 않는다. 그때 시각만 새로 적으면 그만큼을 잃는다.
+    let last = loadClock(seed)?.tick
+    const keep = () => {
+      const tick = log.time * CONFIG.tickRate
+      if (tick !== last) saveClock(seed, { tick: (last = tick), at: Date.now() })
+    }
+    keep()
+    const id = setInterval(keep, 1000)
+    window.addEventListener('pagehide', keep)
+    return () => {
+      clearInterval(id)
+      window.removeEventListener('pagehide', keep)
+    }
+  }, [seed, log])
   const [fought, setFought] = useState(fight)
   if (fought !== fight) {
     setFought(fight)
@@ -582,6 +603,8 @@ function Game({ rejoined, match, view, saveFailed, dispatch, settings, onSetting
             fight={fight}
             own={own}
             live={live}
+            hold={waiting}
+            from={from}
             speed={TOOLS ? settings.battleSpeed : 1}
             quality={settings.quality}
             selected={selected}

@@ -235,3 +235,14 @@ test('쓰러진 유닛의 늦은 기술은 몸을 다시 일으키지 않는다'
   for (let i = 0; i < 5; i++) p.step(0.1, 1)
   expect(p.views.get(1)!.anim).toBe('faint')
 })
+
+test('튕겼다 돌아오면 그동안 흐른 만큼 가 있고, 끝났으면 결과에서 기다린다', () => {
+  const { events } = battle(3)
+  const back = new BattlePlayer(events, 'away').resume(30, 2)
+  expect(back.waiting).toBe(false)
+  expect(back.tick).toBeCloseTo(90, 0)
+  // 등장하는 동안 떠났으면 남은 시간은 등장부터 쓴다.
+  expect(new BattlePlayer(events, 'away').resume(0, 1).waiting).toBe(true)
+  const late = new BattlePlayer(events, 'away').resume(30, 86400)
+  expect([late.over, late.done]).toEqual([true, false])
+})

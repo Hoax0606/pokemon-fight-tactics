@@ -12,7 +12,7 @@ import { startStats } from '../game/battle/sim'
 import { FloorCount, Placement, type PlacementApi } from './Placement'
 import { testPause } from '../dev/TestPause'
 import type { BattleLog } from '../game/battleLog'
-import type { Settings } from '../save/save'
+import type { Clock, Settings } from '../save/save'
 import type { Target } from '../ui/UnitInfo'
 import { FLIGHT, Volley, volleyOf } from './aftermath'
 import { hpLoss } from '../game/match'
@@ -40,6 +40,10 @@ export interface Pad {
 const NO_PAD: Pad = { top: 0, bottom: 0 }
 
 export interface BoardProps {
+  /** 로딩 화면이 가리고 있다. 전투는 흐르지만 결과는 걷힌 뒤에 보여 준다. */
+  hold?: boolean
+  /** 튕겼다 돌아왔으면 내 전투를 마지막으로 본 때. 그 뒤로 흐른 시간만큼 앞으로 가 있다. */
+  from?: Clock | null
   units: Unit[]
   /** 곧 싸울 야생 포켓몬 */
   foes?: Unit[]
@@ -342,11 +346,16 @@ interface BattleProps extends Pick<BoardProps, 'onHover' | 'onItem' | 'onSelect'
   onDone: () => void
   onResult?: () => void
   entrance?: EntranceKind
+  from: Clock | null
+  hold: boolean
   onStage?: (stage: Stage | null) => void
 }
 
-function Battle({ fight, own, live, speed, paused, effects, people, clock, round, onDone, onHurt, onResult, entrance, onStage, onHover, onItem, onSelect, onInspect, onLog, pointed, lit, litSide = 'a' }: BattleProps) {
-  const home = useMemo(() => new BattlePlayer(own.result.events, entrance), [own, entrance])
+function Battle({ from, hold, fight, own, live, speed, paused, effects, people, clock, round, onDone, onHurt, onResult, entrance, onStage, onHover, onItem, onSelect, onInspect, onLog, pointed, lit, litSide = 'a' }: BattleProps) {
+  const home = useMemo(() => {
+    const player = new BattlePlayer(own.result.events, entrance)
+    return from ? player.resume(from.tick, (Date.now() - from.at) / 1000) : player
+  }, [own, entrance, from])
   const player = useMemo(() => (fight === own ? home : new BattlePlayer(fight.result.events).seek(home.tick)), [fight, own, home])
   useLayoutEffect(() => home.swap(live.result.events), [home, live])
   // 아이템을 받으면 체력바에 그린다.
@@ -354,15 +363,15 @@ function Battle({ fight, own, live, speed, paused, effects, people, clock, round
   const finished = useRef(false)
   const told = useRef(false)
   const volleys = useRef<Volley[]>([])
-  const stage = useRef<Stage | null>(null)
+  const stage = useRef<Stage | null>(undefined)
   useEffect(() => onLog?.(player.log), [player, onLog])
   useEffect(() => () => effects.current?.unbind(), [player, effects])
   useLayoutEffect(() => {
-    clock.current = 0
+    clock.current = home.tick
     return () => void (clock.current = Infinity)
   }, [clock])
   useFrame((_, dt) => {
-    if (paused) return
+    if (paused || (hold && home.over)) return
     if (!testPause.on) {
       // 내 전투가 시작되기 전에는 구경하는 전투도 기다린다.
       if (player === home || !home.waiting) {
@@ -418,6 +427,24 @@ function Battle({ fight, own, live, speed, paused, effects, people, clock, round
       onDone()
     }
   })
+  // 탭을 숨기면 화면이 멈춘다. 돌아왔을 때 그동안의 전투를 흘려보낸다.
+  useEffect(() => {
+    let left = document.hidden ? Date.now() : 0
+    const onTurn = () => {
+      if (document.hidden) return void (left = Date.now())
+      if (!left || testPause.on) return
+      const away = (Date.now() - left) / 1000
+      left = 0
+      const waited = home.waiting ? home.time : 0
+      home.pass(away)
+      // 구경하던 전투는 내 전투가 시작된 뒤부터 흐른다.
+      if (player !== home) player.pass(Math.max(0, away + waited))
+      player.log.time = home.log.time
+      geared()
+    }
+    document.addEventListener('visibilitychange', onTurn)
+    return () => document.removeEventListener('visibilitychange', onTurn)
+  }, [home, player])
   const now = () => player.time
   const fighters = [...player.views.values()].map((v) => (
     <UnitSprite
@@ -459,7 +486,7 @@ function Resolution({ quality, onChange }: { quality: Settings['quality']; onCha
   return null
 }
 
-export default function Board({ fight, own = fight, speed, quality, onDone, onDrawn, onResult, entrance, onStage, abroad = false, interest, trainers = [], round = 1, orbs, onCollect, full, onFull, live, onHurt, side = 236, pad = NO_PAD, onLog, ...rest }: BoardProps) {
+export default function Board({ fight, own = fight, speed, quality, hold = false, from = null, onDone, onDrawn, onResult, entrance, onStage, abroad = false, interest, trainers = [], round = 1, orbs, onCollect, full, onFull, live, onHurt, side = 236, pad = NO_PAD, onLog, ...rest }: BoardProps) {
   const [dpr, setDpr] = useState(1)
   const world = useRef<THREE.Group>(null)
   const effects = useRef<EffectsApi>(null)
@@ -515,7 +542,7 @@ export default function Board({ fight, own = fight, speed, quality, onDone, onDr
             />
           )}
           <Idle effects={effects} fight={fight} {...rest} />
-          {fight && own && <Battle people={people} clock={clock} onHurt={onHurt} round={round} fight={fight} own={own} live={live ?? own} speed={speed} paused={lost} effects={effects} onDone={onDone} onResult={onResult} entrance={entrance} onStage={onStage} onLog={onLog} onHover={rest.onHover} onItem={rest.onItem} onSelect={rest.onSelect} onInspect={rest.onInspect} pointed={rest.pointed} lit={rest.lit} litSide={rest.litSide} />}
+          {fight && own && <Battle people={people} clock={clock} onHurt={onHurt} round={round} fight={fight} own={own} live={live ?? own} speed={speed} paused={lost} hold={hold} from={from} effects={effects} onDone={onDone} onResult={onResult} entrance={entrance} onStage={onStage} onLog={onLog} onHover={rest.onHover} onItem={rest.onItem} onSelect={rest.onSelect} onInspect={rest.onInspect} pointed={rest.pointed} lit={rest.lit} litSide={rest.litSide} />}
           <Effects key={quality} ref={effects} world={world} max={calm.matches ? QUALITY.low.particles : QUALITY[quality].particles} />
         </group>
       </Canvas>

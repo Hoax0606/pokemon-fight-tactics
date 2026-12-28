@@ -1,8 +1,8 @@
 // 마우스 없이도, 화면을 확대해도 할 수 있는지 본다.
-import { lobby, menu, ok, open, reconnect, shot } from './common.mjs'
+import { PREP, lobby, menu, ok, open, reconnect, shot } from './common.mjs'
 const { b, p, errs } = await open()
 const step = async (n, f) => { try { await f() } catch (e) { ok(`${n}: ${e.message.split('\n')[0].slice(0, 120)}`, false) } }
-const load = async (f) => { await p.evaluate(`{const s=JSON.parse(localStorage['pft:match']);(${f})(s,s.players[0]);localStorage['pft:match']=JSON.stringify(s)}`); await p.reload(); await reconnect(p); await p.waitForSelector('canvas'); await p.waitForTimeout(500) }
+const load = async (f) => { await p.evaluate(`{const s=JSON.parse(localStorage['pft:match']);${PREP}(${f})(s,s.players[0]);localStorage['pft:match']=JSON.stringify(s)}`); await p.reload(); await reconnect(p); await p.waitForSelector('canvas'); await p.waitForTimeout(500) }
 const focus = (sel) => p.locator(sel).first().focus()
 const key = async (k, wait = 120) => { await p.keyboard.press(k); await p.waitForTimeout(wait) }
 /** 초점이 이 안에 있는가 */
