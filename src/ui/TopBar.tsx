@@ -9,6 +9,7 @@ import { Kbd } from './Kbd'
 import { PixelIcon } from './PixelIcon'
 import { nameOf } from './Players'
 import { useLog } from './UnitInfo'
+import { useEscape } from './useEscape'
 
 const KIND: Record<RoundKind, { name: string; icon: 'grass' | 'swords' | 'gift'; text: string }> = {
   wild: { name: '야생', icon: 'grass', text: '쓰러뜨린 야생 포켓몬이 구체를 떨어뜨리기도 합니다. 져도 쓰러뜨린 만큼 나옵니다. 연승과 연패는 그대로입니다.' },
@@ -23,6 +24,8 @@ function Clock({ left, total, label, prep = false }: { left: number; total: numb
       <span key={prep && left <= 5 ? left : 'clock'} className={prep ? 'timer' : 'battle-timer'} role="timer" aria-label={`${label}, 남은 시간`}>
         {left}초
       </span>
+      {/* 1초마다 읽으면 다른 말이 묻히므로 한 번만 알린다. */}
+      <span className="sr" role="status">{prep && left <= 5 && left > 0 && '준비 시간이 5초 남았습니다'}</span>
       <span className="clock-label">{label}</span>
       <span className="clock-bar">
         <i style={{ width: `${(left / total) * 100}%` }} />
@@ -66,12 +69,12 @@ function Track({ match }: { match: MatchState }) {
   const [over, setOver] = useState<number | null>(null)
   const [pinned, setPinned] = useState<number | null>(null)
   const shown = over ?? pinned
+  useEscape(shown !== null, () => {
+    setOver(null)
+    setPinned(null)
+  })
   return (
-    <ol className="track-rounds" aria-label={`${stage} 스테이지`} onKeyDown={(e) => {
-      if (e.key !== 'Escape') return
-      setOver(null)
-      setPinned(null)
-    }}>
+    <ol className="track-rounds" aria-label={`${stage} 스테이지`}>
       {Array.from({ length: size }, (_, i) => {
         const at = round - step + 1 + i
         const kind = KIND[roundKind(at)]

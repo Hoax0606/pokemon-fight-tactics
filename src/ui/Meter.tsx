@@ -39,7 +39,7 @@ export function Meter({ log, names }: { log: BattleLog; names: Record<Side, stri
           const parts = KINDS.filter(([kind]) => r.parts[kind])
           return (
             <li key={r.id} data-out={!!u && !u.alive} title={[name, ...parts.map(([kind, label]) => `${label} ${show(r.parts[kind]!)}`)].join('\n')}>
-              <span className="sr">{name}</span>
+              <span className="sr">{[name, ...parts.map(([kind, label]) => `${label} ${show(r.parts[kind]!)}`)].join(', ')}, 합계</span>
               {u ? <Portrait defId={u.defId} star={u.star} /> : <i className="hex" />}
               <span className="track">
                 {parts.map(([kind]) => (

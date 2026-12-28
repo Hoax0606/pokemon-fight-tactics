@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useId, useState } from 'react'
 import { CONFIG } from '../data/config'
 import { SYNERGIES } from '../data/synergies'
 import { unitDef } from '../data/units'
@@ -9,6 +9,7 @@ import { CardArt, Coin, Icon, Portrait, Stars, TypeChip, reachOf } from './bits'
 import { Kbd } from './Kbd'
 import { IncomeText } from './InterestTip'
 import { SkillBox } from './UnitInfo'
+import { useEscape } from './useEscape'
 
 interface Props {
   me: Player
@@ -25,10 +26,14 @@ interface Props {
 
 /** 마우스를 올리거나 초점을 주면 설명이 뜨는 아이콘 */
 function Hint({ label, className = '', tip, children }: { label: string; className?: string; tip: ReactNode; children: ReactNode }) {
+  const id = useId()
+  /** Esc 로 닫았다. 벗어났다 돌아오면 다시 뜬다. */
+  const [shut, setShut] = useState(false)
+  useEscape(!shut, () => setShut(true))
   return (
-    <span className={`hint-icon ${className}`} tabIndex={0} role="img" aria-label={label}>
+    <span className={`hint-icon ${className}`} tabIndex={0} role="img" aria-label={label} aria-describedby={id} data-shut={shut} onPointerEnter={() => setShut(false)} onFocus={() => setShut(false)}>
       {children}
-      <span className="tip" aria-hidden="true">{tip}</span>
+      <span id={id} className="tip">{tip}</span>
     </span>
   )
 }
@@ -39,6 +44,7 @@ export function Shop({ me, send, selling, round, fighting, plan, onPoint }: Prop
     setShown(slot)
     onPoint(slot)
   }
+  useEscape(over !== null, () => setOver(null))
   // 새 카드가 깔릴 때마다 한 장씩 나눠 주는 움직임을 다시 보여 준다. 산 자리가 비는 것은 새로 깔린 것이 아니다.
   const [dealt, setDealt] = useState({ shop: me.shop, times: 0 })
   if (dealt.shop !== me.shop) setDealt({ shop: me.shop, times: dealt.times + (me.shop.some((id, i) => id && id !== dealt.shop[i]) ? 1 : 0) })
@@ -98,7 +104,7 @@ export function Shop({ me, send, selling, round, fighting, plan, onPoint }: Prop
         </div>
       </div>
       <div className="shop-side">
-        <button className="btn buy-xp" disabled={max} data-poor={me.gold < CONFIG.xpCost} onClick={() => send({ t: 'buyXp' })}>
+        <button className="btn buy-xp" aria-disabled={max} data-poor={max || me.gold < CONFIG.xpCost} onClick={() => send({ t: 'buyXp' })}>
           <span>{max ? '최고 레벨' : '경험치 구매'}</span>
           {!max && <Price value={CONFIG.xpCost} />}
           <Icon name="up" />
@@ -132,6 +138,7 @@ export function Shop({ me, send, selling, round, fighting, plan, onPoint }: Prop
               <button
                 className={`card cost-${def.cost}`}
                 aria-label={[def.names[0], def.types.map((t) => SYNERGIES[t].name).join(' '), reachOf(def.stats.range), n > 1 && `${n}장 함께`, `${price}골드`, owned && `보유 ${owned}`, next && `사면 ${next}성`, plan.includes(id) && '짜 둔 팀', me.gold < price && '골드 부족'].filter(Boolean).join(', ')}
+                aria-describedby={over === slot && !selling ? 'card-tip' : undefined}
                 data-poor={me.gold < price}
                 data-owned={owned > 0}
                 data-next={next ?? undefined}
@@ -156,7 +163,7 @@ export function Shop({ me, send, selling, round, fighting, plan, onPoint }: Prop
               {/* 셋째 별은 2성의 별 둘 위에 얹혀 카드 밖으로 나온다. */}
               {next === 3 && <Stars count={1} />}
               {over === slot && !selling && (
-                <div className="card-tip" role="tooltip">
+                <div className="card-tip" id="card-tip" role="tooltip">
                   <SkillBox unit={{ defId: id, star: 1, items: [] }} by={def.names[0]} />
                 </div>
               )}

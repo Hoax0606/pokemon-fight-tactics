@@ -5,6 +5,7 @@ import { UNITS } from '../data/units'
 import { countTypes, tierOf } from '../game/synergy'
 import type { TypeId, Unit } from '../game/types'
 import { Portrait, TypeIcon } from './bits'
+import { useEscape } from './useEscape'
 
 const calm = window.matchMedia('(prefers-reduced-motion: reduce)')
 
@@ -57,8 +58,9 @@ export function Synergies({ units, onPoint }: { units: Unit[]; onPoint: (type: T
     .map(([type, count]) => ({ type, count, tier: tierOf(type, count) }))
     .sort((a, b) => b.tier - a.tier || b.count - a.count)
   const detail = rows.find((r) => r.type === open)
+  useEscape(!!detail, () => setOpen(null))
   return (
-    <section className="synergies" aria-label="시너지" onMouseLeave={() => setOpen(null)} onKeyDown={(e) => e.key === 'Escape' && setOpen(null)}>
+    <section className="synergies" aria-label="시너지" onMouseLeave={() => setOpen(null)}>
       <ul>
         {rows.map((r) => (
           <Row key={r.type} {...r} open={open === r.type} setOpen={setOpen} />
@@ -88,6 +90,10 @@ export function Synergies({ units, onPoint }: { units: Unit[]; onPoint: (type: T
               )
             })}
           </ul>
+          {/* 이름은 마우스를 올려야 뜨므로, 키보드로 열었으면 모두 적어 준다. */}
+          <p className="member-names" aria-hidden="true">
+            {UNITS.filter((u) => u.types.includes(detail.type)).sort((a, b) => a.cost - b.cost).map((u) => u.names[0]).join(' · ')}
+          </p>
         </div>
       )}
     </section>

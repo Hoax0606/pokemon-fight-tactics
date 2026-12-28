@@ -39,6 +39,7 @@ import { TopBar } from './ui/TopBar'
 import { type Entry, type Target, UnitInfo, UnitList, same, useLog } from './ui/UnitInfo'
 import { Victory } from './ui/Victory'
 import { useCurtain } from './ui/useCurtain'
+import { browserZoom } from './ui/zoom'
 import { type Action, type MatchView, useMatch } from './useMatch'
 
 // 3D는 커서 따로 받는다. 로딩 화면(preload.ts)에서 미리 받아 둔다.
@@ -55,11 +56,16 @@ const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0]
 
 /** 로비의 배율. --town 은 마을(StartTown)과 로고, --zoom 은 단추와 창이다. 1280×720 이 1 이다.
     단추와 창까지 마을만큼 키우면 너무 커 보여서, 아주 큰 창에서만 1.5 배로 키운다. */
+let seen = { zoom: 1, width: innerWidth, dpr: devicePixelRatio }
 const fitZoom = () => {
-  const town = Math.floor(Math.min(1.5, Math.max(0.75, Math.min(innerWidth / 1280, innerHeight / 720))) * 1e4) / 1e4
+  // 사람이 브라우저에서 확대한 만큼은 되돌리지 않는다.
+  const zoom = browserZoom(seen, innerWidth, devicePixelRatio)
+  seen = { zoom, width: innerWidth, dpr: devicePixelRatio }
+  const [width, height] = [innerWidth * zoom, innerHeight * zoom]
+  const town = Math.floor(Math.min(1.5, Math.max(0.75, Math.min(width / 1280, height / 720))) * 1e4) / 1e4
   const { style } = document.documentElement
   style.setProperty('--town', `${town}`)
-  style.setProperty('--zoom', `${innerWidth >= 2400 && innerHeight >= 1200 ? 1.5 : Math.min(1, town)}`)
+  style.setProperty('--zoom', `${width >= 2400 && height >= 1200 ? 1.5 : Math.min(1, town)}`)
 }
 fitZoom()
 addEventListener('resize', fitZoom)
@@ -155,7 +161,7 @@ export function App() {
       />
     )
   return (
-    <KeysContext value={settings.keys}>
+    <KeysContext value={settings.shortcuts ? settings.keys : null}>
       {screen}
       {boot !== 'gone' && <Loading leaving={boot === 'leaving'} onReady={ready} />}
       {open && (
@@ -486,13 +492,36 @@ function Game({ rejoined, match, view, saveFailed, dispatch, settings, onSetting
 
   /** 마지막으로 쓴 것이 마우스인가 */
   const byMouse = useRef(false)
+  const stageBox = useRef<HTMLDivElement>(null)
+  /** 초점이 있던 묶음과 그 안의 몇 번째였는지. 뒤의 것이 가장 나중이다. */
+  const visited = useRef(new Map<Element, number>())
+  useEffect(() => {
+    const onFocus = (e: FocusEvent) => {
+      const box = (e.target as Element).closest('.items, .unit-list, .players, .synergies, .cards, .shop-side, .topbar')
+      if (!box) return
+      visited.current.delete(box)
+      visited.current.set(box, [...box.querySelectorAll('button')].indexOf(e.target as HTMLButtonElement))
+    }
+    window.addEventListener('focusin', onFocus)
+    return () => window.removeEventListener('focusin', onFocus)
+  }, [])
+  // 키보드로 쓰는 중에 초점이 있던 단추가 사라지면(창 닫기, 판매, 아이템 쓰기) 있던 묶음의 가까운 단추로 옮긴다. 그대로 두면 처음부터 다시 찾아가야 한다.
+  useEffect(() => {
+    if (byMouse.current || waiting || document.activeElement !== document.body || !visited.current.size) return
+    for (const [box, at] of [...visited.current].reverse()) {
+      const list = [...box.querySelectorAll<HTMLElement>('button:not(:disabled)')]
+      if (box.isConnected && list.length) return list[Math.max(0, Math.min(at, list.length - 1))].focus()
+      visited.current.delete(box)
+    }
+    stageBox.current?.focus()
+  })
   useEffect(() => {
     const onPress = () => void (byMouse.current = true)
     const onKey = (e: KeyboardEvent) => {
       if (e.code === 'Tab') byMouse.current = false
       if (waiting || won || e.repeat || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('dialog[open]')) return
       // 한글 입력 상태에서도 되도록 글자가 아니라 자판 위치로 본다.
-      const act = actionOf(settings.keys, e.code)
+      const act = settings.shortcuts ? actionOf(settings.keys, e.code) : null
       // 탈락하면 보드를 돌아보는 것과 팀 짜기만 남는다.
       if (out && act && !['prev', 'next', 'plan'].includes(act)) return
       // Space 로 정한 기능을 쓸 때 초점이 있는 단추까지 눌리지 않게 한다. 돌아올 곳이 없으면 단추에 맡긴다.
@@ -510,6 +539,7 @@ function Game({ rejoined, match, view, saveFailed, dispatch, settings, onSetting
       } else if (e.code === 'Escape') {
         setPicked(null)
         setSelected(null)
+        setSaving(null)
       }
     }
     window.addEventListener('keydown', onKey)
@@ -540,7 +570,7 @@ function Game({ rejoined, match, view, saveFailed, dispatch, settings, onSetting
         onSettings={openSettings}
       />
       {planning && <Planner plans={plans} onChange={plan} onClose={() => setPlanning(false)} />}
-      <div className="stage" onContextMenu={(e) => e.preventDefault()}>
+      <div ref={stageBox} tabIndex={-1} role="group" aria-label="보드" className="stage" onContextMenu={(e) => e.preventDefault()}>
         <Suspense fallback={<p className="loading">경기장을 준비하고 있습니다</p>}>
           <Board
             units={standing}

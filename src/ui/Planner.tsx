@@ -17,6 +17,8 @@ interface Props {
 /** 팀을 미리 짜 보는 창. 고른 팀의 포켓몬은 상점 카드에 표시된다. */
 export function Planner({ plans, onChange, onClose }: Props) {
   const [type, setType] = useState<TypeId | null>(null)
+  /** 설명을 볼 시너지 */
+  const [read, setRead] = useState<TypeId | null>(null)
   const team = plans.teams[plans.active]
   const full = team.length >= CONFIG.maxLevel
   const put = (next: string[]) => onChange({ ...plans, teams: plans.teams.map((t, i) => (i === plans.active ? next : t)) })
@@ -24,6 +26,7 @@ export function Planner({ plans, onChange, onClose }: Props) {
   const rows = (Object.entries(typesOf(team)) as [TypeId, number][])
     .map(([t, count]) => ({ type: t, count, tier: tierOf(t, count) }))
     .sort((a, b) => b.tier - a.tier || b.count - a.count)
+  const told = rows.find((r) => r.type === read)
   return (
     <LobbyDialog title="팀 짜기" className="planner" onClose={onClose}>
       <div className="plan-tabs" role="group" aria-label="저장한 팀">
@@ -57,12 +60,13 @@ export function Planner({ plans, onChange, onClose }: Props) {
           const { name, tiers } = SYNERGIES[r.type]
           const next = tiers[r.tier]
           return (
-            <li key={r.type} data-on={r.tier > 0} title={r.tier ? SYNERGIES[r.type].text[r.tier - 1] : undefined}>
+            <li key={r.type} data-on={r.tier > 0} tabIndex={0} aria-describedby={read === r.type ? 'plan-told' : undefined} onMouseEnter={() => setRead(r.type)} onFocus={() => setRead(r.type)} onMouseLeave={() => setRead(null)} onBlur={() => setRead(null)}>
               <TypeIcon type={r.type} /> {name} <b>{r.count}{next && `/${next}`}</b>
             </li>
           )
         })}
       </ul>
+      <p id="plan-told" className="plan-told">{told && `${SYNERGIES[told.type].tiers[Math.max(0, told.tier - 1)]}종: ${SYNERGIES[told.type].text[Math.max(0, told.tier - 1)]}`}</p>
       <div className="plan-filter" role="group" aria-label="타입으로 거르기">
         {(Object.keys(SYNERGIES) as TypeId[]).map((t) => (
           <button key={t} aria-pressed={type === t} aria-label={SYNERGIES[t].name} title={SYNERGIES[t].name} onClick={() => setType(type === t ? null : t)}>

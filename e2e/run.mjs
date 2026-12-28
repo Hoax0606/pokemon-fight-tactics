@@ -11,7 +11,7 @@ import { build } from 'vite'
 
 const here = fileURLToPath(new URL('.', import.meta.url))
 const dist = join(here, 'out/dist')
-const jobs = process.argv.length > 2 ? process.argv.slice(2) : ['play', 'regress', 'feedback', 'look', 'login']
+const jobs = process.argv.length > 2 ? process.argv.slice(2) : ['play', 'regress', 'feedback', 'look', 'login', 'a11y']
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' }
 
 await mkdir(join(here, 'out'), { recursive: true })

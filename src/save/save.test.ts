@@ -67,11 +67,11 @@ test('깨졌거나 버전이 다른 저장은 broken이다', () => {
 
 test('설정을 저장하고 잘못된 값은 기본값으로 바꾼다', () => {
   const store = memory()
-  expect(loadSettings(store)).toEqual({ quality: 'auto', battleSpeed: 1, keys: DEFAULT_KEYS, trainer: null })
-  expect(saveSettings({ quality: 'low', battleSpeed: 2, keys: DEFAULT_KEYS, trainer: 'girl' }, store)).toBe(true)
-  expect(loadSettings(store)).toEqual({ quality: 'low', battleSpeed: 2, keys: DEFAULT_KEYS, trainer: 'girl' })
+  expect(loadSettings(store)).toEqual({ quality: 'auto', battleSpeed: 1, keys: DEFAULT_KEYS, shortcuts: true, trainer: null })
+  expect(saveSettings({ quality: 'low', battleSpeed: 2, keys: DEFAULT_KEYS, shortcuts: false, trainer: 'girl' }, store)).toBe(true)
+  expect(loadSettings(store)).toEqual({ quality: 'low', battleSpeed: 2, keys: DEFAULT_KEYS, shortcuts: false, trainer: 'girl' })
   expect(loadSettings(memory({ 'pft:settings': '{"quality":"초고화질","battleSpeed":2}' }))).toEqual({
-    quality: 'auto', battleSpeed: 2, keys: DEFAULT_KEYS, trainer: null,
+    quality: 'auto', battleSpeed: 2, keys: DEFAULT_KEYS, shortcuts: true, trainer: null,
   })
 })
 
@@ -79,8 +79,8 @@ test('저장소가 막혀 있어도 멈추지 않는다', () => {
   expect(saveMatch(startMatch(7), blocked)).toBe(false)
   expect(loadMatch(blocked)).toBe('none')
   expect(() => clearMatch(blocked)).not.toThrow()
-  expect(saveSettings({ quality: 'high', battleSpeed: 1, keys: DEFAULT_KEYS, trainer: 'girl' }, blocked)).toBe(false)
-  expect(loadSettings(blocked)).toEqual({ quality: 'auto', battleSpeed: 1, keys: DEFAULT_KEYS, trainer: null })
+  expect(saveSettings({ quality: 'high', battleSpeed: 1, keys: DEFAULT_KEYS, shortcuts: true, trainer: 'girl' }, blocked)).toBe(false)
+  expect(loadSettings(blocked)).toEqual({ quality: 'auto', battleSpeed: 1, keys: DEFAULT_KEYS, shortcuts: true, trainer: null })
   // node에는 localStorage가 없거나 막혀 있을 수 있다. 저장소를 넘기지 않아도 안전해야 한다.
   expect(() => loadSettings()).not.toThrow()
 })

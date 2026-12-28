@@ -22,9 +22,9 @@ export function KeySettings({ keys, onChange }: { keys: Keys; onChange: (k: Keys
     setSaid(`${KEY_LABELS[action]}: ${keyName(made[action])}${other ? `, ${KEY_LABELS[other]}: ${keyName(made[other])} 로 서로 바꿨습니다.` : ' 로 바꿨습니다.'}`)
   }
   return (
-    <section className="keys" aria-label="단축키">
+    <section className="keys" aria-label="키 바꾸기">
       <div className="option">
-        <h3>단축키</h3>
+        <h3>키 바꾸기</h3>
         <p role="status">{said}</p>
         <button
           onClick={() => {

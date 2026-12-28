@@ -7,6 +7,7 @@ import { SYNERGIES } from '../data/synergies'
 import { combine, isVitamin, itemStats } from '../game/items'
 import type { ItemId, VitaminId } from '../game/types'
 import { KeysContext } from './Kbd'
+import { useEscape } from './useEscape'
 import { keyName } from './keys'
 
 const STAT: Record<VitaminId, string> = {
@@ -83,7 +84,7 @@ interface Props {
 }
 
 export function Items({ items, removers, picked, onPick, onCombine, onDrop }: Props) {
-  const { recipe } = useContext(KeysContext)
+  const recipe = useContext(KeysContext)?.recipe
   const [drag, setDrag] = useState<{ index: number; x: number; y: number } | null>(null)
   const ghost = useRef<HTMLSpanElement>(null)
   /** 마우스나 초점이 놓인 아이템 */
@@ -95,6 +96,7 @@ export function Items({ items, removers, picked, onPick, onCombine, onDrop }: Pr
   })
   /** 조합표를 펼친 아이템 */
   const [open, setOpen] = useState<number | null>(null)
+  useEscape(over !== null, () => setOver(null))
   const box = useRef<HTMLElement>(null)
   useEffect(() => {
     if (open === null) return
@@ -197,7 +199,7 @@ export function Items({ items, removers, picked, onPick, onCombine, onDrop }: Pr
               aria-pressed={picked === i}
               aria-expanded={open === i}
               aria-label={`${itemName(item)}, ${itemText(item)}`}
-              aria-keyshortcuts={keyName(recipe)}
+              aria-keyshortcuts={recipe && keyName(recipe)}
               {...point(i)}
               onContextMenu={(e) => {
                 e.preventDefault()

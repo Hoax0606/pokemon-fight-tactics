@@ -8,6 +8,8 @@ export interface Settings {
   quality: 'auto' | 'high' | 'low'
   battleSpeed: 1 | 2
   keys: Keys
+  /** 단축키를 쓰는가. 끄면 글자 하나로 하는 명령이 모두 멈춘다. */
+  shortcuts: boolean
   /** 보드 옆에 설 내 트레이너. 아직 고르지 않았으면 null */
   trainer: TrainerId | null
 }
@@ -117,6 +119,7 @@ export function loadSettings(store?: Store): Settings {
     quality: s?.quality === 'high' || s?.quality === 'low' ? s.quality : 'auto',
     battleSpeed: s?.battleSpeed === 2 ? 2 : 1,
     keys: loadKeys(s?.keys),
+    shortcuts: s?.shortcuts !== false,
     trainer: checkTrainer(s?.trainer),
   }
 }

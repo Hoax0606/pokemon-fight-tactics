@@ -2,6 +2,7 @@ import { KeySettings } from './KeySettings'
 import type { Settings } from '../save/save'
 import { LobbyDialog } from './LobbyDialog'
 
+const SHORTCUTS = { on: '켬', off: '끔' } as const
 const QUALITY = { auto: '자동', high: '높음', low: '낮음' } as const
 
 /** 이름은 왼쪽, 고를 것은 오른쪽에 나란히 있는 한 줄 */
@@ -33,7 +34,8 @@ export function SettingsDialog({ settings, saveFailed, onChange, onClose, onQuit
   return (
     <LobbyDialog title="설정" className="options" onClose={onClose}>
       <Choice name="화질" of={QUALITY} value={settings.quality} onPick={(quality) => onChange({ ...settings, quality })} />
-      <KeySettings keys={settings.keys} onChange={(keys) => onChange({ ...settings, keys })} />
+      <Choice name="단축키" of={SHORTCUTS} value={settings.shortcuts ? 'on' : 'off'} onPick={(v) => onChange({ ...settings, shortcuts: v === 'on' })} />
+      {settings.shortcuts && <KeySettings keys={settings.keys} onChange={(keys) => onChange({ ...settings, keys })} />}
       {onQuit && (
         <div className="leave-match">
           <p>{saveFailed ? '브라우저가 저장을 막아, 튕기면 이 판에 다시 접속할 수 없습니다.' : '튕기거나 창을 닫아도, 다시 접속하면 이번 라운드 준비 단계로 돌아옵니다.'}</p>

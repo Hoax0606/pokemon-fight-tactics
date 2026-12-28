@@ -111,7 +111,7 @@ export function UnitInfo({ unit, fighter, log, onSell, onClose, foe = false, sta
   useLog(fighter ? log : null)
   /** 기술 자리에 대신 보여 줄 것. 타입이거나 아이템 칸 번호다. */
   const [open, setOpen] = useState<TypeId | number | null>(null)
-  const { recipe } = useContext(KeysContext)
+  const recipe = useContext(KeysContext)?.recipe
   /** 조합표를 펼친 아이템 칸 */
   const [table, setTable] = useState<number | null>(null)
   const toggle = (what: TypeId | number) => {
@@ -170,11 +170,14 @@ export function UnitInfo({ unit, fighter, log, onSell, onClose, foe = false, sta
       <Gauge name="기력" now={fighter?.mana ?? s.manaStart} max={s.manaMax} />
       <dl>
         {stats.map(([icon, name, value, title]) => (
-          <div key={name} title={title}>
+          <div key={name} className="stat" tabIndex={0}>
             <dt>
               <StatIcon name={icon} /> {name}
             </dt>
-            <dd>{value}</dd>
+            <dd>
+              {value}
+              <span className="tip">{title}</span>
+            </dd>
           </div>
         ))}
       </dl>
