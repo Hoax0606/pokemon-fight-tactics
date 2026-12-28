@@ -28,7 +28,7 @@
 - 단축키: 롤토체스와 같은 키가 기본이고 설정에서 바꾼다 (`src/ui/keys.ts`). 브라우저에 저장하고, 로그인하면 계정에도 저장한다
 - 프로필: 트레이너, 전적(판 수, 평균 순위, 1위, 4위 안, 최근 20판의 팀과 시너지), 계정 (`src/ui/Record.tsx`, `src/save/career.ts`). 오류 화면에서 버린 판은 전적에 넣지 않는다
 - 보드 옆 트레이너와 머리 위 체력 (`src/board/Trainer.tsx`, `TrainerTag.tsx`). 전투가 끝나면 진 쪽으로 빛이 날아가 체력이 깎인다 (`src/board/aftermath.ts`)
-- 판이 끝난 화면: 등수를 크게 띄운 다음 여덟 명의 마지막 팀이 보이는 순위표 (`src/ui/Result.tsx`). 탈락하면 나가거나 남은 판을 관전한다 (`src/ui/Knocked.tsx`)
+- 판이 끝난 화면: 등수를 크게 띄운 다음 여덟 명의 마지막 팀이 보이는 순위표 (`src/ui/Result.tsx`). 탈락하면 보드가 비고 회색이 되며, 나가서 순위표를 보거나 남은 판을 관전한다 (`src/ui/Knocked.tsx`). 관전할 때의 성능은 `미측정`
 - 판을 시작하기 전의 로비 (`src/ui/Room.tsx`). 친구 초대는 아직 창만 있다
 - 야생 라운드의 구체: 쓰러지는 순간 떨어져 저절로 열리고, 포켓몬과 아이템은 바로 들어오고 금화만 흩어져 걸어가 줍는다 (`src/game/orbs.ts`, `src/data/orbs.ts`, `src/board/Orbs.tsx`, `src/ui/Loot.tsx`)
 - 포켓몬마다 다른 일반 공격 63개 (`src/board/attackScenes.ts`)

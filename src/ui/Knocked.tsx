@@ -11,10 +11,10 @@ export function Knocked({ place, onLeave, onWatch }: { place: number; onLeave: (
         {place}위
       </h2>
       <nav>
-        <button className="again" onClick={onLeave}>
-          나가기
+        <button onClick={onLeave}>나가기</button>
+        <button className="again" onClick={onWatch}>
+          관전하기
         </button>
-        <button onClick={onWatch}>관전하기</button>
       </nav>
     </section>
   )

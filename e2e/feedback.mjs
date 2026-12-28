@@ -122,6 +122,7 @@ await load(`s=>{${HEAD}s.round=12;const T=(o,n,star)=>Array.from({length:n},(_,i
 await step('탈락하고 관전하다가 순위표까지', async () => {
   const names = await p.locator('.players li .who b').allInnerTexts(); const saved = () => p.evaluate(() => !!localStorage['pft:match'])
   await p.getByRole('button', { name: '전투 시작' }).click(); await p.locator('.knocked').waitFor({ timeout: 30000 }); await p.waitForTimeout(500); await shot(p, 'fb-knocked')
+  await p.waitForTimeout(6000); ok('고를 때까지 다음 라운드가 기다리고 화면은 회색', (await p.locator('.knocked').isVisible()) && !(await p.locator('.timer, .battle-timer').count()) && (await p.locator('.stage canvas').first().evaluate((e) => getComputedStyle(e).filter)).includes('grayscale'))
   ok('탈락하면 저장한 판을 지움', !(await saved())); await p.getByRole('button', { name: '관전하기' }).click()
   ok('관전하기를 누르면 초점이 플레이어 목록으로', await p.evaluate(() => document.activeElement.className === 'players'))
   ok('관전 중에는 상점과 가방이 없고 아래 가운데에 나가기', !(await p.locator('.shop, .items, .knocked').count()) && (await p.locator('.leave').evaluate((e) => { const r = e.getBoundingClientRect(); return Math.abs(r.left + r.width / 2 - innerWidth / 2) < 2 && r.bottom > innerHeight - 60 })))

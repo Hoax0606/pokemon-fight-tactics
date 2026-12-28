@@ -102,9 +102,12 @@ export function App() {
   }, [ended])
   /** 로비로 나갔다. 아니면 메인 화면이다. */
   const [inRoom, setInRoom] = useState(false)
+  /** 탈락한 뒤 나가기를 눌렀다. 판이 끝나지 않았어도 순위표를 보여 준다. */
+  const [left, setLeft] = useState(false)
   const quit = (room = false) => {
     setOpen(false)
     setInRoom(room)
+    setLeft(false)
     // 탈락하거나 우승한 판은 그때 이미 남겼다.
     if (match?.players[0].place === null) {
       account.finish(givenUp(match))
@@ -127,7 +130,7 @@ export function App() {
     )
   else if (boot === 'closed') screen = null
   else if (!match) screen = <Start user={user} trainer={settings.trainer} onTrainer={(trainer) => change({ ...settings, trainer })} inRoom={inRoom} start={start} settings={() => setOpen(true)} />
-  else if (match.phase === 'over')
+  else if (match.phase === 'over' || left)
     screen = (
       <>
         <Backdrop quality={settings.quality} units={lastTeam(match.players.find((p) => p.human)!)} />
@@ -147,7 +150,7 @@ export function App() {
         plans={plans}
         plan={plan}
         openSettings={() => setOpen(true)}
-        onLeave={() => quit(true)}
+        onLeave={() => setLeft(true)}
       />
     )
   return (
@@ -243,7 +246,7 @@ interface GameProps {
   plans: Plans
   plan: (p: Plans) => void
   openSettings: () => void
-  /** 탈락한 뒤 로비로 나간다. */
+  /** 탈락한 뒤 나가서 순위표를 본다. */
   onLeave: () => void
   /** 튕겼다가 돌아온 판 */
   rejoined: boolean
@@ -298,6 +301,8 @@ function Game({ rejoined, match, view, saveFailed, dispatch, settings, onSetting
   /** 탈락했다. 내 보드가 없으므로 늘 남은 사람의 보드를 본다. */
   const out = me.place !== null
   const [watching, setWatching] = useState(false)
+  /** 탈락한 순간. 내 빈 보드를 보여 주고, 나갈지 관전할지 고를 때까지 다음 라운드를 멈춘다. */
+  const fallen = out && !watching
   if (round !== match.round) {
     setRound(match.round)
     const alive = (id: number | null | undefined) => id != null && match.players[id].place === null
@@ -311,6 +316,7 @@ function Game({ rejoined, match, view, saveFailed, dispatch, settings, onSetting
   const [cloudy, setCloudy] = useState(false)
   const flight = useRef(0)
   const visit = (id: number) => {
+    if (out) setWatching(true)
     if (id === viewing && !cloudy) return
     clearTimeout(flight.current)
     const land = () => {
@@ -339,7 +345,8 @@ function Game({ rejoined, match, view, saveFailed, dispatch, settings, onSetting
   const live = match.phase !== 'battle' || !lead ? null : out && lead !== own ? { ...lead, result: replay(lead) } : lead
   if (own?.seed !== live?.seed) setOwn(live)
   const other = own && viewing !== 0 ? fightWith(viewing) : undefined
-  const seen = other && other.seed !== own?.seed ? other : own
+  // 라운드가 막 끝난 순간에는 own 이 아직 지난 전투다. 그것을 새 전투로 알고 기록을 지우지 않게 한다.
+  const seen = !live ? null : other && other.seed !== own?.seed ? other : own
   // 다른 사람의 전투는 볼 때만 다시 계산한다.
   const fight = useMemo(() => (seen && seen !== own ? { ...seen, result: replay(seen) } : seen), [seen, own])
   // 승부가 나면 체력은 라운드가 끝나기 전에 바로 줄어 보인다. 내 전투의 두 사람은 빛을 맞을 때, 나머지는 바로 준다.
@@ -380,7 +387,7 @@ function Game({ rejoined, match, view, saveFailed, dispatch, settings, onSetting
   /** 그 가운데 이미 바닥에 떨어져 기다리는 것 */
   const [stuck, setStuck] = useState<Orb | null>(null)
   const mine = !out && (viewing === 0 || match.players[viewing].place !== null)
-  const shown = mine ? me : match.players[viewing]
+  const shown = mine || fallen ? me : match.players[viewing]
   const units = shown.units
   const send = (cmd: Command) => dispatch({ t: 'cmd', cmd })
   // 상점 카드나 시너지를 가리키면 보드에 있는 그 포켓몬의 발밑이 빛난다.
@@ -497,9 +504,9 @@ function Game({ rejoined, match, view, saveFailed, dispatch, settings, onSetting
   return (
     <>
     {curtain !== 'gone' && <MatchLoading rejoined={rejoined} match={match} ready={drawn} leaving={curtain === 'leaving'} />}
-    <div className="game" inert={waiting}>
+    <div className="game" inert={waiting} data-out={out} data-fallen={fallen}>
       <TopBar
-        waiting={waiting || !drawn}
+        waiting={waiting || !drawn || fallen}
         match={match}
         log={log}
         speed={settings.battleSpeed}
@@ -540,15 +547,15 @@ function Game({ rejoined, match, view, saveFailed, dispatch, settings, onSetting
             pad={low ? LOW : BARS}
             entrance={entrance}
             onStage={setStage}
-            abroad={own && seen === own && !out ? visiting : !mine}
+            abroad={own && seen === own && !out ? visiting : !mine && !fallen}
             returned={returned && mine}
             interest={{
               who: [match.players.indexOf(below), above && match.players.indexOf(above)],
-              mine: interest(below.gold),
+              mine: fallen ? 0 : interest(below.gold),
               foe: above && interest(above.gold),
               onHover: (owner, x, y) => setSaving(owner && { owner, x, y }),
             }}
-            trainers={[below, ...(above ? [above] : [])].map((p, i) => ({ key: p.id, look: trainerOf(p.id, settings.trainer), hp: i && seen?.ghost ? p.hp : hpOf(p), mine: p.id === 0 }))}
+            trainers={(fallen ? [] : [below, ...(above ? [above] : [])]).map((p, i) => ({ key: p.id, look: trainerOf(p.id, settings.trainer), hp: i && seen?.ghost ? p.hp : hpOf(p), mine: p.id === 0 }))}
             round={match.round}
             orbs={viewing === 0 ? me.orbs : undefined}
             full={full}
@@ -622,7 +629,9 @@ function Game({ rejoined, match, view, saveFailed, dispatch, settings, onSetting
           <p className="sr">
             {fight
               ? `${names.a} 대 ${versus}${above ? `, ${nameOf(above)}의 이자 ${interest(above.gold)}골드` : ''}`
-              : !mine
+              : fallen
+                ? '탈락했습니다'
+                : !mine
                 ? `${nameOf(shown)}의 보드, 이자 ${interest(shown.gold)}골드`
                 : item
                   ? '아이템 라운드입니다. 준비가 끝나면 다음을 누르세요.'
@@ -643,7 +652,7 @@ function Game({ rejoined, match, view, saveFailed, dispatch, settings, onSetting
           </>
         )}
         <Toast view={view} />
-        {out && !watching && <Knocked place={me.place!} onLeave={onLeave} onWatch={() => {
+        {fallen && <Knocked place={me.place!} onLeave={onLeave} onWatch={() => {
           setWatching(true)
           // 누른 단추가 사라지므로, 볼 사람을 고르는 목록으로 초점을 옮긴다.
           document.querySelector<HTMLElement>('.players')?.focus()

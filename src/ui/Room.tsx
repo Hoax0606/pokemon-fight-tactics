@@ -27,7 +27,7 @@ export function Room({ user, trainer, onStart, onClose, friends = FRIENDS }: Pro
         <li className="px" data-me="true">
           <div className="px2">
             <LobbyIcon name="crown" width={40} />
-            <Portrait look={trainer} scale={4} walking />
+            <Portrait look={trainer} scale={6} walking />
             <b>{playerName(user)}</b>
           </div>
         </li>
@@ -41,7 +41,7 @@ export function Room({ user, trainer, onStart, onClose, friends = FRIENDS }: Pro
       </ul>
       <nav>
         <button className="shut" onClick={onClose} aria-label="메인 화면으로" title="메인 화면으로">
-          <LobbyIcon name="close" width={20} />
+          <LobbyIcon name="close" width={30} />
         </button>
         <button className="start-match" onClick={onStart} autoFocus>
           게임 시작

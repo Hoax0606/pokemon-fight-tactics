@@ -41,7 +41,8 @@ try {
   await patch(`s=>{s.players[0].hp=1;s.players[0].units=[]}`); await p.reload(); await reconnect(p); await p.waitForTimeout(500)
   await p.getByRole('button', { name: '전투 시작' }).click(); await p.waitForSelector('.knocked', { timeout: 15000 }); await shot('c-result')
   ok('끝난 판은 지움', await p.evaluate(() => !localStorage['pft:match']))
-  await p.locator('.knocked .again').click(); await p.waitForSelector('.room'); ok('나가기는 로비로', true)
+  await p.getByRole('button', { name: '나가기' }).click(); await p.waitForSelector('.result nav'); await shot('c-left'); ok('순위표 단추가 화면 안에 들어옴', await p.locator('.result nav').evaluate((e) => e.getBoundingClientRect().bottom <= innerHeight - 8)); ok('탈락하고 나가면 순위표', (await p.locator('.result .place').allInnerTexts()).join('') === '12345678' && (await p.locator('.result .end').first().innerText()) === '생존 중')
+  await p.locator('.result .again').click(); await p.waitForSelector('.room'); ok('순위표에서 한 판 더는 로비로', true)
   await p.evaluate(() => (localStorage['pft:match'] = '{깨짐')); await p.reload(); ok('깨진 저장 안내', (await p.locator('.lobby > p').innerText()).includes('불러올 수 없')); await shot('c-broken')
   await menu(p, 'AI 대전'); await p.waitForTimeout(400); await p.getByRole('button', { name: '설정' }).click(); await p.waitForTimeout(200); await shot('c-settings')
 } catch (e) { ok(e.message.slice(0, 300), false); await shot('fail') }

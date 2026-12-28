@@ -260,3 +260,21 @@ test('탈락하면 마지막 팀과 라운드가 순위표에 남고, 살아남�
   expect(me.last!.units.filter((u) => u.pos.zone === 'board').map((u) => [u.defId, u.items])).toContainEqual([mine[0].defId, ['hp']])
   expect(done.players.filter((p) => p.hp > 0).every((p) => p.last === undefined)).toBe(true)
 })
+
+test('탈락한 사람의 포켓몬은 바로 다음 라운드의 상점부터 다시 나온다', () => {
+  // 5번이 1코스트 한 계열을 풀에 남은 것까지 모두 쥐고 있다가 탈락한다.
+  const id = UNITS.find((u) => u.cost === 1)!.id
+  let found = 0
+  for (let seed = 0; seed < 40; seed++) {
+    const s = at(4, (p) => ({ shop: p.shop.map(() => null), ...(p.id === 5 ? { hp: 1, units: [unit({ zone: 'bench', slot: 0 }, id)] } : { units: front(3, 3), level: 3 }) }))
+    s.rng += seed
+    s.pool[id] = 0
+    const during = advance(s)
+    expect(during.players.some((p) => p.shop.includes(id))).toBe(false)
+    const next = advance(during)
+    expect(next).toMatchObject({ round: 5, phase: 'prep' })
+    expect(next.players[5].place).toBe(8)
+    if (next.players.some((p) => p.shop.includes(id))) found++
+  }
+  expect(found).toBeGreaterThan(0)
+})

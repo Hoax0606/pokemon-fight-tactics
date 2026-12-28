@@ -104,6 +104,10 @@ kbd { font: inherit; font-size: 12px; padding: 0 5px; border: 1px solid currentC
 
 .stage { position: absolute; inset: 0; background: #6db45e; }
 .stage canvas { touch-action: none; }
+/* 탈락하면 보드만 회색이 된다. 순위와 단추는 그대로 읽힌다. */
+.game[data-fallen='true'] .stage canvas { filter: grayscale(0.85) brightness(0.8); }
+/* 관전할 때는 두 편의 파랑과 빨강이 갈리도록 색을 조금 남긴다. */
+.game[data-out='true'][data-fallen='false'] .stage canvas { filter: grayscale(0.5) brightness(0.85); }
 .stage aside { position: absolute; top: calc(var(--top) + 10px); bottom: calc(var(--bottom) + 10px); width: 222px; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
 .stage aside > .panel { pointer-events: auto; }
 .left { left: 10px; }
@@ -238,6 +242,8 @@ kbd { font: inherit; font-size: 12px; padding: 0 5px; border: 1px solid currentC
 .players button[data-foe='true'] .who { padding-left: 6px; }
 .players button[aria-pressed='true'] { box-shadow: inset 3px 0 #fff; }
 .players button[data-out='true'] { height: 24px; }
+.players button[data-me='true'][data-out='true'] { background: rgb(9 40 34 / 0.86); }
+.game[data-out='true'] .players button[aria-pressed='true']:not([data-out='true']) { box-shadow: inset 0 0 0 2px var(--gold); }
 .players button[data-out='true'] :is(.hp-bar, .hp, .face, .lv) { visibility: hidden; }
 .hp-bar, .xp-bar { display: block; height: 5px; background: var(--line); border-radius: 3px; overflow: hidden; }
 .hp-bar i, .xp-bar i { display: block; height: 100%; background: #2a9247; }
@@ -640,21 +646,23 @@ kbd { font: inherit; font-size: 12px; padding: 0 5px; border: 1px solid currentC
 .modes [data-locked] svg { filter: grayscale(1) opacity(0.6); }
 /* 판에 들어가기 전의 로비 */
 .room { position: absolute; inset: 0; }
-.room li[data-me] .px2 > :first-child { margin-bottom: -44px; }
+.room li[data-me] .px2 > :first-child { margin-bottom: -54px; translate: 0 34px; }
 .room > ul { position: absolute; left: 100px; top: 84px; display: grid; grid-template: repeat(3, 144px) / repeat(3, 1fr); gap: 16px; width: 1080px; }
 .room li[data-me] { grid-area: 1 / 2 / 3 / 3; }
 .room li[data-me] .px2 { display: grid; align-content: center; justify-items: center; gap: 14px; height: 100%; }
-.room li button { display: grid; place-items: center; width: 100%; height: 100%; background: #093531d9; border: 4px solid var(--edge); box-shadow: inset 0 0 0 2px var(--line); }
-.room li button:hover { background: #146a60; }
+.room > ul > li > button { display: grid; place-items: center; width: 100%; height: 100%; background: #093531d9; border: 4px solid var(--edge); box-shadow: inset 0 0 0 2px var(--line); }
+.room > ul > li > button:hover { background: #146a60; }
 .room li i { width: 48px; height: 48px; background: linear-gradient(var(--pale), var(--pale)) center / 32px 6px no-repeat, linear-gradient(var(--pale), var(--pale)) center / 6px 32px no-repeat; border: 4px solid var(--line); }
-.room li button:is(:hover, :focus-visible) i { border-color: var(--accent); }
+.room > ul > li > button:is(:hover, :focus-visible) i { border-color: var(--accent); }
 .room > nav { position: absolute; left: 0; right: 0; top: 576px; display: flex; justify-content: center; gap: 12px; }
 .room .start-match { width: 320px; height: 72px; }
 .room .shut { display: grid; place-items: center; width: 72px; height: 72px; background: #146a60; border: 4px solid var(--edge); box-shadow: inset 0 2px 0 #35b3a0; }
 .room .shut:hover { background: #1f8577; }
+.room :is(.shut, li > button):active { translate: 0 2px; }
 .invite ul { display: grid; gap: 4px; margin: 0 0 14px; padding: 4px; list-style: none; background: var(--edge); }
 .invite li { display: grid; grid-template-columns: 1fr auto 96px; align-items: center; gap: 14px; padding: 6px 6px 6px 14px; background: var(--row); }
 .invite li button { height: 40px; font: inherit; color: var(--pale); background: var(--deep); border: 2px solid var(--line); }
+.invite li button:disabled { opacity: 0.55; }
 .invite p + p { margin-top: 8px; color: var(--pale); }
 .title .start-match { font: 700 36px/36px Galmuri11, sans-serif; letter-spacing: 4px; color: var(--on-yellow); background: var(--accent); border: 4px solid var(--edge); box-shadow: inset 0 -8px 0 #e59d00; }
 .title .start-match:hover { background: #ffe766; translate: 0 -2px; }
@@ -691,11 +699,12 @@ kbd { font: inherit; font-size: 12px; padding: 0 5px; border: 1px solid currentC
 .result h1 svg { width: 112px; height: 112px; margin-bottom: 14px; animation: rise 0.4s 0.4s steps(5) both; }
 .result:is([data-place='1'], [data-place='2'], [data-place='3'], [data-place='4']) h1 { color: #ffd83b; }
 .result[data-open='true'] { grid-template-rows: 1fr auto auto auto 1fr; background: #041e1bb8; }
-.result[data-open='true'] h1 { grid-row: 2; display: flex; align-items: center; gap: 16px; font-size: 48px; text-shadow: 2px 0 #14161f, -2px 0 #14161f, 0 2px #14161f, 0 -2px #14161f, 0 4px #14161f; animation: none; }
+.result[data-open='true'] h1 { grid-row: 2; display: flex; align-items: center; gap: 16px; width: 1000px; max-width: calc(100% - 24px); font-size: 48px; text-shadow: 2px 0 #14161f, -2px 0 #14161f, 0 2px #14161f, 0 -2px #14161f, 0 4px #14161f; animation: none; }
 .result[data-open='true'] h1 :is(small, em) { font-size: 24px; margin: 0; animation: none; }
 .result[data-open='true'] h1 svg { width: 42px; height: 42px; margin: 0; animation: none; }
 .result .px { grid-row: 3; width: 1000px; max-width: calc(100% - 24px); }
-.result .record ol > li { grid-template-columns: 36px 48px 84px 416px 1fr 84px; gap: 12px; min-height: 58px; padding: 0 14px 0 10px; text-align: left; animation: rise 0.3s steps(4) both; }
+.result .record header { display: grid; grid-template-columns: 44px 144px 396px 1fr; gap: 12px; padding: 6px 14px 4px 10px; font-size: 16px; line-height: 16px; color: var(--pale); background: none; }
+.result .record ol > li { grid-template-columns: 44px 48px 84px 396px 1fr 84px; gap: 12px; min-height: 54px; padding: 0 14px 0 6px; text-align: left; animation: rise 0.3s steps(4) both; }
 .result .record ol > li:nth-child(1) { animation-delay: 490ms; }
 .result .record ol > li:nth-child(2) { animation-delay: 420ms; }
 .result .record ol > li:nth-child(3) { animation-delay: 350ms; }
@@ -703,14 +712,18 @@ kbd { font: inherit; font-size: 12px; padding: 0 5px; border: 1px solid currentC
 .result .record ol > li:nth-child(5) { animation-delay: 210ms; }
 .result .record ol > li:nth-child(6) { animation-delay: 140ms; }
 .result .record ol > li:nth-child(7) { animation-delay: 70ms; }
-.result .place { font: 700 24px/1 Galmuri11, sans-serif; text-align: center; color: var(--pale) !important; }
-.result li[data-place='1'] .place { color: #ffcb1f !important; }
-.result li[data-place='2'] .place { color: #dfe6f2 !important; }
-.result li[data-place='3'] .place { color: #f0a86c !important; }
-.result .record ol > li[data-me='true'] { background: #1a756a; box-shadow: inset 0 0 0 4px var(--accent); }
+.result .place { display: grid; place-items: center; align-self: stretch; font: 700 24px/1 Galmuri11, sans-serif; color: var(--pale) !important; }
+.result li:is([data-place='1'], [data-place='2'], [data-place='3']) .place { color: var(--on-yellow) !important; background: #ffcb1f; }
+.result li[data-place='2'] .place { background: #c9d4e4; }
+.result li[data-place='3'] .place { background: #dd9258; }
+.result .record ol > li[data-me='true'] { background: #1f8577; box-shadow: inset 6px 0 var(--accent); }
+/* 트레이너 그림은 위가 비어 있어 줄을 높이지 않게 당긴다. */
+.result li .trainer-art { margin-top: -12px; }
 .result .who { display: grid; gap: 4px; }
+.result .who span { color: var(--pale); }
 .result .end { text-align: right; white-space: nowrap; }
-.result .record-team > li { height: 50px; }
+.result .record-team > li { height: 48px; }
+.result .record-team > .slot { width: 36px; height: 36px; background: #0d464180; box-shadow: inset 0 0 0 2px #2c8375; }
 .result .record-team .stars { inset: 26px 0 auto; }
 .held { position: absolute; left: 0; right: 0; bottom: -1px; display: flex; justify-content: center; }
 .held img { flex: none; width: 22px; height: 22px; margin: 0 -5px -4px; }
@@ -721,17 +734,20 @@ kbd { font: inherit; font-size: 12px; padding: 0 5px; border: 1px solid currentC
 :is(.result, .knocked) nav .again { color: var(--on-yellow); background: var(--accent); box-shadow: inset 0 -6px 0 #e59d00; }
 :is(.result, .knocked) nav .again:hover { background: #ffe766; }
 :is(.result, .knocked) nav button:focus-visible, .leave:focus-visible { outline: 4px solid #fff; outline-offset: 2px; }
+:is(.result, .knocked) nav button:active { translate: 0 2px; }
 .result nav .shut { display: grid; place-items: center; min-width: 48px; }
 .result nav .again { min-width: 240px; }
 
 /* 탈락한 순간의 띠와, 관전하는 동안의 나가기 */
-.players:focus { outline: none; }
+.players:focus:not(:focus-visible) { outline: none; }
+.knocked > *, .leave { zoom: max(1, var(--zoom, 1)); }
 .knocked { position: absolute; z-index: 5; inset: 34% 0 auto; display: grid; justify-items: center; gap: 14px; pointer-events: none; animation: rise 0.3s steps(4) both; }
 .knocked h2 { display: grid; justify-items: center; gap: 10px; width: 640px; max-width: 100%; padding: 16px 0 20px; font: 700 60px/1 Galmuri11, sans-serif; color: #fffaea; text-shadow: 0 4px 0 #14161f; background: linear-gradient(90deg, #0d464100, #0d4641 22% 78%, #0d464100); border: solid; border-width: 4px 0; border-image: linear-gradient(90deg, #ffcb1f00, #ffcb1f 22% 78%, #ffcb1f00) 1; outline: none; }
 .knocked[data-top='true'] h2 { color: #ffd83b; }
 .knocked h2 small { font: 20px/1 Galmuri9, sans-serif; color: var(--pale); }
 .knocked nav { pointer-events: auto; }
 .leave { position: absolute; z-index: 5; left: 50%; bottom: 24px; translate: -50% 0; }
+.leave:active { translate: -50% 2px; }
 @keyframes placed { from { scale: 2.4; opacity: 0; } to { scale: 1; opacity: 1; } }
 @keyframes rise { from { translate: 0 16px; opacity: 0; } to { translate: 0; opacity: 1; } }
 
@@ -818,7 +834,7 @@ kbd { font: inherit; font-size: 12px; padding: 0 5px; border: 1px solid currentC
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
   .play > span > span > span::before, .lobby h1 i { display: none; }
-  .result *, .trainer-art, .loot > span, .trainer-tag strong, .card[data-next], .card::after, .level-up i, .gold > b, .clock .timer { animation: none !important; }
+  .result *, .knocked, .trainer-art, .loot > span, .trainer-tag strong, .card[data-next], .card::after, .level-up i, .gold > b, .clock .timer { animation: none !important; }
   .fight-sign { animation-name: fade; }
   .level-up { animation-name: fade; }
   @keyframes fade { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
