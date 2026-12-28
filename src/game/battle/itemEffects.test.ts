@@ -26,7 +26,7 @@ const dealt = (items: ItemId[], kind: 'physical' | 'special', o = {}) => {
   e.maxHp = e.hp = 1e6
   return s.hit(f, e, 100, kind)
 }
-const stat = (items: ItemId[], star: Star = 1) => unitStats({ uid: 1, defId: MELEE, star, items, pos: { zone: 'bench', slot: 0 } })
+const stat = (items: ItemId[], star: Star = 1) => unitStats({ defId: MELEE, star, items })
 
 test('배율 아이템은 재료까지 더한 능력치에 곱하고, 진화의휘석은 3성이면 재료만 남는다', () => {
   const { stats } = unitDef(MELEE)
@@ -147,7 +147,7 @@ test('때리면 거는 것: 화상, 특방 감소, 기력, 자기 피해', () =>
   const spoon = hit('atkSpeed+mana')
   spoon.s.attack(spoon.f, spoon.e)
   expect(spoon.s.statOf(spoon.e, 'spDef')).toBeCloseTo(spoon.e.stats.spDef * (1 - ITEM.spoonShred))
-  const start = unitStats({ uid: 1, defId: MELEE, star: 1, items: ['atk+mana'], pos: { zone: 'bench', slot: 0 } }).manaStart
+  const start = unitStats({ defId: MELEE, star: 1, items: ['atk+mana'] }).manaStart
   expect(hit('atk+mana').f.mana - start).toBe(CONFIG.manaPerAttack + ITEM.fangMana)
   const orb = hit('spAtk+crit').f
   expect(orb.maxHp - orb.hp).toBeCloseTo(orb.maxHp * ITEM.orbCost)

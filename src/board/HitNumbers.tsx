@@ -15,6 +15,8 @@ const MAX = 256
 const LIFE = 0.8
 /** 잇달아 맞아도 겹치지 않게 번갈아 띄우는 자리(글자의 px). 체력바를 덮지 않게 위에서 시작한다. */
 const LANES = [[13, 8], [-13, 11], [16, 17], [-16, 20]]
+/** 아이템을 든 유닛은 체력바가 올라가므로 숫자도 그만큼 위에서 시작한다(글자의 px). */
+const GEAR_LIFT = 7
 const drawing = new THREE.Vector2()
 const color = new THREE.Color()
 
@@ -94,7 +96,8 @@ export function HitNumbers({ ref }: { ref: React.Ref<HitNumbersApi> }) {
       for (const { id, text, color: hex, crit } of numbers) {
         const v = views.get(id)
         if (!v) continue
-        const [x, y] = LANES[lane.current++ % LANES.length]
+        const [x, low] = LANES[lane.current++ % LANES.length]
+        const y = low + (v.items.length ? GEAR_LIFT : 0)
         color.set(hex)
         // 글자 사이는 테두리를 한 줄 겹친다.
         const step = CELL[0] - 1

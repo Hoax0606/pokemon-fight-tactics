@@ -38,7 +38,7 @@ function stressFight(): Fight {
     if (t % 60 === 0) for (const side of ['a', 'b'] as const) events.push({ t, k: 'field', effect: 'firestorm', side })
   }
   events.push({ t: end, k: 'end', winner: 'draw' })
-  return { a: 0, b: 1, ghost: false, seed: 0, result: { winner: 'draw', survivors: { a: 15, b: 15 }, ticks: end, events } }
+  return { a: 0, b: 1, ghost: false, seed: 0, teams: { a: [], b: [] }, gifts: [], result: { winner: 'draw', survivors: { a: 15, b: 15 }, ticks: end, events } }
 }
 
 /** AI 8명 판의 20라운드부터 한 번에 걸린 가장 긴 시간(ms). 전투는 게임처럼 하나씩 나눠 계산한다 (useMatch.ts). */

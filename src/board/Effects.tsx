@@ -131,7 +131,8 @@ export function Effects({ max, world, ref }: Props) {
             if (target !== v) p.shoot(chest(v), chest(target), main, 14, 0.2)
             p.burst(chest(target), main, 18, 1.3)
           }
-        } else if (e.k === 'death') p.burst(chest(v), main, 22, 1.2)
+        } else if (e.k === 'gear') p.burst(chest(v), 'electric', 18, 1.2)
+        else if (e.k === 'death') p.burst(chest(v), main, 22, 1.2)
         else if (e.k === 'revive') p.burst({ ...chest(v), y: 0.1 }, 'fairy', 30, 1.5)
       }
     },

@@ -102,6 +102,7 @@ export const TYPE_EFFECTS: Record<TypeId, TypeEffect> = {
       for (const f of own) {
         f.stats.atk *= 1 + value('dragon', tier)
         f.stats.spAtk *= 1 + value('dragon', tier)
+        f.flat.spAtk *= 1 + value('dragon', tier)
         if (tier >= 3) s.gainMana(f, f.stats.manaMax, true)
         if (tier >= 4) {
           s.addStatus(f, 'immune', FOREVER, 0)
@@ -151,10 +152,14 @@ export const TYPE_EFFECTS: Record<TypeId, TypeEffect> = {
   },
   ground: {
     onStart(s, side, tier, own) {
-      for (const f of own) raiseMaxHp(f, value('ground', tier))
+      const add = (f: Fighter, amount: number) => {
+        raiseMaxHp(f, amount)
+        f.flat.hp += amount
+      }
+      for (const f of own) add(f, value('ground', tier))
       if (tier < 3) return
       for (const f of s.team(side)) {
-        if (!own.includes(f)) raiseMaxHp(f, EFFECT.groundAlly)
+        if (!own.includes(f)) add(f, EFFECT.groundAlly)
         f.stats.atk *= 1 + EFFECT.groundAtk
         f.scale = EFFECT.groundScale
       }
@@ -225,7 +230,10 @@ export const TYPE_EFFECTS: Record<TypeId, TypeEffect> = {
   },
   psychic: {
     onStart(_s, _side, tier, own) {
-      for (const f of own) f.stats.spAtk += value('psychic', tier)
+      for (const f of own) {
+        f.stats.spAtk += value('psychic', tier)
+        f.flat.spAtk += value('psychic', tier)
+      }
     },
     onCast(s, tier, src) {
       if (tier >= 3) s.useSkill(src, EFFECT.psychicRecast)

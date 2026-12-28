@@ -6,7 +6,8 @@ import { unitDef } from '../data/units'
 import type { ItemId, Star } from '../game/types'
 import { skillOf } from '../game/units'
 import { BENCH_STEP, BENCH_Z, sameSpot } from './coords'
-import { ART_SIZE, barArt, barScale, INK, LARGE, SMALL } from './healthBar'
+import { ART_SIZE, barArt, barScale, INK, itemBoxes, LARGE, SMALL } from './healthBar'
+import { itemPixels } from './itemArt'
 import { EVOLVE, type Look, evolveLook } from './evolve'
 import { type UnitView, sizeOf } from './player'
 import { barTop, type Cell, frameAt, sheetOf, unitSize } from './sheets'
@@ -127,10 +128,18 @@ function artOf(star: Star, items: ItemId[]): THREE.DataTexture {
   const key = `${star} ${items.join()}`
   let art = arts.get(key)
   if (!art) {
-    art = new THREE.DataTexture(barArt(star, items), ...ART_SIZE)
-    art.colorSpace = THREE.SRGBColorSpace
-    art.needsUpdate = true
-    arts.set(key, art)
+    const data = barArt(star)
+    const made = (art = new THREE.DataTexture(data, ...ART_SIZE))
+    made.colorSpace = THREE.SRGBColorSpace
+    made.needsUpdate = true
+    arts.set(key, made)
+    // 아이템 그림은 다 불러온 다음에 칠한다.
+    for (const [spec, down] of [[SMALL, 0], [LARGE, SMALL.area[3]]] as const)
+      for (const [i, [x, y, size]] of itemBoxes(spec, star, items.length).entries())
+        void itemPixels(items[i], size).then((px) => {
+          for (let r = 0; r < size; r++) data.set(px.subarray(r * size * 4, (r + 1) * size * 4), ((y + r - spec.area[1] + down) * ART_SIZE[0] + x - spec.area[0]) * 4)
+          made.needsUpdate = true
+        })
   }
   return art
 }
@@ -142,7 +151,7 @@ const FILL = { a: ['#3fcf5a', '#9af5a6'], b: ['#ef4a3c', '#ff9a8e'] }
 
 /**
  * 체력바. 카메라와 거리에 상관없이 화면 픽셀에 맞춰 그려 선이 번지지 않는다.
- * 벤치에서는 싸우지 않으므로 든 아이템만 머리 위에 남긴다.
+ * 든 아이템은 막대 바로 아래에 그림으로 붙고, 벤치에서는 싸우지 않으므로 아이템만 남긴다.
  * 세로줄은 체력 300마다 하나라 체력이 많을수록 촘촘하다. 양 끝 마개가 별을 나타낸다: 동 1성, 은 2성, 금 3성.
  */
 const barMaterial = (side: 'a' | 'b', star: Star, items: ItemId[]) =>
@@ -152,31 +161,32 @@ const barMaterial = (side: 'a' | 'b', star: Star, items: ItemId[]) =>
     depthWrite: false,
     uniforms: {
       uScreen: screen, uLarge: large, uScale: scale, uArt: { value: artOf(star, items) },
-      uBench: { value: false }, uHp: { value: 1 }, uShield: { value: 0 }, uMana: { value: 0 }, uMaxHp: { value: 1 },
+      uBench: { value: false }, uLift: { value: items.length ? 1 : 0 }, uTop: { value: new THREE.Vector2(itemBoxes(SMALL, star, 1)[0][1], itemBoxes(LARGE, star, 1)[0][1]) }, uHp: { value: 1 }, uShield: { value: 0 }, uMana: { value: 0 }, uMaxHp: { value: 1 },
     },
     vertexShader: `
       uniform vec2 uScreen;
       uniform bool uLarge, uBench;
-      uniform float uScale;
+      uniform float uScale, uLift;
       varying vec2 vPx;
       void main() {
         vec4 at = projectionMatrix * modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
         vec2 mid = floor((at.xy / at.w * 0.5 + 0.5) * uScreen + 0.5);
         // 막대 몸통의 왼쪽 위가 (0, 0) 이고 아래로 갈수록 y 가 커진다.
         vPx = vec2(${pick((s) => s.area[0])}, ${pick((s) => s.area[1])}) + vec2(position.x + 0.5, 0.5 - position.y) * vec2(${pick((s) => s.area[2])}, ${pick((s) => s.area[3])});
-        vec2 px = mid + vec2(vPx.x - ${pick((s) => Math.floor(s.w / 2))}, ${pick((s) => s.rise)} - (uBench ? ${pick((s) => s.h)} : 0.0) - vPx.y) * uScale;
+        vec2 px = mid + vec2(vPx.x - ${pick((s) => Math.floor(s.w / 2))}, ${pick((s) => s.rise)} + uLift * ${pick((s) => s.lift)} - vPx.y) * uScale;
         gl_Position = vec4(px / uScreen * 2.0 - 1.0, 0.0, 1.0);
       }`,
     fragmentShader: `
       varying vec2 vPx;
       uniform bool uLarge, uBench;
+      uniform vec2 uTop;
       uniform sampler2D uArt;
       uniform float uHp, uShield, uMana, uMaxHp;
       float near(float v) { return floor(v + 0.5); }
       void main() {
         vec2 p = floor(vPx);
-        // 막대 위 가운데는 아이템, 양옆은 별 마개다.
-        if (uBench && (p.y >= 0.0 || abs(p.x / ${pick((s) => s.w)} - 0.5) > 0.33)) discard;
+        // 막대 아래 가운데는 아이템, 양옆은 별 마개다.
+        if (uBench && p.y < (uLarge ? uTop.y : uTop.x)) discard;
         vec2 cell = p - vec2(${pick((s) => s.area[0])}, ${pick((s) => s.area[1])});
         vec4 c = texelFetch(uArt, ivec2(cell) + ivec2(0, uLarge ? ${SMALL.area[3]} : 0), 0);
         if (c.a < 0.5) {

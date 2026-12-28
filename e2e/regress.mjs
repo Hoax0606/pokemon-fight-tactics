@@ -141,7 +141,7 @@ await step('로딩 화면', async () => {
 })
 await step('판에 들어가는 화면', async () => {
   const q = await (await b.newContext({ viewport: { width: 1280, height: 720 } })).newPage(); q.on('pageerror', (e) => errs.add(`PAGE ${e.message}`)); await q.goto(process.env.URL); await q.waitForSelector('.boot', { state: 'detached' })
-  await q.locator('.play').click(); await q.getByRole('button', { name: 'AI 대전' }).click(); await q.waitForSelector('.versus')
+  await q.locator('.play').click(); await q.getByRole('button', { name: 'AI 대전' }).click(); await q.locator('.room .start-match').click(); await q.waitForSelector('.versus')
   const me = () => q.evaluate(() => JSON.stringify(JSON.parse(localStorage['pft:match']).players[0])); const before = await me()
   ok('여덟 명이 나옴', (await q.locator('.versus li').count()) === 8 && (await q.locator('.versus .portrait').count()) === 8)
   await q.waitForTimeout(1500); await q.keyboard.press('d'); await q.keyboard.press('f')
@@ -154,7 +154,7 @@ await step('보드가 늦게 올 때', async () => {
   // 15초 한도를 1.5초로 줄여서 본다.
   const q = await (await b.newContext()).newPage(); await q.addInitScript(() => { const wait = setTimeout; window.setTimeout = (f, ms, ...a) => wait(f, ms === 15000 ? 1500 : ms, ...a) })
   let send; const held = new Promise((k) => (send = k)); await q.route('**/Board-*.js', async (r) => { await held; await r.continue() })
-  await q.goto(process.env.URL, { waitUntil: 'commit' }); await q.waitForSelector('.boot', { state: 'detached' }); await q.locator('.play').click(); await q.getByRole('button', { name: 'AI 대전' }).click()
+  await q.goto(process.env.URL, { waitUntil: 'commit' }); await q.waitForSelector('.boot', { state: 'detached' }); await q.locator('.play').click(); await q.getByRole('button', { name: 'AI 대전' }).click(); await q.locator('.room .start-match').click()
   await q.waitForSelector('.versus'); await q.waitForSelector('.versus', { state: 'detached', timeout: 8000 }); await q.waitForTimeout(1200)
   ok('보드가 없으면 갇히지 않고, 준비 시간도 안 감', !(await q.locator('.progress').innerText()).includes('초'))
   send(); await q.waitForSelector('canvas'); await q.waitForFunction(() => document.querySelector('.progress').innerText.includes('초'), null, { timeout: 5000 }); ok('보드가 오면 준비 시간 시작', true); await q.close()
@@ -172,12 +172,16 @@ await step('로비 키보드', async () => {
   ok('Tab 을 누르면 플레이부터', (await focus()).startsWith('플레이'))
   await q.keyboard.press('Enter'); await q.waitForSelector('.modes')
   ok('모드는 세 개', (await q.locator('.modes h2').allInnerTexts()).join() === 'AI 대전,일반전,랭크전')
-  ok('게임 선택에서 AI 대전에 초점', (await focus()) === '시작')
+  ok('게임 선택에서 AI 대전에 초점', (await focus()) === '선택')
   ok('준비 중 모드는 못 누름', (await q.locator('.modes button:disabled').count()) === 2)
   await q.mouse.click(5, 300); await q.keyboard.press('Escape')
   ok('Esc 로 로비에 돌아와 플레이에 초점', (await focus()).startsWith('플레이'))
   await q.keyboard.press('Enter'); await q.getByRole('button', { name: '뒤로' }).click(); ok('뒤로 단추로 로비에 돌아옴', await q.locator('.lobby').isVisible())
-  await q.locator('.play').click(); await q.waitForSelector('.modes'); await q.keyboard.press('Enter'); await q.waitForSelector('.shop'); ok('Enter 로 AI 대전 시작', true)
+  await q.locator('.play').click(); await q.waitForSelector('.modes'); await q.keyboard.press('Enter'); await q.waitForSelector('.room'); ok('로비에서 게임 시작에 초점', (await focus()) === '게임 시작'); await shot(q, 'regress-room')
+  ok('나 하나와 초대할 자리 일곱', (await q.locator('.room > ul > li').count()) === 8 && (await q.locator('.room li button').count()) === 7)
+  await q.locator('.room li button').first().click(); await q.locator('.invite').waitFor(); await shot(q, 'regress-invite'); await q.keyboard.press('Escape'); await q.waitForTimeout(100); ok('초대 창만 닫히고 로비는 그대로', !(await q.locator('.invite').count()) && (await q.locator('.room').isVisible()))
+  await q.keyboard.press('Escape'); ok('Esc 로 게임 선택에 돌아옴', await q.locator('.modes').isVisible()); await q.keyboard.press('Enter'); await q.locator('.room .shut').click(); ok('✕ 로 메인 화면에', await q.locator('.lobby').isVisible())
+  await q.locator('.play').click(); await q.waitForSelector('.modes'); await q.keyboard.press('Enter'); await q.waitForSelector('.room'); await q.keyboard.press('Enter'); await q.waitForSelector('.shop'); ok('Enter 로 AI 대전 시작', true)
   await q.close()
 })
 const lobby = async (o, before = () => {}, quiet = false, query = '') => {
@@ -227,7 +231,7 @@ await step('로비 크기', async () => {
   const box = (sel) => q.evaluate((sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round) }, sel)
   const at = async (name, sel, want) => { const got = await box(sel); ok(`시안 자리: ${name} ${got}`, got.every((v, i) => Math.abs(v - want[i]) <= 1)) }
   await at('로고', '.lobby h1 img', [14, 10, 348, 84]); await at('플레이', '.play', [888, 550, 372, 124]); await at('친구 창', '.friends', [1032, 74, 232, 212]); await at('상점', '.lobby nav button', [938, 14, 94, 48])
-  await q.locator('.play').click(); await at('첫 카드', '.modes li', [196, 148, 280, 404]); await at('시작', '.start-match', [212, 468, 248, 64]); await q.keyboard.press('Escape')
+  await q.locator('.play').click(); await at('첫 카드', '.modes li', [196, 148, 280, 404]); await at('선택', '.start-match', [212, 468, 248, 64]); await q.keyboard.press('Escape')
   await q.locator('.pass-card').click(); await at('첫 보상', '.rewards li', [40, 200, 140, 196]); await at('받기', '.rewards .claim', [510, 340, 112, 44]); await at('주간 임무', '.missions', [40, 416, 1200, 244]); await q.keyboard.press('Escape')
   await q.getByRole('button', { name: '설정' }).click(); await at('설정 창', '.settings', [360, 26, 560, 598]); await at('닫기', '.settings .close', [866, 36, 44, 44]); await q.keyboard.press('Escape')
   const sizes = []; for (const h of [720, 800, 880, 960, 1040, 1080]) sizes.push(await dot(Math.round((h * 16) / 9), h))
@@ -254,7 +258,7 @@ await step('로비 창이 안 겹침', async () => {
     await q.locator('.more').click()
     ok(`${width}x${height} 로비 창이 안 잘리고 안 겹침`, await clean('.lobby h1, .lobby nav button, .friends, .play, .pass-card, .hud > footer'))
     ok(`${width}x${height} 스크롤은 창이 작을 때만`, await q.evaluate(() => { const m = document.querySelector('.title'); return m.scrollWidth > m.clientWidth === innerWidth < 960 && m.scrollHeight > m.clientHeight === innerHeight < 540 }))
-    await q.locator('.play').click(); ok(`${width}x${height} 게임 선택 카드가 안 잘리고 안 겹침`, await clean('.page h1, .page header button, .modes li, .hud > footer')); await q.keyboard.press('Escape')
+    await q.locator('.play').click(); ok(`${width}x${height} 게임 선택 카드가 안 잘리고 안 겹침`, await clean('.page h1, .page header button, .modes li, .hud > footer')); await q.locator('.modes .start-match').click(); ok(`${width}x${height} 로비 자리가 안 잘리고 안 겹침`, await clean('.page h1, .page header button, .room > ul > li, .room > nav button, .hud > footer')); await q.locator('.room .shut').click()
     await q.locator('.pass-card').click(); ok(`${width}x${height} 패스 화면이 안 잘리고 안 겹침`, await clean('.page h1, .page header button, .pass-level, .rewards li, .missions, .hud > footer'))
     await q.context().close()
   }
@@ -263,7 +267,7 @@ await step('단추 끝을 눌러도 눌림', async () => {
   const q = await lobby({ viewport: { width: 1280, height: 720 } })
   const edge = async (sel, to) => { for (const side of ['위', '아래']) { await q.mouse.move(640, 400); const r = await q.locator(sel).boundingBox(); await q.mouse.move(r.x + r.width / 2, side === '위' ? r.y + 1 : r.y + r.height - 1); await q.waitForTimeout(80); await q.mouse.down(); await q.waitForTimeout(80); await q.mouse.up(); await q.waitForTimeout(150); const hit = await q.locator(to).count(); ok(`${sel} ${side}쪽 끝`, hit); if (hit && to !== '.versus') await q.keyboard.press('Escape'); await q.waitForTimeout(50) } }
   await edge('.play', '.modes'); await edge('.pass-card', '.rewards'); await edge('.lobby nav button:last-child', '.settings')
-  await q.locator('.play').click(); const r = await q.locator('.start-match').boundingBox(); await q.mouse.move(r.x + 100, r.y + 1); await q.mouse.down(); await q.waitForTimeout(80); await q.mouse.up(); await q.waitForTimeout(300); ok('시작 위쪽 끝', (await q.locator('.modes').count()) === 0)
+  await q.locator('.play').click(); const r = await q.locator('.start-match').boundingBox(); await q.mouse.move(r.x + 100, r.y + 1); await q.mouse.down(); await q.waitForTimeout(80); await q.mouse.up(); await q.waitForTimeout(300); ok('선택 위쪽 끝', (await q.locator('.modes').count()) === 0)
   await q.context().close()
 })
 await step('단축키 바꾸기', async () => {

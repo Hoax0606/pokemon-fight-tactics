@@ -31,13 +31,17 @@ try {
   const [i0, i1] = [await p.locator('[data-item="0"]').boundingBox(), await p.locator('[data-item="1"]').boundingBox()]
   const hold = async (ms) => { await p.mouse.move(i0.x + 20, i0.y + 18); await p.mouse.down(); await p.mouse.move(i1.x + 20, i1.y + 18, { steps: 5 }); await p.waitForTimeout(ms) }
   await hold(450); ok('재료 위에 대면 게이지가 참', await p.locator('.brew').isVisible()); await shot('b-brew'); await p.mouse.up(); await p.waitForTimeout(700); ok('다 차기 전에 놓으면 안 합쳐짐', (await save()).players[0].items.length === 5)
-  await hold(1250); ok('다 차면 합쳐짐', (await save()).players[0].items.includes('hp+atk') && !(await p.locator('.brew').count())); await p.mouse.up()
+  const bag = async () => (await save()).players[0].items
+  await hold(1250); ok('다 차도 손을 놓기 전에는 안 합쳐짐', !(await bag()).includes('hp+atk') && (await p.locator('.brew').innerText()).includes('놓으면')); await shot('b-brew-full')
+  await p.mouse.move(i1.x + 20, i1.y + 160, { steps: 4 }); await p.mouse.up(); await p.waitForTimeout(100); ok('다 찬 뒤에 다른 데로 가져가 놓으면 안 합쳐짐', (await bag()).length === 5)
+  await hold(1250); await p.mouse.up(); await p.waitForTimeout(100); ok('다 찬 뒤에 놓으면 합쳐짐', (await bag()).includes('hp+atk') && !(await p.locator('.brew').count()))
   await shot('b-late'); await p.keyboard.press('KeyD'); await p.waitForTimeout(100); ok('D 새로고침', (await save()).players[0].gold === 85)
   await p.getByRole('button', { name: '전투 시작' }).click(); await p.waitForTimeout(4500); await shot('b-battle')
   ok('전투 중 저장은 준비 단계 그대로', (await save()).phase === 'prep')
   await patch(`s=>{s.players[0].hp=1;s.players[0].units=[]}`); await p.reload(); await reconnect(p); await p.waitForTimeout(500)
-  await p.getByRole('button', { name: '전투 시작' }).click(); await p.waitForSelector('.result', { timeout: 15000 }); await shot('c-result'); ok('결과: ' + (await p.locator('h1').innerText()), true)
+  await p.getByRole('button', { name: '전투 시작' }).click(); await p.waitForSelector('.knocked', { timeout: 15000 }); await shot('c-result')
   ok('끝난 판은 지움', await p.evaluate(() => !localStorage['pft:match']))
+  await p.locator('.knocked .again').click(); await p.waitForSelector('.room'); ok('나가기는 로비로', true)
   await p.evaluate(() => (localStorage['pft:match'] = '{깨짐')); await p.reload(); ok('깨진 저장 안내', (await p.locator('.lobby > p').innerText()).includes('불러올 수 없')); await shot('c-broken')
   await menu(p, 'AI 대전'); await p.waitForTimeout(400); await p.getByRole('button', { name: '설정' }).click(); await p.waitForTimeout(200); await shot('c-settings')
 } catch (e) { ok(e.message.slice(0, 300), false); await shot('fail') }

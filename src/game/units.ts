@@ -22,7 +22,7 @@ export function skillOf({ defId, star }: Pick<Unit, 'defId' | 'star'>): Skill {
 }
 
 /** 별과 아이템까지 반영해 전투를 시작할 때의 능력치 */
-export function unitStats({ defId, star, items }: Unit): Stats {
+export function unitStats({ defId, star, items }: Pick<Unit, 'defId' | 'star' | 'items'>): Stats {
   const { stats, cost } = unitDef(defId)
   const item = itemStats(items)
   const mult = itemMult(items, star)

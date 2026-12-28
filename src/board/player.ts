@@ -86,24 +86,37 @@ export class BattlePlayer {
   done = false
   readonly views = new Map<number, UnitView>()
   readonly log = new BattleLog()
-  private readonly events: BattleEvent[]
-  private readonly endTick: number
+  private events: BattleEvent[] = []
+  private endTick = 0
   private readonly bodies = new Map<number, Body>()
   private next = 0
   private ahead = 0
+  /** 이미 알린 기술. 싸우는 중에 아이템을 주어 사건이 밀려도 두 번 알리지 않는다. */
+  private told = new Set<string>()
   private readonly entering: Entering | null
   private readonly kind?: EntranceKind
 
   constructor(events: BattleEvent[], kind?: EntranceKind) {
     this.kind = kind
     this.events = events
-    this.endTick = (events.at(-1)?.t ?? 0) + LINGER_TICKS
     while (events[this.next]?.k === 'spawn' || (events[this.next]?.t === 0 && events[this.next]?.k === 'mana'))
       this.apply(events[this.next++])
+    this.swap(events)
+    this.entering = kind ? new Entering(kind, [...this.views.values()]) : null
+  }
+
+  /** 앞으로의 일을 바꾼다. 싸우는 중에 아이템을 주면 결과가 달라진다. 이미 보여 준 사건까지는 같아야 한다. */
+  swap(events: BattleEvent[]): void {
+    // 미리 알린 기술도 같은 데까지만 알린 것으로 친다.
+    let same = this.next
+    while (same < this.ahead && this.events[same].t === events[same]?.t && this.events[same].k === events[same].k) same++
+    this.ahead = Math.min(this.ahead, same)
+    this.events = events
+    this.endTick = (events.at(-1)?.t ?? 0) + LINGER_TICKS
     // 길을 미리 알아야 멈칫하지 않고 이어 걷는다.
+    for (const b of this.bodies.values()) b.steps.length = 1
     for (const e of events)
       if (e.k === 'move') this.bodies.get(e.id)?.steps.push({ ...hexToWorld(e.to), t: e.t, ticks: e.ticks })
-    this.entering = kind ? new Entering(kind, [...this.views.values()]) : null
   }
 
   /** 볼에서 나오는 중이라 아직 싸우지 않는다. */
@@ -155,7 +168,9 @@ export class BattlePlayer {
     while (this.ahead < this.events.length && this.events[this.ahead].t <= this.tick + ticks) {
       const e = this.events[this.ahead++]
       // 다른 전투를 보는 사이 지나간 기술은 건너뛴다.
-      if (e.k === 'cast' && e.t > this.tick) return e
+      if (e.k !== 'cast' || e.t <= this.tick || this.told.has(`${e.id} ${e.t}`)) continue
+      this.told.add(`${e.id} ${e.t}`)
+      return e
     }
     return null
   }
@@ -264,6 +279,9 @@ export class BattlePlayer {
         break
       case 'mana':
         v.mana = e.mana
+        break
+      case 'gear':
+        ;[v.items, v.hp, v.maxHp] = [e.items, e.hp, e.maxHp]
         break
       case 'status':
         if (e.on) v.statuses.add(e.status)

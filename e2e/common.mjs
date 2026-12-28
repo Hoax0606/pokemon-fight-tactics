@@ -37,11 +37,12 @@ export async function lobby(p) {
   await p.locator('.lobby').waitFor()
 }
 
-/** 로비에서 새 판을 시작한다. */
+/** 메인 화면에서 모드를 고르고 로비를 거쳐 새 판을 시작한다. */
 export async function menu(p, name) {
   await lobby(p)
   await p.locator('.play').click({ timeout: 4000 })
   await p.getByRole('button', { name }).click({ timeout: 4000 })
+  await p.locator('.room .start-match').click({ timeout: 4000 })
   await p.waitForSelector('.versus', { state: 'detached' })
 }
 

@@ -1,10 +1,9 @@
 import { expect, test } from 'vitest'
-import type { ItemId, Star } from '../game/types'
-import { ART_SIZE, barArt, barBoxes, barScale, LARGE, SMALL } from './healthBar'
+import type { Star } from '../game/types'
+import { ART_SIZE, barArt, barBoxes, barScale, itemBoxes, LARGE, SMALL } from './healthBar'
 
-const THREE_ITEMS: ItemId[] = ['hp+atk', 'def', 'hp']
-const bounds = (spec: typeof SMALL, star: Star, items: ItemId[] = []) => {
-  const all = barBoxes(spec, star, items)
+const bounds = (spec: typeof SMALL, star: Star) => {
+  const all = barBoxes(spec, star)
   const [x, y] = [Math.min(0, ...all.map((b) => b[0])), Math.min(0, ...all.map((b) => b[1]))]
   return { x, y, w: Math.max(spec.w, ...all.map((b) => b[0] + b[2])) - x, h: Math.max(spec.h, ...all.map((b) => b[1] + b[3])) - y }
 }
@@ -15,20 +14,24 @@ test('마개까지 합친 크기가 디자인 문서와 같다', () => {
   expect(sizes(LARGE)).toEqual([[71, 14], [73, 20], [79, 24]])
 })
 
-test('아이템 자리가 디자인 문서와 같고 그림 칸을 넘지 않는다', () => {
-  const firsts = (spec: typeof SMALL, star: Star) => [1, 2, 3].map((n) => barBoxes(spec, star, THREE_ITEMS.slice(0, n)).slice(barBoxes(spec, star, []).length)[0].slice(0, 2))
-  expect(firsts(SMALL, 1)).toEqual([[18, -7], [14, -7], [11, -7]])
-  expect(firsts(LARGE, 3)).toEqual([[27, -16], [22, -16], [17, -16]])
+test('아이템은 막대 바로 아래에 겹치지 않게 놓이고 그림 칸을 넘지 않는다', () => {
   for (const spec of [SMALL, LARGE])
-    for (const star of [1, 2, 3] as const) {
-      const b = bounds(spec, star, THREE_ITEMS)
-      const [x, y, w, h] = spec.area
-      expect(b.x >= x && b.y >= y && b.x + b.w <= x + w && b.y + b.h <= y + h).toBe(true)
-    }
+    for (const star of [1, 2, 3] as const)
+      for (const n of [1, 2, 3]) {
+        const boxes = itemBoxes(spec, star, n)
+        const [x, y, , h] = spec.area
+        expect(boxes).toHaveLength(n)
+        for (const [bx, by, bw, bh] of boxes) {
+          expect(by).toBeGreaterThanOrEqual(spec.h)
+          expect(bx >= Math.max(0, x) && by >= y && bx + bw <= spec.w && by + bh <= y + h).toBe(true)
+        }
+        // 가운데에서 1px 넘게 치우치지 않는다.
+        expect(Math.abs(boxes[0][0] - (spec.w - boxes.at(-1)![0] - spec.item))).toBeLessThanOrEqual(1)
+      }
 })
 
 test('마개의 색과 투명한 곳이 그림에 그대로 들어간다', () => {
-  const data = barArt(2, [])
+  const data = barArt(2)
   const at = (x: number, y: number) => [...data.slice((y * ART_SIZE[0] + x) * 4, (y * ART_SIZE[0] + x) * 4 + 4)]
   expect(at(-3 - SMALL.area[0], 3 - SMALL.area[1])).toEqual([255, 255, 255, 255]) // 은 기둥의 밝은 줄
   expect(at(20, 3 - SMALL.area[1])[3]).toBe(0) // 체력 칸은 비워 둔다

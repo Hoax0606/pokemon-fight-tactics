@@ -1,5 +1,12 @@
 /** 로비 창들의 도트 그림. 한 칸이 한 도트이고, 뒤에 적은 색이 앞의 색을 덮는다. */
 const ICONS = {
+  crown: { size: 20, paths: [
+    ['#2b1a14', 'M9 2h2v2h1v3h1v2h1V8h1V6h1V5h3v3h-1v9H2V8H1V5h3v1h1v2h1v1h1V7h1V4h1z'],
+    ['#e8c25a', 'M9 4h2v3h1v3h3V8h1V6h2v2h-1v6H3V8H2V6h2v2h1v2h3V7h1z'],
+    ['#c9962c', 'M3 15h14v1H3z'],
+    ['#fff0b8', 'M9 5h1v4H9zM4 10h1v3H4z'],
+    ['#d8452f', 'M9 11h2v2H9z'],
+  ] },
   robot: { size: 20, paths: [
     ['#2b1a14', 'M9 1h2v3h5v2h2v2h1v5h-1v2h-2v3H4v-3H2v-2H1V8h1V6h2V4h5z'],
     ['#d8452f', 'M9 2h2v2H9z'],

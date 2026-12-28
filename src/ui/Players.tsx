@@ -33,7 +33,7 @@ export const ranked = (players: Player[]) => [...players].sort((a, b) => (a.plac
 export function Players({ players, hpOf, viewing, foe, ghost, next, onView }: Props) {
   const rows = ranked(players)
   return (
-    <section className="players" aria-label="플레이어">
+    <section className="players" aria-label="플레이어" tabIndex={-1}>
       <ol>
         {rows.map((p) => {
           const face = faceOf(p)

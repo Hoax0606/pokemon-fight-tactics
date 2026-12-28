@@ -52,6 +52,8 @@ export const CONFIG = {
   manaOnHitScale: 50, // [임시]
   manaOnHitMax: 20, // [임시]
   tickRate: 30,
+  /** 싸우는 중에 준 아이템이 듣기까지. 화면이 새 결과를 받아 이어 붙일 틈이다. [임시] */
+  giftTicks: 10,
   moveTicks: 15, // [임시]
   /** 기술로 날아가거나 끌려가는 시간 */
   skillMoveTicks: 8, // [임시]
@@ -78,6 +80,8 @@ export function roundKind(round: number): RoundKind {
 }
 
 /** 그 라운드의 준비 시간(초) */
+/** 탈락하고 관전할 때의 준비 시간. AI 는 바로 준비를 마친다. [임시] */
+export const WATCH_SECONDS = 5
 export const prepSeconds = (round: number): number => (round <= OPENING.length ? CONFIG.openingPrepSeconds : CONFIG.prepSeconds)
 
 /** 처음 야생 3라운드는 0, 이후 7라운드마다 1씩 는다. */

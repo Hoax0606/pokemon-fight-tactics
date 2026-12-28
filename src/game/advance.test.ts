@@ -189,7 +189,7 @@ test('전투 중에는 상점과 벤치만 바꿀 수 있고 전투 결과는 �
   }
   for (const cmd of [
     { t: 'sell', uid: board[0].uid },
-    { t: 'equip', item: 0, uid: board[0].uid },
+    { t: 'unequip', uid: board[0].uid },
     { t: 'move', uid: board[0].uid, to: { zone: 'bench', slot: 5 } },
     { t: 'move', uid: spare.uid, to: { zone: 'board', row: 3, col: 3 } },
   ] as const)
@@ -204,11 +204,39 @@ test('같은 라운드에 모두 탈락해도 순위가 1위부터 8위까지 �
   expect(advance(end)).toEqual(end)
 })
 
-test('사람이 탈락하면 판이 끝나고 남은 플레이어는 체력 순이다', () => {
-  const s = at(4, (p) => (p.id === 0 ? { hp: 1 } : { hp: 50 + p.id }))
-  const end = advance(advance(s))
-  expect(end.phase).toBe('over')
-  expect(end.players.map((p) => p.place)).toEqual([8, 7, 6, 5, 4, 3, 2, 1])
+test('사람이 탈락해도 남은 사람끼리 한 명이 남을 때까지 싸운다', () => {
+  let s = at(4, (p) => (p.id === 0 ? { hp: 1 } : { hp: 20 + p.id, units: front(3), level: 3 }))
+  s = advance(advance(s))
+  expect(s).toMatchObject({ phase: 'prep', round: 5 })
+  expect(s.players[0]).toMatchObject({ place: 8, units: [], last: { round: 4 } })
+  expect(s.players.slice(1).every((p) => p.place === null)).toBe(true)
+  expect(apply(s, 0, { t: 'reroll' })).toMatchObject({ ok: false })
+  for (let i = 0; s.phase !== 'over' && i < 200; i++) {
+    s = advance(s)
+    // 탈락한 사람은 다시 싸우지 않고 아무것도 받지 않는다.
+    expect(s.fights.some((f) => f.a === 0 || f.b === 0)).toBe(false)
+    expect(s.players[0]).toMatchObject({ place: 8, units: [], hp: 0 })
+  }
+  expect(s.phase).toBe('over')
+  expect(s.players.map((p) => p.place).sort()).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
+})
+
+test('야생에게 져서 탈락하면 바닥에 남은 구체도 풀로 돌아간다', () => {
+  let left = 0
+  for (const d of UNITS) {
+    const s = at(10, (p) => (p.id ? { units: front(6, 3), level: 6 } : { hp: 1, units: [unit({ zone: 'board', row: 0, col: 0 }, d.id, 2)] }))
+    expect(roundKind(s.round)).toBe('wild')
+    for (const u of s.players.flatMap((p) => p.units)) s.pool[u.defId] -= copies(u)
+    const during = advance(s)
+    const after = advance(during)
+    if (after.players[0].place === null) continue
+    if (during.players[0].orbs!.some((o) => o.t !== Infinity && o.units.length)) left++
+    expect(after.players[0].orbs ?? []).toEqual([])
+    const all = stock(after)
+    for (const p of after.players) for (const o of p.orbs ?? []) for (const id of o.units) all[id]++
+    expect(all).toEqual(newPool())
+  }
+  expect(left).toBeGreaterThan(0)
 })
 
 test('탈락한 플레이어의 유닛과 진열은 풀로 돌아간다', () => {
@@ -218,4 +246,17 @@ test('탈락한 플레이어의 유닛과 진열은 풀로 돌아간다', () => 
   const after = advance(advance(s))
   expect(stock(after)).toEqual(newPool())
   expect(after.players[5]).toMatchObject({ units: [], hp: 0, place: 8 })
+})
+
+test('탈락하면 마지막 팀과 라운드가 순위표에 남고, 살아남은 사람에게는 남지 않는다', () => {
+  const s = at(12, (p) => (p.id === 0 ? { hp: 1, units: [{ ...unit({ zone: 'board', row: 0, col: 0 }), items: ['hp'] }, unit({ zone: 'bench', slot: 0 })] } : { units: front(5, 3), level: 5 }))
+  const mine = s.players[0].units
+  const over = advance({ ...s })
+  const done = over.phase === 'battle' ? advance(over) : over
+  const me = done.players[0]
+  expect(me.place).toBe(8)
+  expect(me.units).toEqual([])
+  expect(me.last).toMatchObject({ round: 12 })
+  expect(me.last!.units.filter((u) => u.pos.zone === 'board').map((u) => [u.defId, u.items])).toContainEqual([mine[0].defId, ['hp']])
+  expect(done.players.filter((p) => p.hp > 0).every((p) => p.last === undefined)).toBe(true)
 })

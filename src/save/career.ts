@@ -34,10 +34,14 @@ export function totals({ places }: Career) {
 
 const cost = (id: string) => unitDef(id).cost
 
-export function gameOf(units: Unit[], place: number): Omit<Game, 'at'> {
-  const team = units.filter((u) => u.pos.zone === 'board').map((u): [string, Star] => [u.defId, u.star])
-  return { place, team: team.sort((a, b) => cost(b[0]) - cost(a[0]) || b[1] - a[1]) }
-}
+/** 보드의 유닛. 코스트가 높은 것부터, 같으면 별이 많은 것부터 */
+export const boardOf = (units: Unit[]): Unit[] =>
+  units.filter((u) => u.pos.zone === 'board').sort((a, b) => cost(b.defId) - cost(a.defId) || b.star - a.star)
+
+export const gameOf = (units: Unit[], place: number): Omit<Game, 'at'> => ({
+  place,
+  team: boardOf(units).map((u): [string, Star] => [u.defId, u.star]),
+})
 
 /** 기권한 판. 그 자리에서 탈락한 것으로 보고, 남은 사람 가운데 꼴찌로 친다. */
 export const givenUp = ({ players }: MatchState): Omit<Game, 'at'> =>

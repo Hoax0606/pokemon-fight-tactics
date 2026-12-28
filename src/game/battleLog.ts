@@ -47,6 +47,7 @@ export class BattleLog {
     if (!u) return
     if (e.k === 'mana') u.mana = e.mana
     else if (e.k === 'stats') u.stats = u.stats && { ...u.stats, ...e.now }
+    else if (e.k === 'gear') [u.items, u.hp, u.maxHp, u.stats] = [e.items, e.hp, e.maxHp, e.stats]
     else if (e.k === 'revive') [u.hp, u.shield] = [e.hp, 0]
     else if (e.k === 'death') [u.hp, u.alive] = [0, false]
     else if (e.k === 'hp') {

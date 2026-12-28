@@ -3,7 +3,7 @@ import { EFFECT } from '../../data/synergies'
 import { unitDef } from '../../data/units'
 import { COLS, ROWS, distance, neighbors, toBattleHex } from '../hex'
 import { Rng } from '../rng'
-import type { BattleEvent, BattleResult, BattleSetup, Hex, HpKind, ItemId, ModStat, Side, Source, Star, StartStats, StatMod, Stats, Status, TypeId, Unit } from '../types'
+import type { BattleEvent, BattleResult, BattleSetup, Gift, Hex, HpKind, ItemId, ModStat, Side, Source, Star, StartStats, StatMod, Stats, Status, TypeId, Unit } from '../types'
 import { unitStats } from '../units'
 import { countTypes, tierOf } from '../synergy'
 import { gearOf } from './itemEffects'
@@ -37,6 +37,8 @@ export interface Fighter {
   clone: boolean
   hp: number
   maxHp: number
+  /** 시너지가 곱하지 않고 더해 준 몫. 싸우는 중에 받은 아이템은 이 몫을 부풀리지 않는다. */
+  flat: { hp: number; spAtk: number }
   shield: number
   mana: number
   /** 화면에 보이는 크기 배율 */
@@ -68,7 +70,7 @@ function toFighter(unit: Unit, side: Side, id: number): Fighter {
     id, side, defId: unit.defId, star: unit.star, types: def.types, items: unit.items, gear: gearOf({ items: unit.items, types: def.types }),
     at: toBattleHex(unit.pos, side),
     alive: true, clone: false,
-    hp: stats.hp, maxHp: stats.hp, shield: 0,
+    hp: stats.hp, maxHp: stats.hp, flat: { hp: 0, spAtk: 0 }, shield: 0,
     mana: stats.manaStart,
     scale: 1, stats, target: null, nextAttack: 0, statuses: {}, stacks: {}, mods: [],
   }
@@ -101,14 +103,17 @@ export class Sim {
   private queue: { at: number; run: () => void }[] = []
   /** 먼저 움직이는 쪽. 틱마다 바꿔 한쪽이 계속 유리하지 않게 한다. */
   private first: Side
+  /** 싸우는 중에 받을 아이템 */
+  private readonly gifts: { t: number; to: Fighter; items: ItemId[] }[]
 
-  constructor(a: BattleSetup, b: BattleSetup, seed: number, record = true) {
+  constructor(a: BattleSetup, b: BattleSetup, seed: number, record = true, gifts: Gift[] = []) {
     this.rng = new Rng(seed)
     this.record = record
     this.first = this.rng.int(2) ? 'a' : 'b'
     const onBoard = (s: BattleSetup) => s.units.filter((u) => u.pos.zone === 'board')
     const units = [...onBoard(a).map((u) => [u, 'a'] as const), ...onBoard(b).map((u) => [u, 'b'] as const)]
     this.fighters = units.map(([u, side], id) => toFighter(u, side, id))
+    this.gifts = gifts.map(({ t, uid, items }) => ({ t, items, to: this.fighters[units.findIndex(([u, side]) => side === 'a' && u.uid === uid)] }))
     this.tiers = { a: tiersOf(a), b: tiersOf(b) }
     const activeOf = (side: Side) =>
       START_ORDER.flatMap((type): [TypeEffect, number, TypeId][] => {
@@ -317,6 +322,29 @@ export class Sim {
         delete f.statuses[status]
         this.emit({ k: 'status', id: f.id, status, on: false })
       }
+  }
+
+  /** 싸우는 중에 아이템을 갈아 끼운다. 능력치는 늘어난 만큼 바로 늘고, 새 완성품의 시작 효과도 이때 나온다. */
+  private wear(f: Fighter, items: ItemId[]): void {
+    if (!f.alive) return
+    const [was, now] = [unitStats(f), unitStats({ ...f, items })]
+    // 시너지가 곱한 능력치는 비율로, 더한 능력치는 차이로 옮긴다.
+    const grown = (f.maxHp - f.flat.hp) * (now.hp / was.hp - 1)
+    f.maxHp += grown
+    f.hp += grown
+    for (const k of ['atk', 'atkSpeed'] as const) f.stats[k] *= now[k] / was[k]
+    f.stats.spAtk += (f.stats.spAtk - f.flat.spAtk) * (now.spAtk / was.spAtk - 1)
+    for (const k of ['def', 'spDef', 'crit', 'critMult'] as const) f.stats[k] += now[k] - was[k]
+    const held = new Map(f.gear)
+    f.items = items
+    f.gear = gearOf(f)
+    const shown = this.statsNow(f)
+    this.shown.set(f.id, shown)
+    this.emit({ k: 'gear', id: f.id, items, hp: f.hp, maxHp: f.maxHp, stats: { ...statsOf(f), ...shown } })
+    this.gainMana(f, now.manaStart - was.manaStart, true)
+    const { mana } = f
+    for (const [effect, n] of f.gear) if (n > (held.get(effect) ?? 0)) effect.onStart?.(this, f.side, n - (held.get(effect) ?? 0), [f])
+    if (f.mana !== mana) this.emit({ k: 'mana', id: f.id, mana: f.mana })
   }
 
   /** force는 이어지는 기술 중에도 채운다. */
@@ -568,6 +596,7 @@ export class Sim {
 
   step(): void {
     if (this.winner) return
+    for (const g of this.gifts) if (g.t === this.tick) this.wear(g.to, g.items)
     this.damageOverTime()
     this.runQueue()
     this.expireStatuses()
@@ -594,8 +623,8 @@ export class Sim {
   }
 }
 
-export function simulate(a: BattleSetup, b: BattleSetup, seed: number, record = true): BattleResult {
-  const s = new Sim(a, b, seed, record)
+export function simulate(a: BattleSetup, b: BattleSetup, seed: number, record = true, gifts: Gift[] = []): BattleResult {
+  const s = new Sim(a, b, seed, record, gifts)
   while (!s.winner) s.step()
   return s.result()
 }

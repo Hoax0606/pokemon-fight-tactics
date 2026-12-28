@@ -1,42 +1,7 @@
 import { TOOLS } from '../dev/tools'
 import { KeySettings } from './KeySettings'
-import { useEffect, useRef } from 'react'
-import type { Player } from '../game/types'
 import type { Settings } from '../save/save'
 import { LobbyDialog } from './LobbyDialog'
-import { nameOf } from './Players'
-
-export function ResultScreen({ players, onNew, onQuit }: { players: Player[]; onNew: () => void; onQuit: () => void }) {
-  const rows = [...players].sort((a, b) => a.place! - b.place!)
-  const title = useRef<HTMLHeadingElement>(null)
-  useEffect(() => title.current?.focus(), [])
-  const mine = players.find((p) => p.human)!.place!
-  return (
-    <main className="start result">
-      <h1 ref={title} tabIndex={-1}>
-        {mine === 1 ? '우승했습니다!' : `${mine}위로 마쳤습니다`}
-      </h1>
-      <ol>
-        {rows.map((p) => (
-          <li key={p.id} data-me={p.human}>
-            <b>{p.place}위</b>
-            <span>{nameOf(p)}</span>
-            <span>레벨 {p.level}</span>
-            <span>체력 {p.hp}</span>
-          </li>
-        ))}
-      </ol>
-      <nav>
-        <button className="btn primary" onClick={onNew}>
-          새 게임
-        </button>
-        <button className="btn" onClick={onQuit}>
-          처음 화면
-        </button>
-      </nav>
-    </main>
-  )
-}
 
 const QUALITY = { auto: '자동', high: '높음', low: '낮음' } as const
 

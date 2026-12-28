@@ -21,9 +21,11 @@ export function Portrait({ look, scale, walking = false }: { look: TrainerId; sc
   )
 }
 
+export const playerName = (user: AccountView) => user.nickname ?? (user.state === 'loading' ? '연결 중' : user.state === 'offline' ? '연결 안 됨' : '손님')
+
 /** 로비 왼쪽 위의 내 카드. 누르면 트레이너, 전적, 계정을 보여 준다. */
 export function Profile({ user, trainer }: { user: AccountView; trainer: TrainerId }) {
-  const name = user.nickname ?? (user.state === 'loading' ? '연결 중' : user.state === 'offline' ? '연결 안 됨' : '손님')
+  const name = playerName(user)
   const [open, setOpen] = useState(false)
   return (
     <>

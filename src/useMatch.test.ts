@@ -82,14 +82,27 @@ test('미리 계산한 전투 시작은 그 사이에 판이 바뀌었으면 버
 })
 
 test('판이 끝나면 순위와 마지막 팀을 남긴다', () => {
-  // 유닛 하나로 버티면 곧 탈락한다. 탈락하면 유닛이 풀로 돌아가 결과 화면에는 팀이 없다.
+  // 유닛 하나로 버티면 곧 탈락한다. 탈락하면 유닛이 풀로 돌아간다.
   let s = start()
-  while (s.match!.phase !== 'over') {
-    expect(s.ended).toBeUndefined()
+  while (!s.ended) {
+    expect(s.match!.players[0].place).toBeNull()
     s = roundKind(s.match!.round) === 'item' ? matchReducer(s, { t: 'nextItemRound' }) : matchReducer(matchReducer(s, { t: 'begin' }), { t: 'finish' })
   }
   const me = s.match!.players[0]
   expect(me.units).toEqual([])
   expect(s.ended!.place).toBe(me.place)
   expect(s.ended!.team.length).toBeGreaterThan(0)
+})
+
+test('탈락하면 그때 전적에 한 번 남고, 판은 이어진다', () => {
+  let s = matchReducer(skipTo(4), { t: 'begin' })
+  const m = s.match!
+  s = { ...s, match: { ...m, players: m.players.map((p) => (p.human ? { ...p, hp: 1 } : p)), fights: m.fights.map((f) => (f.a === 0 ? { ...f, result: { ...f.result, winner: 'b' as const } } : f)) } }
+  const out = matchReducer(s, { t: 'finish' })
+  expect(out).toMatchObject({ match: { phase: 'prep', round: 5 }, ended: { place: 8 } })
+  let next = matchReducer(out, { t: 'begin' })
+  expect(next.ended).toBeUndefined()
+  next = matchReducer(next, { t: 'finish' })
+  expect(next.ended).toBeUndefined()
+  expect(next.match!.round).toBe(6)
 })

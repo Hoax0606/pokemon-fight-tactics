@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { CONFIG, prepSeconds, roundKind, stageOf } from '../data/config'
+import { CONFIG, prepSeconds, roundKind, stageOf, WATCH_SECONDS } from '../data/config'
 import { TestPause, testPause } from '../dev/TestPause'
 import { TOOLS } from '../dev/tools'
 import type { BattleLog } from '../game/battleLog'
@@ -133,6 +133,7 @@ export function TopBar({ match, waiting, log, speed, onSpeed, onBegin, onNext, o
   const { round, phase } = match
   const kind = roundKind(round)
   const { stage, step } = stageOf(round)
+  const watching = match.players[0].place !== null
   return (
     <header className="topbar">
       <div className="progress">
@@ -140,14 +141,14 @@ export function TopBar({ match, waiting, log, speed, onSpeed, onBegin, onNext, o
           {stage}-{step}
         </p>
         <Track key={`stage${stage}`} match={match} />
-        {phase === 'battle' ? <BattleClock log={log} /> : kind !== 'item' && !waiting && <Countdown key={round} total={prepSeconds(round)} onZero={onBegin} />}
+        {phase === 'battle' ? <BattleClock log={log} /> : (watching || kind !== 'item') && !waiting && <Countdown key={round} total={watching ? WATCH_SECONDS : prepSeconds(round)} onZero={kind === 'item' ? onNext : onBegin} />}
       </div>
       <div className="action">
         {phase === 'battle' ? TOOLS && (
           <button key="speed" className="btn" onClick={onSpeed} aria-label={`전투 속도 ${speed}배, 바꾸기`}>
             속도 {speed}배
           </button>
-        ) : kind === 'item' ? (
+        ) : watching ? null : kind === 'item' ? (
           <button className="btn primary" onClick={onNext}>
             다음
           </button>

@@ -1,9 +1,8 @@
-import type { ItemId, Star, VitaminId } from '../game/types'
-import { ITEM_COLORS } from './art'
+import type { Star } from '../game/types'
 
-/** 체력바에서 변하지 않는 부분(별 등급 마개, 든 아이템)과 치수. 좌표는 px 이고 (0, 0)은 막대 몸통의 왼쪽 위다. */
+/** 체력바에서 변하지 않는 부분(별 등급 마개)과 치수, 아이템 자리. 좌표는 px 이고 (0, 0)은 막대 몸통의 왼쪽 위다. */
 
-type Box = [x: number, y: number, w: number, h: number]
+export type Box = [x: number, y: number, w: number, h: number]
 interface Spec {
   /** 막대 몸통 */
   w: number
@@ -15,9 +14,10 @@ interface Spec {
   mana: number
   /** 막대 윗변이 머리 위로 올라가는 높이 */
   rise: number
+  /** 막대 아래에 붙는 아이템 칸의 한 변. 이웃한 칸은 테두리를 함께 쓴다. */
   item: number
-  itemPad: number
-  itemLift: number
+  /** 아이템을 들면 얼굴을 덜 가리게 막대를 더 올리는 높이 */
+  lift: number
   /** 왼쪽 마개. 오른쪽은 뒤집어 쓴다. */
   caps: Record<Star, Box[]>
   /** 마개와 아이템까지 모두 들어가는 칸 */
@@ -26,14 +26,14 @@ interface Spec {
 
 /** 720p 와 1080p 의 그림을 따로 둔다. 1.5배로 늘리면 선이 번진다. */
 export const SMALL: Spec = {
-  w: 42, h: 9, line: 1, hp: 4, shine: 1, mana: 2, rise: 15, item: 6, itemPad: 1, itemLift: 1,
+  w: 42, h: 9, line: 1, hp: 4, shine: 1, mana: 2, rise: 15, item: 14, lift: 11,
   caps: { 1: [[-3, 0, 4, 9]], 2: [[-4, -2, 5, 13]], 3: [[-4, -1, 5, 11], [-5, -3, 7, 4], [-5, 8, 7, 4]] },
-  area: [-5, -10, 52, 22],
+  area: [-5, -3, 52, 29],
 }
 export const LARGE: Spec = {
-  w: 63, h: 14, line: 2, hp: 6, shine: 2, mana: 3, rise: 22, item: 9, itemPad: 2, itemLift: 2,
+  w: 63, h: 14, line: 2, hp: 6, shine: 2, mana: 3, rise: 22, item: 21, lift: 17,
   caps: { 1: [[-4, 0, 6, 14]], 2: [[-5, -3, 7, 20]], 3: [[-6, -2, 8, 18], [-8, -5, 11, 7], [-8, 12, 11, 7]] },
-  area: [-8, -16, 79, 35],
+  area: [-8, -5, 79, 45],
 }
 /** 큰 그림은 작은 그림 아래에 붙인다. */
 export const ART_SIZE = [LARGE.area[2], SMALL.area[3] + LARGE.area[3]] as const
@@ -54,9 +54,9 @@ export function barScale(height: number): { large: boolean; scale: number } {
   return { large, scale }
 }
 
-/** 마개와 아이템을 칠할 상자. 뒤의 것이 위에 온다. */
-export function barBoxes(spec: Spec, star: Star, items: ItemId[]): [...Box, string][] {
-  const { w: W, line: o, item, itemPad, itemLift, caps } = spec
+/** 마개를 칠할 상자. 뒤의 것이 위에 온다. */
+export function barBoxes(spec: Spec, star: Star): [...Box, string][] {
+  const { w: W, line: o, caps } = spec
   const [light, base, dark] = METAL[star]
   const left: [...Box, string][] = caps[star].flatMap(([x, y, w, h]) => {
     const [fw, fh] = [w - 2 * o, h - 2 * o]
@@ -71,28 +71,22 @@ export function barBoxes(spec: Spec, star: Star, items: ItemId[]): [...Box, stri
     return boxes
   })
   const right = left.map(([x, y, w, h, c]): [...Box, string] => [W - x - w, y, w, h, c])
-  const top = Math.min(0, ...caps[star].map(([, y]) => y)) - item - itemLift
-  const first = Math.floor((W - (items.length * (item + 1) - 1)) / 2)
-  const held = items.flatMap((id, i) => {
-    const [a, b = a] = id.split('+') as VitaminId[]
-    const x = first + i * (item + 1)
-    const n = item - 2 * itemPad
-    const boxes: [...Box, string][] = [[x, top, item, item, INK]]
-    for (let j = 0; j < n; j++) {
-      boxes.push([x + itemPad, top + itemPad + j, n - j, 1, ITEM_COLORS[a]])
-      if (j) boxes.push([x + itemPad + n - j, top + itemPad + j, j, 1, ITEM_COLORS[b]])
-    }
-    return boxes
-  })
-  return [...left, ...right, ...held]
+  return [...left, ...right]
 }
 
-/** 두 크기의 마개와 아이템을 한 장에 칠한다. 빈 곳은 투명하다. */
-export function barArt(star: Star, items: ItemId[]): Uint8Array {
+/** 든 아이템 n개의 칸. 막대와 마개 바로 아래 가운데에 나란히 붙는다. */
+export function itemBoxes({ w, h, item, caps }: Spec, star: Star, n: number): Box[] {
+  const top = Math.max(h, ...caps[star].map(([, y, , tall]) => y + tall))
+  const first = Math.floor((w - (n * (item - 1) + 1)) / 2)
+  return Array.from({ length: n }, (_, i) => [first + i * (item - 1), top, item, item])
+}
+
+/** 두 크기의 마개를 한 장에 칠한다. 빈 곳은 투명하다. */
+export function barArt(star: Star): Uint8Array {
   const [width, height] = ART_SIZE
   const data = new Uint8Array(width * height * 4)
   for (const [spec, down] of [[SMALL, 0], [LARGE, SMALL.area[3]]] as const)
-    for (const [x, y, w, h, color] of barBoxes(spec, star, items)) {
+    for (const [x, y, w, h, color] of barBoxes(spec, star)) {
       const rgb = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16))
       for (let py = y; py < y + h; py++)
         for (let px = x; px < x + w; px++) data.set([...rgb, 255], ((py - spec.area[1] + down) * width + px - spec.area[0]) * 4)

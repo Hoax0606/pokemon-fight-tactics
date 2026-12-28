@@ -68,7 +68,7 @@ test('전투 중에도 벤치끼리는 바로 합쳐지고, 보드의 2성과는
   if (!r.ok) throw new Error(r.reason)
   const mine = r.state.players[0].units.filter((u) => u.defId === A)
   expect(mine).toMatchObject([{ uid: 1, star: 2, pos: cell(3) }, { uid: 2, star: 2, pos: bench(0) }, { uid: 4, star: 2, pos: bench(2) }])
-  expect(replay(r.state, r.state.fights.find((f) => f.a === 0)!)).toEqual(replay(fight, fight.fights.find((f) => f.a === 0)!))
+  expect(replay(r.state.fights.find((f) => f.a === 0)!)).toEqual(replay(fight.fights.find((f) => f.a === 0)!))
   expect(advance(r.state).players[0].units.filter((u) => u.defId === A)).toMatchObject([{ uid: 1, star: 3, pos: cell(3) }])
 })
 
@@ -138,7 +138,7 @@ test('다른 사람의 전투도 다시 계산하면 결과가 같다', () => {
     s = advance(s)
     if (s.phase !== 'battle') continue
     for (const f of s.fights) {
-      const again = replay(s, f)
+      const again = replay(f)
       expect(again).toMatchObject({ winner: f.result.winner, survivors: f.result.survivors, ticks: f.result.ticks })
       expect(again.events.length).toBeGreaterThan(0)
     }

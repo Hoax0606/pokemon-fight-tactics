@@ -1,4 +1,5 @@
 import { type PointerEvent as Press, useContext, useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { ITEM_COLORS } from '../board/art'
 import { ITEM_ART } from '../board/itemArt'
 import { REMOVER_ICON, REMOVER_NAME, VITAMINS, itemIcon, itemName, madeItem, ITEM } from '../data/items'
@@ -87,13 +88,20 @@ export function Items({ items, removers, picked, onPick, onCombine, onDrop }: Pr
   const moved = useRef(false)
   /** 끌던 재료를 대고 있는 다른 재료의 번호 */
   const [brew, setBrew] = useState<number | null>(null)
+  /** 게이지가 다 차서, 여기서 놓으면 합쳐진다. */
+  const [ready, setReady] = useState(false)
+  const done = useRef<number | null>(null)
   useEffect(() => {
     if (brew === null || !drag) return
     const id = setTimeout(() => {
-      latest.current.onCombine(drag.index, brew)
-      setDrag(null)
+      done.current = brew
+      setReady(true)
     }, BREW)
-    return () => clearTimeout(id)
+    return () => {
+      clearTimeout(id)
+      done.current = null
+      setReady(false)
+    }
   }, [brew, drag])
   useEffect(() => {
     if (!drag) return
@@ -112,7 +120,14 @@ export function Items({ items, removers, picked, onPick, onCombine, onDrop }: Pr
     const up = (e: PointerEvent) => {
       setDrag(null)
       if (!moved.current) return
-      if (document.elementFromPoint(e.clientX, e.clientY)?.tagName === 'CANVAS') latest.current.onDrop(drag.index)
+      const under = document.elementFromPoint(e.clientX, e.clientY)
+      if (under?.tagName === 'CANVAS') {
+        // 마우스를 멈춘 사이에 유닛이 움직였을 수 있으므로 지금 누가 밑에 있는지 다시 가리킨다.
+        flushSync(() => under.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: e.clientX, clientY: e.clientY, pointerId: e.pointerId, pointerType: e.pointerType })))
+        latest.current.onDrop(drag.index)
+      }
+      const over = under?.closest<HTMLElement>('[data-item]')
+      if (over && done.current === Number(over.dataset.item)) latest.current.onCombine(drag.index, done.current)
     }
     const cancel = () => setDrag(null)
     window.addEventListener('pointermove', move)
@@ -130,12 +145,11 @@ export function Items({ items, removers, picked, onPick, onCombine, onDrop }: Pr
 
   if (!items.length && !removers) return null
   const held = picked === null ? null : items[picked]
-  /** 마우스로는 끌어다 대야 합쳐진다. 키보드로는 차례로 고르면 합쳐진다. */
-  const click = (i: number, byKey = false) => {
-    // 끌어다 놓은 다음에 따라오는 클릭은 버린다.
-    if (moved.current) return
+  /** 키보드로 고른다. 차례로 고르면 합쳐진다. 마우스로는 끌어다 놓아야만 한다. */
+  const click = (i: number, byKey: boolean) => {
+    if (!byKey) return
     if (picked === i) onPick(null)
-    else if (byKey && held && i !== REMOVER && combine(held, items[i])) onCombine(picked!, i)
+    else if (held && i !== REMOVER && combine(held, items[i])) onCombine(picked!, i)
     else onPick(i)
   }
   const press = (index: number) => (e: Press) => {
@@ -143,7 +157,6 @@ export function Items({ items, removers, picked, onPick, onCombine, onDrop }: Pr
     moved.current = false
     setDrag({ index, x: e.clientX, y: e.clientY })
   }
-  const key = () => void (moved.current = false)
   return (
     <section ref={box} className="items" aria-label="아이템 보관함">
       <ul>
@@ -163,7 +176,6 @@ export function Items({ items, removers, picked, onPick, onCombine, onDrop }: Pr
               }}
               onPointerDown={press(i)}
               onKeyDown={(e) => {
-                key()
                 if (e.code === recipe && !e.repeat && !e.metaKey && !e.ctrlKey) setOpen(open === i ? null : i)
               }}
               onClick={(e) => click(i, e.detail === 0)}
@@ -174,27 +186,26 @@ export function Items({ items, removers, picked, onPick, onCombine, onDrop }: Pr
         ))}
         {removers > 0 && (
           <li>
-            <button aria-pressed={picked === REMOVER} aria-label={`${REMOVER_NAME} ${removers}개`} title={`${REMOVER_NAME}\n유닛의 아이템을 모두 빼서 돌려받습니다`} onPointerDown={press(REMOVER)} onKeyDown={key} onClick={() => click(REMOVER)}>
+            <button aria-pressed={picked === REMOVER} aria-label={`${REMOVER_NAME} ${removers}개`} title={`${REMOVER_NAME}\n유닛의 아이템을 모두 빼서 돌려받습니다`} onPointerDown={press(REMOVER)} onClick={(e) => click(REMOVER, e.detail === 0)}>
               <RemoverTile count={removers} />
             </button>
           </li>
         )}
       </ul>
       {picked !== null && (
-        <p className="hint" role="status">
+        <p className="sr" role="status">
           {held
-            ? `${itemName(held)}: ${itemText(held).replace(/\.$/, '')}. 줄 유닛을 누르세요.${isVitamin(held) ? ' 다른 재료 위에 끌어다 대고 있으면 합쳐집니다.' : ''}`
-            : `${REMOVER_NAME}: 아이템을 뺄 유닛을 누르세요.`}
-          {held && isVitamin(held) && <span className="sr"> 키보드로는 다른 재료에서 Enter를 누르면 합쳐집니다.</span>}
+            ? `${itemName(held)}: ${itemText(held).replace(/\.$/, '')}. 줄 유닛을 고르세요.${isVitamin(held) ? ' 다른 재료에서 Enter를 누르면 합쳐집니다.' : ''}`
+            : `${REMOVER_NAME}: 아이템을 뺄 유닛을 고르세요.`}
         </p>
       )}
       {open !== null && items[open] && <Recipes item={items[open]} items={items} index={open} />}
       {drag && brew !== null && items[brew] && (
-        <div key={brew} className="popover brew">
+        <div key={brew} className="popover brew" data-ready={ready}>
           <ItemTile item={combine(items[drag.index], items[brew])!} />
           <p>
             <b>{itemName(combine(items[drag.index], items[brew])!)}</b>
-            <small>조합 중</small>
+            <small>{ready ? '손을 놓으면 완성' : '조합 중'}</small>
           </p>
           <span>
             <i style={{ animationDuration: `${BREW}ms` }} />
@@ -208,7 +219,7 @@ export function Items({ items, removers, picked, onPick, onCombine, onDrop }: Pr
   )
 }
 
-/** 재료를 우클릭하면 나오는 조합표. 가진 재료는 밝게 보인다. */
+/** 재료를 우클릭하면 나오는 조합표. 한 줄이 이 재료 + 다른 재료 = 완성품이고, 다른 재료도 가졌으면 밝게 보인다. */
 function Recipes({ item, items, index }: { item: ItemId; items: ItemId[]; index: number }) {
   if (!isVitamin(item))
     return (
@@ -228,12 +239,15 @@ function Recipes({ item, items, index }: { item: ItemId; items: ItemId[]; index:
           const made = combine(item, v)!
           return (
             <li key={v} data-have={have}>
+              <ItemTile item={item} />
+              <span aria-hidden="true">+</span>
               <ItemTile item={v} />
-              <span aria-hidden="true">→</span>
+              <span aria-hidden="true">=</span>
               <ItemTile item={made} />
               <span>
-                <b>{itemName(made)}</b> <i>+ {itemName(v)}</i>
-                {have && <em>지금 가능</em>}
+                <b>{itemName(made)}</b>
+                <i>{itemName(item)} + {itemName(v)}</i>
+                {have && <em>재료 있음</em>}
                 <small>{itemEffect(made)}</small>
               </span>
             </li>

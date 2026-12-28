@@ -1,7 +1,7 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { type Ref, useEffect, useImperativeHandle, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { STARTERS, type TrainerId } from '../data/trainers'
+import type { TrainerId } from '../data/trainers'
 import type { Point } from './coords'
 import { inside, standAt, walk } from './stroll'
 import { CAMERA_TILT, calm } from './UnitSprite'
@@ -26,14 +26,13 @@ export interface TrainerApi {
   /** 맞아서 움찔한다. */
   flinch: () => void
 }
-/** 머리 꼭대기의 높이. 기본 둘은 나머지보다 크게 그렸다. */
-const headOf = (look: TrainerId) => (STARTERS.includes(look) ? 1.52 : 1.12)
+/** 머리 꼭대기의 높이 */
+const HEAD = 1.12
 const above = new THREE.Vector3()
 
 /** 보드 옆에 선 사람. 누를 수 없고, 전투에 영향을 주지 않는다. onMove 로 머리 위의 화면 자리를 알린다. */
 export function Trainer({ look, home, onMove, ref }: { look: TrainerId; home: Point; onMove?: (x: number, y: number) => void; ref?: Ref<TrainerApi> }) {
   const { camera, gl, size } = useThree()
-  const head = headOf(look)
   const root = useRef<THREE.Group>(null)
   const body = useRef<THREE.Mesh>(null)
   const at = useRef(standAt(home))
@@ -82,7 +81,7 @@ export function Trainer({ look, home, onMove, ref }: { look: TrainerId; home: Po
     m.position.x = calm.matches ? 0 : Math.sin(hurt * 16) * 0.09 * hurt
     g.position.set(s.x, 0, s.z)
     if (!onMove) return
-    above.set(s.x, head * Math.cos(CAMERA_TILT), s.z + 0.2 - head * Math.sin(CAMERA_TILT)).project(camera)
+    above.set(s.x, HEAD * Math.cos(CAMERA_TILT), s.z + 0.2 - HEAD * Math.sin(CAMERA_TILT)).project(camera)
     const [x, y] = [((above.x + 1) / 2) * size.width, ((1 - above.y) / 2) * size.height]
     if (Math.abs(x - shown.current.x) + Math.abs(y - shown.current.y) < 0.3) return
     onMove((shown.current.x = x), (shown.current.y = y))

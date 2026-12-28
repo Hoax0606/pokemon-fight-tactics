@@ -7,7 +7,7 @@ export interface Friend {
   round?: string
 }
 
-const STATE = { on: '접속 중', game: '게임 중', off: '오프라인' }
+export const STATE = { on: '접속 중', game: '게임 중', off: '오프라인' }
 const MARK = { on: '■', game: '▶', off: '□' }
 
 /** 온라인 서버가 생기기 전까지는 늘 비어 있다. 주소 뒤에 ?friends=1 을 붙이면 목록 모양을 볼 수 있다. */
@@ -18,7 +18,7 @@ const SAMPLE: Friend[] = [
   { name: '도토리', state: 'off' },
   { name: '느긋한곰', state: 'off' },
 ]
-const FRIENDS = new URLSearchParams(location.search).has('friends') ? SAMPLE : []
+export const FRIENDS = new URLSearchParams(location.search).has('friends') ? SAMPLE : []
 
 /** 로비 오른쪽 위의 친구 창. 접으면 접속한 친구만 한 줄씩, 펼치면 모두를 두 줄씩 보여 준다. */
 export function Friends({ friends = FRIENDS }: { friends?: Friend[] }) {

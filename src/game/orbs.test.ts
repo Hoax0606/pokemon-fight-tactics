@@ -117,18 +117,18 @@ test('싸우는 중에도 주울 수 있고, 받은 포켓몬은 보드의 유�
   expect(me.units.every((u) => u.star === 1)).toBe(true)
 })
 
-test('구체를 열면 포켓몬은 바로 오고, 골드와 아이템은 바닥에 흩어져 하나씩 줍는다', () => {
+test('구체를 열면 포켓몬, 아이템, 제거기는 바로 오고, 골드만 바닥에 흩어져 하나씩 줍는다', () => {
   let s = wild(4, 1, { units: [], items: [], gold: 5, orbs: [orb({ gold: 15, items: ['atk'], removers: 1, units: [UNITS[0].id] }), orb({ id: 2 })] })
   s = collect(s, 1)
   const [me] = s.players
-  expect(me).toMatchObject({ gold: 5, items: [] })
+  expect(me).toMatchObject({ gold: 5, items: ['atk'], removers: 1 })
   expect(me.units).toHaveLength(1)
   const loose = me.orbs!.filter((o) => o.look === 'loose')
-  expect(loose.map((o) => o.gold).filter(Boolean).reduce((a, b) => a + b)).toBe(15)
-  expect(loose.filter((o) => o.gold).length).toBeLessThanOrEqual(5)
+  expect(loose.map((o) => o.gold).reduce((a, b) => a + b)).toBe(15)
+  expect(loose.length).toBeLessThanOrEqual(5)
   expect(new Set(me.orbs!.map((o) => o.id)).size).toBe(me.orbs!.length)
   for (const o of loose) {
-    expect([o.gold > 0, o.items.length === 1, o.removers === 1].filter(Boolean)).toHaveLength(1)
+    expect(o).toMatchObject({ items: [], removers: 0 })
     s = collect(s, o.id)
   }
   expect(s.players[0]).toMatchObject({ gold: 20, items: ['atk'], removers: 1, orbs: [{ id: 2 }] })
@@ -142,16 +142,19 @@ test('바닥에 떨어진 것을 주우면 골드, 아이템, 제거기, 포켓�
   expect(apply(s, 0, { t: 'collect', id: 9 }).ok).toBe(false)
 })
 
-test('같은 포켓몬 셋이 되면 합쳐지고, 벤치가 가득 차면 그 값만큼 골드로 받는다', () => {
+test('같은 포켓몬 셋이 되면 합쳐지고, 벤치가 가득 찬 채 전투가 시작되면 그 값만큼 골드로 받는다', () => {
   const bench = (n: number, id = UNITS[0].id): Unit[] => Array.from({ length: n }, (_, slot) => ({ uid: 500 + slot, defId: id, star: 1, items: [], pos: { zone: 'bench', slot } }))
   const pair = wild(4, 1, { units: bench(2), orbs: [orb({ units: [UNITS[0].id] })] })
   expect(collect(pair, 1).players[0].units).toMatchObject([{ star: 2 }])
   const full = UNITS.slice(1, 10).map((d, slot): Unit => ({ uid: 600 + slot, defId: d.id, star: 1, items: [], pos: { zone: 'bench', slot } }))
   const five = strong[0]
   const s = wild(4, 1, { units: full, gold: 0, orbs: [orb({ units: [five.id] })] })
-  const next = collect(s, 1)
+  const before = s.pool[five.id]
+  const { player, sold } = openOrb(s.players[0], s.players[0].orbs![0], s.pool, 1e6)
+  const next = { players: [player], pool: s.pool }
+  expect(sold).toEqual([0])
   expect(next.players[0]).toMatchObject({ gold: five.cost, units: full, orbs: [] })
-  expect(next.pool[five.id]).toBe(s.pool[five.id] + 1)
+  expect(next.pool[five.id]).toBe(before + 1)
 })
 
 test('줍지 않은 구체는 전투가 시작될 때 저절로 들어오고, AI 는 바로 줍는다', () => {

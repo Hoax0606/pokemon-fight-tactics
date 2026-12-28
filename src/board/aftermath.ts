@@ -3,18 +3,17 @@ export interface Shot {
   /** 살아남은 유닛의 순번. null 이면 이긴 트레이너가 라운드 피해를 한 번에 던진다. */
   from: number | null
   amount: number
-  /** 떠나는 때(초) */
-  at: number
 }
+/** 승부가 나고 빛이 떠나는 때(초). 모두 함께 떠나 함께 닿으므로 체력은 한 번에 깎인다. */
+const LEAVE = 0.25
 /** 날아가는 시간(초) */
 export const FLIGHT = 0.45
 
 /** 롤토체스처럼 살아남은 유닛이 저마다 1씩, 이긴 트레이너가 나머지를 던진다. */
 export function volleyOf(amount: number, survivors: number): Shot[] {
   const units = Math.min(survivors, amount)
-  const gap = Math.min(0.09, 0.7 / Math.max(1, units))
-  const shots: Shot[] = Array.from({ length: units }, (_, i) => ({ from: i, amount: 1, at: 0.15 + i * gap }))
-  if (amount > units) shots.push({ from: null, amount: amount - units, at: 0.2 + units * gap })
+  const shots: Shot[] = Array.from({ length: units }, (_, i) => ({ from: i, amount: 1 }))
+  if (amount > units) shots.push({ from: null, amount: amount - units })
   return shots
 }
 
@@ -31,8 +30,8 @@ export class Volley {
     this.time += dt
     const passed = (t: number) => t > before && t <= this.time
     for (const s of this.shots) {
-      if (passed(s.at)) launch(s)
-      if (passed(s.at + FLIGHT)) land(s)
+      if (passed(LEAVE)) launch(s)
+      if (passed(LEAVE + FLIGHT)) land(s)
     }
   }
 }

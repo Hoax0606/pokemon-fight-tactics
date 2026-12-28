@@ -172,13 +172,15 @@ export interface Unit {
 export type OrbLook = 'grey' | 'blue' | 'gold'
 /** 나올 구체 하나. item 은 재료가 하나 든 파란 구체다. */
 export type OrbSlot = OrbLook | 'item'
-/** 야생 라운드의 구체. 든 것은 전투가 시작될 때 정하고, 포켓몬은 그때 풀에서 뺀다. loose 는 구체에서 나와 바닥에 놓인 골드나 아이템 하나다. */
+/** 야생 라운드의 구체. 든 것은 전투가 시작될 때 정하고, 포켓몬은 그때 풀에서 뺀다. loose 는 구체에서 나와 바닥에 놓인 골드 한 더미다. */
 export interface Orb {
   id: number
   look: OrbLook | 'loose'
   /** 놓인 칸. 늘 상대 진영이다. */
   at: Hex
-  /** 지닌 야생 포켓몬이 쓰러진 칸과 그때의 전투 시계 */
+  /** 몇 번째로 쓰러진 야생 포켓몬의 것인가 */
+  nth?: number
+  /** 그 포켓몬이 쓰러진 칸과 그때의 전투 시계. 쓰러뜨리지 못하면 t 가 Infinity 이고, 라운드가 끝날 때 사라진다. */
   from?: Hex
   t?: number
   gold: number
@@ -212,6 +214,8 @@ export interface Player {
   /** 싸운 상대. 마지막이 가장 최근이다. */
   met?: number[]
   place: number | null
+  /** 탈락한 라운드와 그때의 유닛. 유닛은 풀로 돌아가므로 순위표에 보여 줄 것을 따로 남긴다. */
+  last?: { round: number; units: Unit[] }
 }
 
 export type RoundKind = 'wild' | 'pvp' | 'item'
@@ -249,6 +253,8 @@ export type BattleEvent = { t: number } & (
   /** 전투 중에 바뀐 능력치. 시너지와 상태이상까지 반영한 지금 값이다. */
   | { k: 'stats'; id: number; now: Record<ModStat, number> }
   | { k: 'status'; id: number; status: Status; on: boolean }
+  /** 싸우는 중에 아이템을 받았다. */
+  | { k: 'gear'; id: number; items: ItemId[]; hp: number; maxHp: number; stats: StartStats }
   | { k: 'death'; id: number }
   | { k: 'revive'; id: number; hp: number }
   | { k: 'field'; effect: 'firestorm' | 'tidal' | 'tree' | 'freeze'; side: Side }
@@ -257,6 +263,13 @@ export type BattleEvent = { t: number } & (
 
 export interface BattleSetup {
   units: Unit[]
+}
+
+/** 싸우는 중에 앞(a) 편 유닛이 t틱부터 지니는 아이템 전부 */
+export interface Gift {
+  t: number
+  uid: number
+  items: ItemId[]
 }
 
 export interface BattleResult {
@@ -273,6 +286,9 @@ export interface Fight {
   /** b가 복제라서 b의 주인에게 결과를 적용하지 않는다. */
   ghost: boolean
   seed: number
+  /** 싸움을 시작할 때의 두 팀. 그 뒤에 보드의 아이템이 바뀌어도 그대로다. */
+  teams: Record<Side, Unit[]>
+  gifts: Gift[]
   result: BattleResult
 }
 
@@ -301,7 +317,8 @@ export type Command =
   | { t: 'buyXp' }
   | { t: 'toggleLock' }
   | { t: 'combine'; a: number; b: number }
-  | { t: 'equip'; item: number; uid: number }
+  /** at 은 싸우는 유닛에게 줄 때 보고 있던 전투 시계(틱) */
+  | { t: 'equip'; item: number; uid: number; at?: number }
   | { t: 'pick'; index: number }
   | { t: 'unequip'; uid: number }
   | { t: 'collect'; id: number }

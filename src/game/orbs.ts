@@ -40,19 +40,36 @@ const gap = (a: Hex, b: Hex) => {
   return x * x + y * y
 }
 
-/** 한 사람 몫의 구체를 채운다. 포켓몬은 여기서 풀에서 빠지고, 남은 카드가 없으면 그 값만큼 골드가 든다. fell 은 구체마다 떨어뜨린 야생 포켓몬이다. */
-export function fillOrbs(slots: OrbSlot[], round: number, p: Player, pool: Pool, rng: Rng, fell?: { from: Hex; t: number }[]): Orb[] {
-  const done = maxed(p.units)
+/** 구체를 놓을 수 있는 칸. 다음 야생 포켓몬이 설 곳은 뺀다. */
+function openHexes(round: number): Hex[] {
   const next = round + 1
   const taken = roundKind(next) === 'wild' ? wildTeam(next).map((u) => toBattleHex(u.pos as BoardPos, 'b')) : []
-  const free: Hex[] = Array.from({ length: CONFIG.boardRows * COLS }, (_, i) => ({ r: Math.floor(i / COLS), c: i % COLS })).filter(
+  return Array.from({ length: CONFIG.boardRows * COLS }, (_, i) => ({ r: Math.floor(i / COLS), c: i % COLS })).filter(
     (h) => !taken.some((t) => t.r === h.r && t.c === h.c),
   )
+}
+
+/** 전투 결과에 맞춰 구체가 떨어질 때와 칸을 정한다. since 틱보다 먼저 떨어진 것은 그대로 둔다. */
+export function landOrbs(orbs: Orb[], result: BattleResult, round: number, since = 0): Orb[] {
+  const fell = deathsOf(result, wildTeam(round).length)
+  const falling = (o: Orb) => o.nth !== undefined && o.t! >= since
+  const free = openHexes(round).filter((h) => !orbs.some((o) => !falling(o) && o.at.r === h.r && o.at.c === h.c))
+  return orbs.map((o) => {
+    if (!falling(o)) return o
+    const fall = fell[o.nth!]
+    if (!fall) return { ...o, t: Infinity }
+    const spot = free.reduce((best, h, n) => (gap(h, fall.from) < gap(free[best], fall.from) ? n : best), 0)
+    return { ...o, at: free.splice(spot, 1)[0], ...fall }
+  })
+}
+
+/** 한 사람 몫의 구체를 채운다. 포켓몬은 여기서 풀에서 빠지고, 남은 카드가 없으면 그 값만큼 골드가 든다. */
+export function fillOrbs(slots: OrbSlot[], round: number, p: Player, pool: Pool, rng: Rng): Orb[] {
+  const done = maxed(p.units)
+  const free = openHexes(round)
   return slots.map((slot, i) => {
     const look: OrbLook = slot === 'item' ? 'blue' : slot
-    const from = fell?.[i].from
-    const spot = from ? free.reduce((best, h, n) => (gap(h, from) < gap(free[best], from) ? n : best), 0) : rng.int(free.length)
-    const orb: Orb = { id: i + 1, look, at: free.splice(spot, 1)[0], ...fell?.[i], gold: 0, units: [], items: [], removers: 0 }
+    const orb: Orb = { id: i + 1, look, at: free.splice(rng.int(free.length), 1)[0], gold: 0, units: [], items: [], removers: 0 }
     if (slot === 'item') return { ...orb, items: [rng.pick(VITAMINS)] }
     const { stage } = stageOf(round)
     const { loot } = ORB_LOOT[look].findLast((t) => stage >= t.from)!
@@ -103,17 +120,23 @@ export function openOrb(p: Player, orb: Orb, pool: Pool, nextUid: number, fighti
   return { player, nextUid, sold }
 }
 
-/** 트레이너가 닿았다. 구체면 열려서 포켓몬은 벤치로 가고, 골드와 아이템은 그 둘레에 흩어진다. 흩어진 것이면 받는다. */
+/** 든 포켓몬이 벤치에 들어갈 자리가 없는가. 바로 합쳐지거나 이미 3성인 것은 자리가 필요 없다. */
+export function noRoom({ units }: Player, orb: Orb, fighting: boolean): boolean {
+  for (const [i, id] of orb.units.entries()) {
+    if (maxed(units).has(id)) continue
+    const added = addUnit(units, id, -1 - i, fighting)
+    if (!added) return true
+    units = added.units
+  }
+  return false
+}
+
+/** 구체가 열렸거나 트레이너가 닿았다. 구체면 포켓몬과 아이템은 바로 들어오고, 골드만 그 둘레에 흩어진다. 흩어진 것이면 받는다. */
 export function pickUp(p: Player, orb: Orb, pool: Pool, nextUid: number, fighting: boolean): { player: Player; nextUid: number } {
   if (orb.look === 'loose') return openOrb(p, orb, pool, nextUid, fighting)
-  const opened = openOrb({ ...p, orbs: [] }, { ...orb, gold: 0, items: [], removers: 0 }, pool, nextUid, fighting)
+  const opened = openOrb({ ...p, orbs: [] }, { ...orb, gold: 0 }, pool, nextUid, fighting)
   const piles = Math.min(PILES, orb.gold)
-  const loose: Pick<Orb, 'gold' | 'items' | 'removers'>[] = [
-    ...Array.from({ length: piles }, (_, i) => ({ gold: Math.floor((orb.gold + i) / piles), items: [], removers: 0 })),
-    ...orb.items.map((item) => ({ gold: 0, items: [item], removers: 0 })),
-    ...Array.from({ length: orb.removers }, () => ({ gold: 0, items: [], removers: 1 })),
-  ]
   const first = Math.max(...p.orbs!.map((o) => o.id)) + 1
-  const orbs = [...p.orbs!.filter((o) => o !== orb), ...loose.map((o, i): Orb => ({ id: first + i, look: 'loose', at: orb.at, units: [], ...o }))]
-  return { ...opened, player: { ...opened.player, orbs } }
+  const loose = Array.from({ length: piles }, (_, i): Orb => ({ id: first + i, look: 'loose', at: orb.at, gold: Math.floor((orb.gold + i) / piles), units: [], items: [], removers: 0 }))
+  return { ...opened, player: { ...opened.player, orbs: [...p.orbs!.filter((o) => o !== orb), ...loose] } }
 }

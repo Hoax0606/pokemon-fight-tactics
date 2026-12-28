@@ -4,10 +4,10 @@ import { UNITS, unitDef, wildTeam } from '../data/units'
 import { simulate } from './battle/sim'
 import { gainXp, income, lossDamage, nextStreak } from './economy'
 import { combine, equip } from './items'
-import { deathsOf, drawOrbs, fillOrbs, openOrb, pickUp } from './orbs'
+import { drawOrbs, fillOrbs, landOrbs, noRoom, openOrb, pickUp } from './orbs'
 import { Rng } from './rng'
 import { type Pool, newPool, rollShop } from './shop'
-import type { Command, Fight, MatchState, Outcome, Player, Side, Unit, VitaminId } from './types'
+import type { Command, Fight, Gift, MatchState, Outcome, Player, Side, Unit, VitaminId } from './types'
 import { addUnit, copies, freeSpot, maxed, mergeAll, moveUnit, samePos, sellPrice } from './units'
 
 const reject = (reason: string): Outcome => ({ ok: false, reason })
@@ -109,6 +109,7 @@ export function apply(state: MatchState, playerId: number, cmd: Command): Outcom
     case 'collect': {
       const orb = me.orbs?.find((o) => o.id === cmd.id)
       if (!orb) return reject('이미 주운 구체입니다')
+      if (noRoom(me, orb, fighting)) return reject('벤치에 자리가 없습니다')
       const pool = { ...state.pool }
       const { player, nextUid } = pickUp(me, orb, pool, state.nextUid, fighting)
       return done(player, { pool, nextUid })
@@ -127,13 +128,19 @@ export function apply(state: MatchState, playerId: number, cmd: Command): Outcom
       const item = me.items[cmd.item]
       const unit = me.units.find((u) => u.uid === cmd.uid)
       if (!item || !unit) return reject('장착할 수 없습니다')
-      if (fighting && unit.pos.zone === 'board') return reject(LOCKED)
       const items = equip(unit.items, item)
       if (!items) return reject(`아이템은 ${CONFIG.maxItems}개까지 들 수 있습니다`)
-      return done({
+      const patch: Partial<Player> = {
         items: me.items.filter((_, i) => i !== cmd.item),
         units: me.units.map((u) => (u === unit ? { ...u, items } : u)),
-      })
+      }
+      const old = fighting && unit.pos.zone === 'board' && cmd.at !== undefined && !state.paid ? state.fights.find((f) => f.a === me.id) : undefined
+      if (!old) return done(patch)
+      // 싸우는 유닛에게 주면 그때부터의 전투를 다시 계산한다. 이미 떨어진 구체는 그대로다.
+      const gift = { t: Math.floor(cmd.at!) + CONFIG.giftTicks, uid: unit.uid, items }
+      const fight = fightOf(old, old.seed, old.teams, me.human, [...old.gifts, gift])
+      if (old.b === null && me.orbs) patch.orbs = landOrbs(me.orbs, fight.result, state.round, gift.t)
+      return done(patch, { fights: state.fights.map((f) => (f === old ? fight : f)) })
     }
   }
 }
@@ -153,10 +160,19 @@ export function fillBoard(p: Player): Unit[] {
 
 type Pair = Pick<Fight, 'a' | 'b' | 'ghost'>
 
-/** 기록하지 않은 전투를 같은 씨앗으로 다시 계산해 사건까지 얻는다. 전투 중에는 보드가 바뀌지 않으므로 결과가 같다. */
-export function replay({ players, round }: MatchState, { a, b, seed }: Fight): Fight['result'] {
-  return simulate({ units: players[a].units }, { units: b === null ? wildTeam(round) : players[b].units }, seed)
+/** 여덟 전투를 한꺼번에 계산하면 화면이 멈춘다. 결과는 처음 볼 때 계산하고, 씨앗이 같으니 언제 계산해도 같다. */
+function fightOf({ a, b, ghost }: Pair, seed: number, teams: Fight['teams'], record: boolean, gifts: Gift[] = []): Fight {
+  let result: Fight['result'] | undefined
+  return {
+    a, b, ghost, seed, teams, gifts,
+    get result() {
+      return (result ??= simulate({ units: teams.a }, { units: teams.b }, seed, record, gifts))
+    },
+  }
 }
+
+/** 기록하지 않은 전투를 같은 씨앗으로 다시 계산해 사건까지 얻는다. */
+export const replay = ({ teams, seed, gifts }: Fight): Fight['result'] => simulate({ units: teams.a }, { units: teams.b }, seed, true, gifts)
 
 /** 되도록 피하는 최근 상대의 수. 롤토체스는 7명이면 4명, 6명이면 3명이다. 나머지는 거기에 맞춰 이었다. [임시] */
 const avoided = (alive: number) => Math.max(0, alive - 3)
@@ -208,18 +224,8 @@ function startBattle(state: MatchState): MatchState {
     ? fighting.map((p) => ({ a: p.id, b: null, ghost: false }))
     : pairUp(fighting, rng)
   const fights = pairs.map((pair): Fight => {
-    const foe = pair.b === null ? wildTeam(state.round) : players[pair.b].units
-    const me = players[pair.a]
-    const seed = rng.int(0x7fffffff)
-    // 여덟 전투를 한꺼번에 계산하면 화면이 멈춘다. 결과는 처음 볼 때 계산하고, 씨앗이 같으니 언제 계산해도 같다.
-    let result: Fight['result'] | undefined
-    return {
-      ...pair,
-      seed,
-      get result() {
-        return (result ??= simulate({ units: me.units }, { units: foe }, seed, me.human))
-      },
-    }
+    const { units, human } = players[pair.a]
+    return fightOf(pair, rng.int(0x7fffffff), { a: units, b: pair.b === null ? wildTeam(state.round) : players[pair.b].units }, human)
   })
   if (!wild) return { ...state, rng: rng.seed, phase: 'battle', players, fights }
   // 어느 야생 포켓몬이 어떤 색 구체를 지녔는지는 모두에게 같고, 쓰러뜨린 것만 떨어진다. 한 라운드의 야생은 한 가지라 몇 번째로 쓰러졌는지만 본다.
@@ -227,12 +233,11 @@ function startBattle(state: MatchState): MatchState {
   const wilds = wildTeam(state.round).length
   const drops = now.map((slot) => ({ slot, from: rng.int(wilds) }))
   const pool = { ...state.pool }
-  // 사람의 것은 싸우는 동안 바닥에 떨어지므로 미리 채워 둔다. AI 는 정산할 때 받는다.
+  // 사람의 것은 싸우는 동안 바닥에 떨어지므로 미리 모두 채워 둔다. 싸우는 중에 아이템을 주어 더 쓰러뜨릴 수도 있다. AI 는 정산할 때 받는다.
   for (const [i, p] of players.entries()) {
     if (!p.human || p.place !== null) continue
-    const deaths = deathsOf(fights.find((f) => f.a === p.id)!.result, wilds)
-    const mine = drops.filter((d) => d.from < deaths.length)
-    players[i] = { ...p, orbs: fillOrbs(mine.map((d) => d.slot), state.round, p, pool, rng, mine.map((d) => deaths[d.from])) }
+    const orbs = fillOrbs(now, state.round, p, pool, rng).map((o, n) => ({ ...o, nth: drops[n].from, t: Infinity }))
+    players[i] = { ...p, orbs: landOrbs(orbs, fights.find((f) => f.a === p.id)!.result, state.round) }
   }
   const begun: MatchState = { ...state, rng: rng.seed, phase: 'battle', players, fights, pool, drops }
   if (later.length) begun.loot = later
@@ -292,6 +297,11 @@ function settle(before: MatchState): MatchState {
 
   // 함께 탈락하면 전투 전 체력이 높은 쪽, 같으면 id가 작은 쪽이 앞선다.
   const pool: Pool = { ...state.pool }
+  // 쓰러뜨리지 못한 야생 포켓몬의 구체는 사라진다.
+  for (const p of players) {
+    for (const o of p.orbs ?? []) if (o.t === Infinity) for (const id of o.units) pool[id]++
+    if (p.orbs) p.orbs = p.orbs.filter((o) => o.t !== Infinity)
+  }
   const survivors = players.filter((p) => p.place === null && p.hp > 0)
   players
     .filter((p) => p.place === null && p.hp <= 0)
@@ -300,11 +310,14 @@ function settle(before: MatchState): MatchState {
       p.place = survivors.length + 1 + i
       for (const u of p.units) pool[u.defId] += copies(u)
       for (const id of p.shop) if (id) pool[id]++
+      for (const o of p.orbs ?? []) for (const id of o.units) pool[id]++
+      p.last = { round: state.round, units: p.units }
+      p.orbs = []
       p.units = []
       p.shop = p.shop.map(() => null)
     })
 
-  const over = survivors.length <= 1 || players.some((p) => p.human && p.place !== null)
+  const over = survivors.length <= 1
   if (over) survivors.sort((x, y) => y.hp - x.hp || x.id - y.id).forEach((p, i) => (p.place = i + 1))
   if (!pvp && !over)
     for (const p of survivors) if (!p.human) p.orbs = fillOrbs(drops.filter((d) => d.from < (beaten.get(p.id) ?? 0)).map((d) => d.slot), state.round, p, pool, rng)

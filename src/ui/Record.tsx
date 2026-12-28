@@ -8,11 +8,25 @@ import { Portrait, Stars, TypeIcon } from './bits'
 const day = new Intl.DateTimeFormat('ko', { month: 'long', day: 'numeric' })
 const round = (n: number, digits = 0) => n.toFixed(digits)
 
-function Row({ place, at, team }: Game) {
-  const types = (Object.entries(typesOf(team.map(([id]) => id))) as [TypeId, number][])
+/** 켜진 시너지 */
+export function TypesOf({ ids }: { ids: string[] }) {
+  const types = (Object.entries(typesOf(ids)) as [TypeId, number][])
     .map(([type, count]) => ({ type, count, tier: tierOf(type, count) }))
     .filter((t) => t.tier > 0)
     .sort((a, b) => b.tier - a.tier || b.count - a.count)
+  return (
+    <ul className="record-types" aria-label="켜진 시너지">
+      {types.map(({ type, count }) => (
+        <li key={type} title={SYNERGIES[type].name}>
+          <TypeIcon type={type} />
+          <span className="sr">{SYNERGIES[type].name}</span> {count}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function Row({ place, at, team }: Game) {
   return (
     <li data-top={place <= 4}>
       <div>
@@ -31,14 +45,7 @@ function Row({ place, at, team }: Game) {
         ))}
         {!team.length && <li className="none">보드가 비어 있었습니다</li>}
       </ul>
-      <ul className="record-types" aria-label="켜진 시너지">
-        {types.map(({ type, count }) => (
-          <li key={type} title={SYNERGIES[type].name}>
-            <TypeIcon type={type} />
-            <span className="sr">{SYNERGIES[type].name}</span> {count}
-          </li>
-        ))}
-      </ul>
+      <TypesOf ids={team.map(([id]) => id)} />
     </li>
   )
 }

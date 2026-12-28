@@ -4,6 +4,7 @@ export const ICONS = {
   swords: ['kkk........kkk', 'kwsk......kswk', '.kwsk....kswk.', '..kwsk..kswk..', '...kwskkswk...', '....kwsswk....', '.....kswk.....', '.k..kswwsk..k.', '.kkkswkkwskkk.', '..kyokkkkoyk..', '..kkyk..kykk..', '.knkkk..kkknk.', 'knk........knk', 'kk..........kk'],
   ball: ['....kkkkkk....', '..kkrrrrrrkk..', '.krrwwrrrrrrk.', '.krwwrrrrrrrk.', 'krrrrrrrrrrrrk', 'krrrrkkkkrrrrk', 'kkkkkkwwkkkkkk', 'kwwwwkwwkwwwwk', 'kwwwwkkkkwwwwk', 'kwwwwwwwwwwwwk', '.kwwwwwwwwwwk.', '.kwwwwwwwwssk.', '..kkwwwwsskk..', '....kkkkkk....'],
   grass: ['......dd......', '..d..dgGd..d..', '.dgd.dgGd.dGd.', '.dgGddgGddgGd.', '..dgGdgGdgGd..', 'd..dgGgGgGd..d', 'gdd.dgGGgd.ddG', 'dggddgGGgddgGd', '.dggGdgGdggGd.', '..dggGGGggGd..', '...dgGGGGGd...', '...dddddddd...'],
+  trophy: ['..kkkkkkkkkk..', 'kkkyyyyyyyykkk', 'kykywyyyyyykyk', 'kykywyyyyoykyk', 'kykywyyyyoykyk', '.kkywyyyyoykk.', '..kyywyyooyk..', '...kyyyyook...', '....kkookk....', '.....kook.....', '.....kyok.....', '...kkyyookk...', '...knnnnnnk...', '...kkkkkkkk...'],
   gift: ['..kkk....kkk..', '.kyyyk..kyyyk.', '.kyk.kkkk.kyk.', '.kkyykyykyykk.', 'kkkkkkyykkkkkk', 'krrrrkyykrrrrk', 'krrrrkyykrrrrk', 'kkkkkkyykkkkkk', '.krrrkyykrrrk.', '.krrrkyykrrrk.', '.krrrkyykrrrk.', '.krrrkyykrrrk.', '.kkkkkkkkkkkk.'],
 }
 export type IconName = keyof typeof ICONS

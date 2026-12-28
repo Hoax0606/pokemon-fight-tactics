@@ -10,6 +10,7 @@ import logo from './logo-wide.png'
 import { Pass, PassCard, passHead } from './Pass'
 import { PickTrainer, Profile } from './Profile'
 import { Recover } from './Recover'
+import { Room } from './Room'
 
 // 배경을 받지 못해도 메뉴는 그대로 쓸 수 있어야 한다.
 const StartTown = lazy(() => import('../board/StartTown').catch(() => ({ default: () => <></> })))
@@ -20,6 +21,8 @@ interface TitleProps {
   trainer: TrainerId | null
   onTrainer: (id: TrainerId) => void
   message: string | null
+  /** 판을 마치고 로비로 돌아왔다. */
+  inRoom: boolean
   onNew: () => void
   onSettings: () => void
 }
@@ -38,10 +41,10 @@ const MODES: Mode[] = [
   { name: '랭크전', text: '다른 사람들과 등급을 걸고 겨룹니다.', icon: 'trophy', locked: true },
 ]
 
-export function Title({ user, trainer, onTrainer, message, onNew, onSettings }: TitleProps) {
-  const [page, setPage] = useState<'pick' | 'pass' | null>(null)
-  // 로비로 돌아오면 들어갈 때 누른 단추에 초점을 돌려준다.
-  const [last, setLast] = useState<'pick' | 'pass' | null>(null)
+export function Title({ user, trainer, onTrainer, message, inRoom, onNew, onSettings }: TitleProps) {
+  const [page, setPage] = useState<'pick' | 'room' | 'pass' | null>(inRoom ? 'room' : null)
+  // 메인 화면으로 돌아오면 들어갈 때 누른 단추에 초점을 돌려준다.
+  const [last, setLast] = useState<'pick' | 'pass' | null>(inRoom ? 'pick' : null)
   const [credits, setCredits] = useState(false)
   const go = (to: 'pick' | 'pass') => {
     setPage(to)
@@ -75,7 +78,11 @@ export function Title({ user, trainer, onTrainer, message, onNew, onSettings }: 
           <PickTrainer onPick={onTrainer} />
         ) : page === 'pick' ? (
           <Page title="게임 선택" onBack={back}>
-            <PickMode onStart={onNew} />
+            <PickMode onPick={() => setPage('room')} />
+          </Page>
+        ) : page === 'room' ? (
+          <Page key="room" title="AI 대전 로비" onBack={() => go('pick')}>
+            <Room user={user} trainer={trainerOf(0, trainer)} onStart={onNew} onClose={back} />
           </Page>
         ) : page === 'pass' ? (
           <Page {...passHead} onBack={back} autoFocus>
@@ -147,7 +154,7 @@ interface PageProps {
 /** 로비에서 들어가는 화면. 마을을 어둡게 깔고, Esc 로 돌아간다. */
 function Page({ title, note, action, onBack, autoFocus, children }: PageProps) {
   useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && onBack()
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && !document.querySelector('dialog[open]') && onBack()
     addEventListener('keydown', esc)
     return () => removeEventListener('keydown', esc)
   }, [onBack])
@@ -168,7 +175,7 @@ function Page({ title, note, action, onBack, autoFocus, children }: PageProps) {
   )
 }
 
-function PickMode({ onStart }: { onStart: () => void }) {
+function PickMode({ onPick }: { onPick: () => void }) {
   return (
     <ul className="modes">
       {MODES.map((m) => (
@@ -185,8 +192,8 @@ function PickMode({ onStart }: { onStart: () => void }) {
                   개발 중
                 </button>
               ) : (
-                <button className="start-match" onClick={onStart} autoFocus aria-label={`${m.name} 시작`}>
-                  시작
+                <button className="start-match" onClick={onPick} autoFocus aria-label={`${m.name} 선택`}>
+                  선택
                 </button>
               )}
             </div>

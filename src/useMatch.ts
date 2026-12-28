@@ -9,9 +9,11 @@ import { proceed, startMatch } from './session'
 export interface MatchView {
   match: MatchState | null
   error: string | null
+  /** 알림마다 새것. 같은 알림을 두 번 띄우지 않게 한다. */
+  said?: object
   /** 방금 끝난 라운드의 결과 */
   notice: string | null
-  /** 방금 끝난 판. 끝까지 한 판에만 있다. */
+  /** 내가 방금 우승하거나 탈락한 판 */
   ended?: Omit<Game, 'at'>
 }
 export type Action =
@@ -38,7 +40,7 @@ export function summarize(prev: MatchState, next: MatchState): string {
 }
 
 export function matchReducer(s: MatchView, a: Action): MatchView {
-  const show = (match: MatchState | null, notice: string | null = null): MatchView => ({ match, error: null, notice })
+  const show = (match: MatchState | null, notice: string | null = null): MatchView => ({ match, error: null, notice, said: {} })
   if (a.t === 'new') return show(startMatch(a.seed))
   if (a.t === 'load') return show(a.match)
   if (a.t === 'quit') return show(null)
@@ -46,7 +48,9 @@ export function matchReducer(s: MatchView, a: Action): MatchView {
   if (!match) return s
   if (a.t === 'cmd') {
     const r = apply(match, HUMAN, a.cmd)
-    return r.ok ? show(r.state) : { ...s, error: r.reason }
+    if (!r.ok) return { ...s, error: r.reason, said: {} }
+    // 저절로 받는 것이 방금 뜬 알림을 지우지 않게 한다.
+    return a.cmd.t === 'collect' ? { ...s, match: r.state } : show(r.state)
   }
   if (a.t === 'begin' && a.ready?.from === match) return a.ready.view
   const item = roundKind(match.round) === 'item'
@@ -62,13 +66,13 @@ export function matchReducer(s: MatchView, a: Action): MatchView {
   const next = proceed(paid)
   const view = show(next, summarize(paid, next))
   // 탈락하면 유닛이 풀로 돌아가므로 마지막 팀은 끝나기 전 상태에서 본다.
-  return next.phase === 'over' ? { ...view, ended: gameOf(paid.players[HUMAN].units, next.players[HUMAN].place!) } : view
+  return paid.players[HUMAN].place === null && next.players[HUMAN].place !== null ? { ...view, ended: gameOf(paid.players[HUMAN].units, next.players[HUMAN].place!) } : view
 }
 
 export function useMatch() {
   const [view, dispatch] = useReducer(matchReducer, { match: null, error: null, notice: null })
   const [saveFailed, setSaveFailed] = useState(false)
-  const { match } = view
+  const { match, ended } = view
   const send = (a: Action) => {
     if (a.t !== 'begin' || !match) return dispatch(a)
     const next = matchReducer(view, a)
@@ -78,9 +82,13 @@ export function useMatch() {
     setTimeout(() => dispatch({ t: 'begin', ready: { from: match, view: next } }), 20)
   }
   useEffect(() => {
-    if (match?.phase === 'prep') setSaveFailed(!saveMatch(match))
-    if (match?.phase === 'over') clearMatch()
+    if (match?.phase === 'prep' && match.players[HUMAN].place === null) setSaveFailed(!saveMatch(match))
   }, [match])
+  // 탈락하면 내 판은 끝난 것이다. 관전하다가 새로고침하면 메인 화면으로 간다.
+  // 그때 한 번만 지운다. 관전하는 동안 다른 탭에서 시작한 판을 지우지 않게 한다.
+  useEffect(() => {
+    if (ended) clearMatch()
+  }, [ended])
   // 다른 사람들의 전투는 내 전투가 시작된 뒤 하나씩 나눠 계산해 둔다. 끝날 때 몰아서 하면 그때 멈춘다.
   const fights = match?.fights
   useEffect(() => {
