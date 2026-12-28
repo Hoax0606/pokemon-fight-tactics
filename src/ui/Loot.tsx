@@ -1,7 +1,6 @@
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react'
 import { REMOVER_NAME, itemName } from '../data/items'
 import { unitDef } from '../data/units'
-import { fillBoard } from '../game/match'
 import { openOrb } from '../game/orbs'
 import type { MatchState, Player } from '../game/types'
 import { ItemTile, RemoverTile } from './Items'
@@ -28,26 +27,23 @@ export function Loot({ me, match: { pool, phase } }: { me: Player; match: MatchS
   const [floats, setFloats] = useState<Float[]>([])
   const [said, setSaid] = useState({ key: 0, text: '' })
   const root = useRef<HTMLDivElement>(null)
-  const last = useRef({ me, phase })
+  const last = useRef(me)
   const count = useRef(0)
   const timers = useRef<ReturnType<typeof setTimeout>[]>([])
   useEffect(() => () => timers.current.forEach(clearTimeout), [])
   useEffect(() => {
-    let before = last.current.me
-    // 전투가 시작되면 남은 것이 저절로 들어온다. 그때는 벤치를 비운 다음에 연다.
-    const swept = phase === 'battle' && last.current.phase === 'prep'
-    last.current = { me, phase }
+    let before = last.current
+    last.current = me
     // 싸우는 중에 아이템을 주면 아직 떨어지지 않은 구체의 때가 바뀐다. 쓰러뜨리지 못한 것은 받지 않고 사라진다.
-    const gone = (before.orbs ?? []).filter((o) => o.t !== Infinity && !me.orbs?.some((n) => n === o || (!swept && n.id === o.id)))
+    const gone = (before.orbs ?? []).filter((o) => o.t !== Infinity && !me.orbs?.some((n) => n.id === o.id))
     if (!gone.length) return
-    if (swept) before = { ...before, units: fillBoard(before) }
     // 진짜 유닛과 겹치지 않는 번호
     let uid = 1e9
     let gold = 0
     const things = gone.flatMap((orb): Gain[] => {
-      // 저절로 열린 구체의 골드는 바닥에 떨어졌고, 아직 받은 것이 아니다.
-      const got = swept || orb.look === 'loose' ? orb : { ...orb, gold: 0 }
-      const { player, nextUid, sold } = openOrb(before, got, { ...pool }, uid, phase === 'battle' && !swept)
+      // 열린 구체의 골드는 바닥에 떨어졌고, 아직 받은 것이 아니다.
+      const got = orb.look === 'loose' ? orb : { ...orb, gold: 0 }
+      const { player, nextUid, sold } = openOrb(before, got, { ...pool }, uid, phase === 'battle')
       before = player
       uid = nextUid
       gold += got.gold

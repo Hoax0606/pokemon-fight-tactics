@@ -1,4 +1,4 @@
-import { type PointerEvent as Press, useContext, useEffect, useRef, useState } from 'react'
+import { type CSSProperties, type FocusEvent as Focus, type PointerEvent as Press, useContext, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { ITEM_COLORS } from '../board/art'
 import { ITEM_ART } from '../board/itemArt'
@@ -13,6 +13,8 @@ const STAT: Record<VitaminId, string> = {
   hp: '체력', atk: '공격', def: '방어', spAtk: '특공', spDef: '특방', atkSpeed: '공속', mana: '기력', crit: '급소',
 }
 const PERCENT: VitaminId[] = ['atkSpeed', 'crit']
+
+const REMOVES = '유닛의 아이템을 모두 빼서 돌려받습니다.'
 
 /** 아이템 대신 제거기를 집었을 때의 번호 */
 export const REMOVER = -1
@@ -47,6 +49,22 @@ export function ItemTile({ item }: { item: ItemId }) {
   )
 }
 
+/** 아이템의 이름과 하는 일. 마우스를 올리거나 키보드로 고르면 바로 뜬다. 같은 말이 단추의 이름에 있어 화면 읽는 도구에는 숨긴다. */
+export function About({ item, style }: { item: ItemId | null; style?: CSSProperties }) {
+  const effect = item && itemEffect(item)
+  return (
+    <div className="popover about" style={style} aria-hidden="true">
+      <h3>
+        {item ? <ItemTile item={item} /> : <RemoverTile />}
+        {item ? itemName(item) : REMOVER_NAME}
+      </h3>
+      {item && <b>{itemStatText(item)}</b>}
+      {effect && <p>{effect}</p>}
+      {!item && <p>{REMOVES}</p>}
+    </div>
+  )
+}
+
 export const RemoverTile = ({ count }: { count?: number }) => (
   <span className="item remover">
     <img src={ITEM_ART[REMOVER_ICON]} alt="" draggable={false} />
@@ -68,6 +86,13 @@ export function Items({ items, removers, picked, onPick, onCombine, onDrop }: Pr
   const { recipe } = useContext(KeysContext)
   const [drag, setDrag] = useState<{ index: number; x: number; y: number } | null>(null)
   const ghost = useRef<HTMLSpanElement>(null)
+  /** 마우스나 초점이 놓인 아이템 */
+  const [over, setOver] = useState<number | null>(null)
+  const point = (index: number) => ({
+    onPointerEnter: () => setOver(index),
+    onFocus: (e: Focus) => e.currentTarget.matches(':focus-visible') && setOver(index),
+    onBlur: () => setOver(null),
+  })
   /** 조합표를 펼친 아이템 */
   const [open, setOpen] = useState<number | null>(null)
   const box = useRef<HTMLElement>(null)
@@ -82,7 +107,11 @@ export function Items({ items, removers, picked, onPick, onCombine, onDrop }: Pr
     }
   }, [open])
   // 아이템을 쓰면 번호가 밀리므로 닫는다.
-  useEffect(() => setOpen(null), [items])
+  useEffect(() => {
+    setOpen(null)
+    // 초점이 있던 단추가 사라지면 blur 가 오지 않는다.
+    setOver(null)
+  }, [items])
   const latest = useRef({ items, onCombine, onDrop })
   latest.current = { items, onCombine, onDrop }
   const moved = useRef(false)
@@ -159,7 +188,7 @@ export function Items({ items, removers, picked, onPick, onCombine, onDrop }: Pr
   }
   return (
     <section ref={box} className="items" aria-label="아이템 보관함">
-      <ul>
+      <ul onPointerLeave={() => setOver(null)}>
         {items.map((item, i) => (
           <li key={i}>
             <button
@@ -169,7 +198,7 @@ export function Items({ items, removers, picked, onPick, onCombine, onDrop }: Pr
               aria-expanded={open === i}
               aria-label={`${itemName(item)}, ${itemText(item)}`}
               aria-keyshortcuts={keyName(recipe)}
-              title={`${itemName(item)}\n${itemText(item)}\n우클릭 또는 ${keyName(recipe)}: 조합표`}
+              {...point(i)}
               onContextMenu={(e) => {
                 e.preventDefault()
                 setOpen(open === i ? null : i)
@@ -186,20 +215,21 @@ export function Items({ items, removers, picked, onPick, onCombine, onDrop }: Pr
         ))}
         {removers > 0 && (
           <li>
-            <button aria-pressed={picked === REMOVER} aria-label={`${REMOVER_NAME} ${removers}개`} title={`${REMOVER_NAME}\n유닛의 아이템을 모두 빼서 돌려받습니다`} onPointerDown={press(REMOVER)} onClick={(e) => click(REMOVER, e.detail === 0)}>
+            <button aria-pressed={picked === REMOVER} aria-label={`${REMOVER_NAME} ${removers}개, ${REMOVES}`} {...point(REMOVER)} onPointerDown={press(REMOVER)} onClick={(e) => click(REMOVER, e.detail === 0)}>
               <RemoverTile count={removers} />
             </button>
           </li>
         )}
       </ul>
-      {picked !== null && (
-        <p className="sr" role="status">
-          {held
+      <p className="sr" role="status">
+        {picked === null
+          ? ''
+          : held
             ? `${itemName(held)}: ${itemText(held).replace(/\.$/, '')}. 줄 유닛을 고르세요.${isVitamin(held) ? ' 다른 재료에서 Enter를 누르면 합쳐집니다.' : ''}`
             : `${REMOVER_NAME}: 아이템을 뺄 유닛을 고르세요.`}
-        </p>
-      )}
-      {open !== null && items[open] && <Recipes item={items[open]} items={items} index={open} />}
+      </p>
+      {over !== null && open === null && !drag && (over === REMOVER ? removers > 0 : items[over]) && <About item={over === REMOVER ? null : items[over]}/>}
+      {open !== null && items[open] && <Recipes item={items[open]} bag={items.filter((_, i) => i !== open)} />}
       {drag && brew !== null && items[brew] && (
         <div key={brew} className="popover brew" data-ready={ready}>
           <ItemTile item={combine(items[drag.index], items[brew])!} />
@@ -219,36 +249,30 @@ export function Items({ items, removers, picked, onPick, onCombine, onDrop }: Pr
   )
 }
 
-/** 재료를 우클릭하면 나오는 조합표. 한 줄이 이 재료 + 다른 재료 = 완성품이고, 다른 재료도 가졌으면 밝게 보인다. */
-function Recipes({ item, items, index }: { item: ItemId; items: ItemId[]; index: number }) {
-  if (!isVitamin(item))
-    return (
-      <div className="popover recipes" role="status">
-        <h3>{itemName(item)}</h3>
-        <p>{itemText(item)}</p>
-      </div>
-    )
+/** 아이템을 우클릭하면 나오는 조합표. 한 줄이 재료 + 재료 = 완성품이다. 재료면 만들 수 있는 여덟 줄이고 다른 재료가 가방(bag)에 있으면 밝게, 완성품이면 그것을 만드는 한 줄이 보인다. */
+export function Recipes({ item, bag }: { item: ItemId; bag: ItemId[] }) {
+  const rows = isVitamin(item) ? VITAMINS.map((v) => [item, v]) : [item.split('+') as VitaminId[]]
   return (
-    <div className="popover recipes" role="status">
+    <div className="popover recipes" role="region" aria-label={`${itemName(item)} 조합표`}>
       <h3>
         {itemName(item)} <span>조합표</span>
       </h3>
       <ul>
-        {VITAMINS.map((v) => {
-          const have = items.some((x, i) => i !== index && x === v)
-          const made = combine(item, v)!
+        {rows.map(([first, v]) => {
+          const have = isVitamin(item) && bag.includes(v)
+          const made = combine(first, v)!
           return (
             <li key={v} data-have={have}>
-              <ItemTile item={item} />
+              <ItemTile item={first} />
               <span aria-hidden="true">+</span>
               <ItemTile item={v} />
               <span aria-hidden="true">=</span>
               <ItemTile item={made} />
               <span>
                 <b>{itemName(made)}</b>
-                <i>{itemName(item)} + {itemName(v)}</i>
+                <i>{itemName(first)} + {itemName(v)}</i>
                 {have && <em>재료 있음</em>}
-                <small>{itemEffect(made)}</small>
+                <small>{isVitamin(item) ? itemEffect(made) : itemText(made)}</small>
               </span>
             </li>
           )

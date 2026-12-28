@@ -1,22 +1,25 @@
 import { useState } from 'react'
+import type { TrainerId } from '../data/trainers'
+import { Face } from './Profile'
 
 export interface Friend {
   name: string
+  trainer: TrainerId
   state: 'on' | 'game' | 'off'
   /** 게임 중일 때의 라운드 */
   round?: string
 }
 
 export const STATE = { on: '접속 중', game: '게임 중', off: '오프라인' }
-const MARK = { on: '■', game: '▶', off: '□' }
+export const MARK = { on: '■', game: '▶', off: '□' }
 
 /** 온라인 서버가 생기기 전까지는 늘 비어 있다. 주소 뒤에 ?friends=1 을 붙이면 목록 모양을 볼 수 있다. */
 const SAMPLE: Friend[] = [
-  { name: '초록모자', state: 'on' },
-  { name: '밤톨이', state: 'on' },
-  { name: '새벽산책', state: 'game', round: '3-2' },
-  { name: '도토리', state: 'off' },
-  { name: '느긋한곰', state: 'off' },
+  { name: '초록모자', trainer: 'boy', state: 'on' },
+  { name: '밤톨이', trainer: 'girl', state: 'on' },
+  { name: '새벽산책', trainer: 'cooldude', state: 'game', round: '3-2' },
+  { name: '도토리', trainer: 'professor', state: 'off' },
+  { name: '느긋한곰', trainer: 'florist', state: 'off' },
 ]
 export const FRIENDS = new URLSearchParams(location.search).has('friends') ? SAMPLE : []
 
@@ -37,6 +40,7 @@ export function Friends({ friends = FRIENDS }: { friends?: Friend[] }) {
             <ul data-open={open}>
               {(open ? friends : online).map((f) => (
                 <li key={f.name} data-state={f.state}>
+                  <Face look={f.trainer} />
                   <b>{f.name}</b>
                   <span>
                     <i aria-hidden="true">{MARK[f.state]} </i>
@@ -54,7 +58,7 @@ export function Friends({ friends = FRIENDS }: { friends?: Friend[] }) {
                 없습니다
               </p>
               <button className="soon px2" disabled>
-                친구 추가 (준비 중)
+                친구 추가 (개발 중)
               </button>
             </>
           )}

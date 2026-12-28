@@ -4,11 +4,11 @@ import { UNITS, unitDef, wildTeam } from '../data/units'
 import { simulate } from './battle/sim'
 import { gainXp, income, lossDamage, nextStreak } from './economy'
 import { combine, equip } from './items'
-import { drawOrbs, fillOrbs, landOrbs, noRoom, openOrb, pickUp } from './orbs'
+import { drawOrbs, fillOrbs, landOrbs, noRoom, openOrb, pickUp, settled } from './orbs'
 import { Rng } from './rng'
 import { type Pool, newPool, rollShop } from './shop'
 import type { Command, Fight, Gift, MatchState, Outcome, Player, Side, Unit, VitaminId } from './types'
-import { addUnit, copies, freeSpot, maxed, mergeAll, moveUnit, samePos, sellPrice } from './units'
+import { addUnit, buyCount, copies, freeSpot, maxed, mergeAll, moveUnit, samePos, sellPrice } from './units'
 
 const reject = (reason: string): Outcome => ({ ok: false, reason })
 
@@ -47,20 +47,25 @@ export function apply(state: MatchState, playerId: number, cmd: Command): Outcom
       if (!defId) return reject('빈 상점 칸입니다')
       const { cost } = unitDef(defId)
       if (me.gold < cost) return reject('골드가 부족합니다')
-      const added = addUnit(me.units, defId, state.nextUid, fighting)
-      if (!added) return reject('벤치가 가득 찼습니다')
+      // 벤치가 가득 차도 같은 카드를 함께 사서 합쳐지면 한 번에 산다.
+      const same = me.shop.flatMap((id, i) => (id === defId && i !== cmd.slot ? [i] : []))
+      const n = buyCount(me.units, defId, same.length + 1, fighting)
+      if (!n) return reject('벤치가 가득 찼습니다')
+      if (me.gold < cost * n) return reject('골드가 부족합니다')
+      const added = addUnit(me.units, defId, state.nextUid, fighting, n)!
+      const bought = [cmd.slot, ...same.slice(0, n - 1)]
       // 이 카드로 3성이 되면 상점에 남은 같은 카드는 풀로 돌려놓는다.
       const full = maxed(added.units).has(defId)
-      const shop = me.shop.map((id, i) => (i === cmd.slot || (full && id === defId) ? null : id))
-      const returned = me.shop.filter((id) => id === defId).length - shop.filter((id) => id === defId).length - 1
+      const shop = me.shop.map((id, i) => (bought.includes(i) || (full && id === defId) ? null : id))
+      const returned = me.shop.filter((id) => id === defId).length - shop.filter((id) => id === defId).length - n
       return done(
         {
-          gold: me.gold - cost,
+          gold: me.gold - cost * n,
           units: added.units,
           items: [...me.items, ...added.spareItems],
           shop,
         },
-        { nextUid: state.nextUid + 1, pool: { ...state.pool, [defId]: state.pool[defId] + returned } },
+        { nextUid: state.nextUid + n, pool: { ...state.pool, [defId]: state.pool[defId] + returned } },
       )
     }
     case 'sell': {
@@ -217,7 +222,7 @@ const pairUp = (players: Player[], rng: Rng): Pair[] => rng.pick(pairings(player
 
 function startBattle(state: MatchState): MatchState {
   const rng = new Rng(state.rng)
-  const players = state.players.map((p) => (p.place === null ? { ...p, units: fillBoard(p) } : p))
+  const players = state.players.map((p) => (p.place === null ? { ...p, units: fillBoard(p), ...(p.orbs && { orbs: p.orbs.map(settled) }) } : p))
   const fighting = players.filter((p) => p.place === null)
   const wild = roundKind(state.round) === 'wild'
   const pairs: Pair[] = wild
@@ -236,8 +241,10 @@ function startBattle(state: MatchState): MatchState {
   // 사람의 것은 싸우는 동안 바닥에 떨어지므로 미리 모두 채워 둔다. 싸우는 중에 아이템을 주어 더 쓰러뜨릴 수도 있다. AI 는 정산할 때 받는다.
   for (const [i, p] of players.entries()) {
     if (!p.human || p.place !== null) continue
-    const orbs = fillOrbs(now, state.round, p, pool, rng).map((o, n) => ({ ...o, nth: drops[n].from, t: Infinity }))
-    players[i] = { ...p, orbs: landOrbs(orbs, fights.find((f) => f.a === p.id)!.result, state.round) }
+    const left = p.orbs ?? []
+    const after = Math.max(0, ...left.map((o) => o.id))
+    const orbs = fillOrbs(now, state.round, p, pool, rng).map((o, n) => ({ ...o, id: after + o.id, nth: drops[n].from, t: Infinity }))
+    players[i] = { ...p, orbs: landOrbs([...left, ...orbs], fights.find((f) => f.a === p.id)!.result, state.round) }
   }
   const begun: MatchState = { ...state, rng: rng.seed, phase: 'battle', players, fights, pool, drops }
   if (later.length) begun.loot = later
@@ -321,17 +328,17 @@ function settle(before: MatchState): MatchState {
   if (over) survivors.sort((x, y) => y.hp - x.hp || x.id - y.id).forEach((p, i) => (p.place = i + 1))
   if (!pvp && !over)
     for (const p of survivors) if (!p.human) p.orbs = fillOrbs(drops.filter((d) => d.from < (beaten.get(p.id) ?? 0)).map((d) => d.slot), state.round, p, pool, rng)
-  const settled: MatchState = { ...state, rng: rng.seed, players, pool, fights: [] }
-  if (over) return { ...settled, phase: 'over' }
-  return nextRound(gather(settled, (p) => !p.human))
+  const done: MatchState = { ...state, rng: rng.seed, players, pool, fights: [] }
+  if (over) return { ...done, phase: 'over' }
+  return nextRound(gather(done))
 }
 
-/** 고른 사람들의 남은 구체를 모두 줍는다. */
-function gather(state: MatchState, who: (p: Player) => boolean): MatchState {
+/** AI 는 구체를 바로 모두 줍는다. 사람의 것은 주울 때까지 바닥에 남는다. */
+function gather(state: MatchState): MatchState {
   const pool = { ...state.pool }
   let { nextUid } = state
   const players = state.players.map((p) => {
-    if (who(p)) for (const orb of p.orbs ?? []) ({ player: p, nextUid } = openOrb(p, orb, pool, nextUid))
+    if (!p.human) for (const orb of p.orbs ?? []) ({ player: p, nextUid } = openOrb(p, orb, pool, nextUid))
     return p
   })
   return { ...state, players, pool, nextUid }
@@ -349,7 +356,9 @@ function nextRound(state: MatchState): MatchState {
   const players = state.players.map((p) => {
     if (p.place !== null) return p
     const eggs = roundKind(state.round) === 'item' ? 0 : p.units.filter((u) => u.pos.zone === 'board').flatMap((u) => u.items).filter((i) => i === 'hp+hp').length
-    const { level, xp } = gainXp(p.level, p.xp, CONFIG.autoXp + eggs * ITEM.eggXp)
+    // 골드 수입처럼 아이템 라운드에 들어갈 때는 주지 않고, 나온 다음 라운드에 준다.
+    const auto = roundKind(round) === 'item' ? 0 : CONFIG.autoXp
+    const { level, xp } = gainXp(p.level, p.xp, auto + eggs * ITEM.eggXp)
     // 전투 중에 산 유닛은 여기서 보드의 유닛과 합쳐진다.
     const { units, spareItems } = mergeAll(p.units)
     let shop = p.shop
@@ -371,5 +380,5 @@ function nextRound(state: MatchState): MatchState {
 export function advance(state: MatchState): MatchState {
   if (state.phase === 'over') return state
   if (state.phase === 'battle') return settle(state)
-  return roundKind(state.round) === 'item' ? nextRound(state) : startBattle(gather({ ...state, players: state.players.map((p) => ({ ...p, units: fillBoard(p) })) }, () => true))
+  return roundKind(state.round) === 'item' ? nextRound(state) : startBattle(state)
 }

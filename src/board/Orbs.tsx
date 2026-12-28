@@ -1,6 +1,9 @@
 import { type ThreeEvent, useFrame } from '@react-three/fiber'
 import { useRef } from 'react'
 import * as THREE from 'three'
+import bigNugget from '../assets/orbs/big-nugget.png'
+import blueOrb from '../assets/orbs/blue-orb.png'
+import pearl from '../assets/orbs/pearl.png'
 import type { Orb, OrbLook } from '../game/types'
 import { sprite, stamp } from './canvas'
 import { COIN, COIN_COLORS } from './coin'
@@ -8,30 +11,30 @@ import { type Point, hexToWorld } from './coords'
 import { PX, pixelTexture } from './pixels'
 import { CAMERA_TILT, calm } from './UnitSprite'
 
-/** 테두리, 그늘, 바탕, 밝은 곳, 빛, 글자 */
-const COLORS: Record<OrbLook, string[]> = {
-  grey: ['#2b3038', '#6f7a88', '#a3adb9', '#d3dae2', '#ffffff', '#3a424d'],
-  blue: ['#0d2350', '#1c5fb8', '#2f97ea', '#7fd4ff', '#ffffff', '#ffffff'],
-  gold: ['#5c2f08', '#c9780f', '#f7b727', '#ffe577', '#ffffff', '#7a3d05'],
+/** 원작의 진주, 쪽빛구슬, 큰금구슬. x, y, size 는 그림에서 구슬이 든 칸이고, 좋은 것일수록 크다. 색을 구분하지 못해도 크기로 안다. */
+const ART: Record<OrbLook, { url: string; sheet: number; x: number; y: number; size: number }> = {
+  grey: { url: pearl, sheet: 32, x: 10, y: 11, size: 12 },
+  blue: { url: blueOrb, sheet: 30, x: 8, y: 8, size: 14 },
+  gold: { url: bigNugget, sheet: 32, x: 7, y: 7, size: 18 },
 }
-const MARK = ['.qqq.', 'q...q', '...q.', '..q..', '.....', '..q..']
-const SIZE = 15
+/** 원본이 작아 이만큼 키운다. */
+const GROW = 1.25
+const sideOf = (l: OrbLook) => (ART[l].size * GROW) / PX
 
-function orbArt(look: OrbLook): HTMLCanvasElement {
-  const s = sprite(SIZE, SIZE)
-  const [line, shade, base, light, shine, mark] = COLORS[look]
-  const mid = (SIZE - 1) / 2
-  for (let y = 0; y < SIZE; y++)
-    for (let x = 0; x < SIZE; x++) {
-      const [u, v] = [(x - mid) / mid, (y - mid) / mid]
-      const d = Math.hypot(u, v)
-      if (d > 1.04) continue
-      const lit = -u * 0.6 - v * 0.8
-      s.ink(d > 0.86 ? line : lit > 0.5 ? light : lit > -0.35 ? base : shade)(x, y)
-    }
-  s.ink(shine)(4, 3, 2, 1)
-  s.ink(shine)(3, 4, 1, 1)
-  stamp(s, MARK, { q: mark }, 5, 5)
+function orbTexture(l: OrbLook): THREE.Texture {
+  const { url, sheet, x, y, size } = ART[l]
+  const t = new THREE.TextureLoader().load(url)
+  t.colorSpace = THREE.SRGBColorSpace
+  t.magFilter = THREE.NearestFilter
+  t.repeat.setScalar(size / sheet)
+  t.offset.set(x / sheet, 1 - (y + size) / sheet)
+  return t
+}
+
+const TWINKLE = ['...w...', '...w...', '..lwl..', 'wwwwwww', '..lwl..', '...w...', '...w...']
+function twinkleArt(): HTMLCanvasElement {
+  const s = sprite(7, 7)
+  stamp(s, TWINKLE, { w: '#ffffff', l: '#fff3b8' })
   return s.canvas
 }
 
@@ -43,15 +46,17 @@ function coinArt(): HTMLCanvasElement {
 
 let kit: ReturnType<typeof build> | undefined
 function build() {
-  const each = (make: (l: OrbLook) => THREE.Material): Record<OrbLook, THREE.Material> => ({ grey: make('grey'), blue: make('blue'), gold: make('gold') })
-  const side = SIZE / PX
+  const each = <T,>(make: (l: OrbLook) => T): Record<OrbLook, T> => ({ grey: make('grey'), blue: make('blue'), gold: make('gold') })
   const flat = (map: THREE.Texture) => new THREE.MeshBasicMaterial({ map, alphaTest: 0.5 })
   return {
-    body: new THREE.PlaneGeometry(side, side).translate(0, side / 2, 0),
-    glow: new THREE.CircleGeometry(0.55, 24).rotateX(-Math.PI / 2),
-    ball: each((l) => flat(pixelTexture(orbArt(l)))),
-    floor: each((l) => new THREE.MeshBasicMaterial({ color: COLORS[l][3], transparent: true, opacity: 0.45, depthWrite: false })),
+    body: each((l) => new THREE.PlaneGeometry(sideOf(l), sideOf(l)).translate(0, sideOf(l) / 2, 0)),
+    pile: new THREE.PlaneGeometry(19 / PX, 19 / PX).translate(0, 19 / PX / 2, 0),
+    glow: new THREE.CircleGeometry(0.4, 24).rotateX(-Math.PI / 2),
+    ball: each((l) => flat(orbTexture(l))),
+    floor: new THREE.MeshBasicMaterial({ color: '#3b2a1a', transparent: true, opacity: 0.35, depthWrite: false }),
     coin: flat(pixelTexture(coinArt())),
+    spark: new THREE.PlaneGeometry(7 / PX, 7 / PX),
+    star: flat(pixelTexture(twinkleArt())),
   }
 }
 
@@ -61,6 +66,9 @@ const REACH = 1.1
 const FALL = 0.4
 const BOUNCE = 0.3
 
+/** 반짝임이 뜨는 곳: 구슬 가운데에서 옆으로, 바닥에서 위로 */
+const SPARKS = [[0.5, 0.95], [-0.52, 0.4], [0.55, 0.3], [-0.35, 1.05]] as const
+
 /** 놓이는 곳. 구체에서 흩어진 골드는 열린 자리의 둘레에 놓인다. */
 export function restOf(orb: Orb): Point {
   const { x, z } = hexToWorld(orb.at)
@@ -69,7 +77,7 @@ export function restOf(orb: Orb): Point {
   return { x: x + Math.cos(turn) * far, z: z + Math.sin(turn) * far }
 }
 
-/** 떨어지고 지난 시간. 다른 사람의 보드를 보고 돌아와도 다시 떨어지지 않게 밖에 둔다. */
+/** 떨어지고 지난 시간. 지난 라운드부터 남은 구체는 이미 놓여 있다. 다른 사람의 보드를 보고 돌아와도 다시 떨어지지 않게 밖에 둔다. */
 const ages = new WeakMap<Orb, number>()
 
 /** 아직 떨어지지 않은 구체는 보이지 않을 뿐 아니라 눌리지도 않는다. */
@@ -81,7 +89,7 @@ interface Props {
   orbs: readonly Orb[]
   /** 전투 시계(틱). 지닌 야생 포켓몬이 쓰러지기 전의 구체는 보이지 않는다. 싸우지 않으면 Infinity */
   clock: React.RefObject<number>
-  /** 벤치에 자리가 없어 열지 않는 구체와, 그 가운데 바닥에 떨어진 첫 구체가 바뀌었을 때 */
+  /** 벤치에 자리가 없어 열지 않는 구체와, 트레이너가 그런 구체에 닿거나 떠났을 때 */
   full?: ReadonlySet<Orb>
   onFull?: (orb: Orb | null) => void
   /** 내 트레이너가 선 곳 */
@@ -90,9 +98,9 @@ interface Props {
   onCollect: (orb: Orb, at: Point) => void
 }
 
-/** 야생 포켓몬이 쓰러지며 떨어뜨린 구체와, 거기서 나온 골드. 구체는 저절로 열리고, 골드는 트레이너가 걸어가 닿으면 줍는다. */
+/** 야생 포켓몬이 쓰러지며 떨어뜨린 구체와, 거기서 나온 골드. 둘 다 내 트레이너가 걸어가 닿아야 열리거나 주워진다. */
 export function Orbs({ orbs, clock, full, onFull, at, onGo, onCollect }: Props) {
-  const { body, glow, ball, floor, coin } = (kit ??= build())
+  const { body, pile, glow, ball, floor, coin, spark, star } = (kit ??= build())
   const spots = useRef(new Map<Orb, THREE.Group>())
   const told = useRef<Orb | null>(null)
   /** 하나를 받을 때의 구체들과 벤치. 받은 것이 반영되어 바뀌기 전에는 다음 것을 받지 않는다. */
@@ -104,19 +112,26 @@ export function Orbs({ orbs, clock, full, onFull, at, onGo, onCollect }: Props) 
       const fallen = orb.t === undefined || (orb.t < Infinity && orb.t <= clock.current)
       g.visible = fallen
       if (!fallen) continue
-      const t = calm.matches ? 9 : (ages.get(orb) ?? 0) + Math.min(dt, 0.1)
+      const t = calm.matches ? 9 : (ages.get(orb) ?? (orb.look !== 'loose' && orb.nth === undefined ? 9 : 0)) + Math.min(dt, 0.1)
       ages.set(orb, t)
       const [start, end] = [hexToWorld(orb.from ?? orb.at), restOf(orb)]
       const go = Math.min(1, t / FALL)
       g.position.set(start.x + (end.x - start.x) * go, 0, start.z + (end.z - start.z) * go)
-      const [, thing] = g.children
+      const [, thing, twinkle] = g.children
       // 튀어 올랐다가 떨어져 한 번 더 튀고, 그 뒤로는 천천히 떠 있다.
       thing.position.y = calm.matches ? 0.12 : go < 1 ? 0.4 + 1.5 * Math.sin(go * Math.PI) - 0.3 * go : t < FALL + BOUNCE ? 0.1 + 0.4 * Math.sin(((t - FALL) / BOUNCE) * Math.PI) : 0.16 + 0.06 * Math.sin(t * 3)
       // 금화는 제자리에서 돈다.
       thing.scale.x = calm.matches || orb.look !== 'loose' ? 1 : Math.max(0.16, Math.abs(Math.cos(t * 3.2 + orb.id)))
-      if (go < 1) continue
-      // 구체는 튀고 나서 저절로 열린다. 걸어가 줍는 것은 거기서 나온 골드뿐이다.
-      if (orb.look !== 'loose' ? t < FALL + BOUNCE : !me || Math.hypot(me.x - end.x, me.z - end.z) > REACH) continue
+      if (twinkle) {
+        // 반짝임이 구슬 둘레의 네 곳을 차례로 돈다.
+        const [beat, turn] = [(t * 0.9 + orb.id * 0.37) % 1, Math.floor(t * 0.9 + orb.id * 0.37) % 4]
+        twinkle.scale.setScalar(calm.matches ? 0.8 : Math.max(0.001, Math.sin(beat * Math.PI)))
+        const wide = sideOf(orb.look as OrbLook) * 0.84
+        const up = SPARKS[turn][1] * wide
+        twinkle.position.set(SPARKS[turn][0] * wide, thing.position.y + up * Math.cos(CAMERA_TILT) + 0.05, 0.05 - up * Math.sin(CAMERA_TILT))
+      }
+      // 튀는 동안에는 열리지 않는다.
+      if (t < FALL + (orb.look === 'loose' ? 0 : BOUNCE) || !me || Math.hypot(me.x - end.x, me.z - end.z) > REACH) continue
       if (full?.has(orb)) {
         stuck ??= orb
         continue
@@ -135,7 +150,7 @@ export function Orbs({ orbs, clock, full, onFull, at, onGo, onCollect }: Props) 
     const look: OrbLook = orb.look === 'loose' ? 'gold' : orb.look
     const material = orb.look === 'loose' ? coin : ball[look]
     // 많이 든 더미일수록 조금 크다.
-    const scale = orb.look === 'gold' ? 1.2 : orb.look !== 'loose' ? 1 : 0.62 + Math.min(orb.gold, 5) * 0.05
+    const scale = orb.look !== 'loose' ? 1 : 0.62 + Math.min(orb.gold, 5) * 0.05
     return (
       <group
         key={orb.id}
@@ -146,8 +161,9 @@ export function Orbs({ orbs, clock, full, onFull, at, onGo, onCollect }: Props) 
         scale={scale}
         visible={false}
       >
-        <mesh geometry={glow} material={floor[look]} position-y={0.04} raycast={() => null} />
-        <mesh geometry={body} material={material} rotation-x={-CAMERA_TILT} raycast={hit} onPointerDown={go} />
+        <mesh geometry={glow} material={floor} position-y={0.04} scale={orb.look === 'loose' ? 1 : sideOf(look) * 0.84} raycast={() => null} />
+        <mesh geometry={orb.look === 'loose' ? pile : body[look]} material={material} rotation-x={-CAMERA_TILT} raycast={hit} onPointerDown={go} />
+        {(orb.look === 'blue' || orb.look === 'gold') && <mesh geometry={spark} material={star} rotation-x={-CAMERA_TILT} raycast={() => null} />}
       </group>
     )
   })

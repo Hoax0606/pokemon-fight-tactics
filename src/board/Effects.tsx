@@ -8,11 +8,13 @@ import { TYPE_COLORS } from './art'
 import { attackScene } from './attackScenes'
 import { type At, Particles, type ParticlesApi } from './Particles'
 import { HitNumbers, type HitNumbersApi } from './HitNumbers'
-import { evolveScene, levelScene, splitScene, synergyScene, tidalScene } from './evolve'
+import { hexToWorld } from './coords'
+import { evolveScene, levelScene, splitScene, synergyScene } from './evolve'
 import { hitNumbers } from './hits'
 import type { UnitView } from './player'
 import { SkillFx, type SkillFxApi } from './SkillFx'
 import { windUp } from './skillScenes'
+import { BINDS, type Bound, bindAt, FIELD_SCENES, HIT_SCENES, keepBound, UNIT_SCENES, reviveScene } from './synergyScenes'
 import { sceneOf, targetsOf } from './ultimateScenes'
 import { calm } from './UnitSprite'
 
@@ -21,6 +23,8 @@ export interface EffectsApi {
   play: (events: BattleEvent[], views: Map<number, UnitView>, tick: number) => void
   /** seconds 초 뒤에 기술을 쓸 유닛이 힘을 모은다. */
   wind: (v: UnitView, seconds: number) => void
+  /** 전투 화면이 내려갈 때 덩굴과 얼음을 모두 거둔다. 남의 전투를 보다 돌아오면 끝나는 사건이 오지 않는다. */
+  unbind: () => void
   /** 별이 오른 유닛이 진화한다. */
   evolve: (v: UnitView) => void
   /** 시너지 단계가 오른 타입의 포켓몬들 */
@@ -37,6 +41,8 @@ export interface EffectsApi {
 const FIELD: Record<Extract<BattleEvent, { k: 'field' }>['effect'], TypeId> = {
   firestorm: 'fire', tidal: 'water', tree: 'grass', freeze: 'ice',
 }
+/** 풀릴 때까지 두는 그림의 수명(초). 풀리면 거두므로 어떤 기절보다 길기만 하면 된다. */
+const HELD = 60
 const chest = (v: UnitView): At => ({ x: v.x, y: 0.4, z: v.z })
 
 interface Props {
@@ -54,9 +60,16 @@ export function Effects({ max, world, ref }: Props) {
   const shake = useRef(0)
   /** 번쩍임이 1초에 옅어지는 양 */
   const fade = useRef(1)
+  /** 덩굴이나 얼음에 묶인 유닛. 기절이 풀리거나 쓰러지면 그림을 거둔다. */
+  const bound = useRef<Bound[]>([])
+  /** 유닛마다 방금 때린 적. 번개가 거기서 튄다. */
+  const struck = useRef(new Map<number, number>())
+  /** 유닛마다 마지막으로 번개가 떨어진 때. 모두가 매번 튀기면 줄이 뭉쳐 적이 안 보이므로 잠깐 동안은 한 줄만 그린다. */
+  const zapped = useRef(new Map<number, number>())
   const queue = useRef<{ views: Map<number, UnitView> | null; list: { tick: number; run: () => void }[] }>({ views: null, list: [] })
 
   useImperativeHandle(ref, () => ({
+    unbind: () => void (bound.current = keepBound(skills.current!, bound.current, true)),
     wind(v, seconds) {
       if (v.alive) windUp(skills.current!, sceneOf(v), v, seconds)
     },
@@ -78,6 +91,9 @@ export function Effects({ max, world, ref }: Props) {
         queue.current = { views, list: [] }
         skills.current!.clear()
         numbers.current!.clear()
+        bound.current = []
+        struck.current.clear()
+        zapped.current.clear()
         flash.current!.opacity = shake.current = 0
       }
       const { list } = queue.current
@@ -87,8 +103,17 @@ export function Effects({ max, world, ref }: Props) {
       for (const e of events) {
         if (e.k === 'field') {
           const type = FIELD[e.effect]
-          for (const v of views.values()) if (v.alive && v.side !== e.side) p.burst(chest(v), type, 40, 1.6)
-          if (e.effect === 'tidal' && !calm.matches) tidalScene(skills.current!, e.side === 'a')
+          const foes = [...views.values()].filter((v) => v.alive && v.side !== e.side)
+          for (const v of foes) p.burst(chest(v), type, 16, 1.4)
+          if (!calm.matches) FIELD_SCENES[e.effect](skills.current!, foes, e.side === 'a')
+          const bind = BINDS[e.effect]
+          // 면역이라 묶이지 않은 유닛은 뺀다.
+          if (bind)
+            for (const v of foes)
+              if (v.statuses.has('stun')) {
+                const { shape, color, w, h, free } = bind
+                bound.current.push({ v, x: v.x, z: v.z, free: calm.matches ? undefined : () => free(skills.current!, v), fx: skills.current!.add(shape, color, bindAt(v), { life: HELD, w: w * v.scale, h: h * v.scale }) })
+              }
           if (!calm.matches) {
             flash.current!.color.set(TYPE_COLORS[type])
             flash.current!.opacity = 0.45
@@ -102,7 +127,16 @@ export function Effects({ max, world, ref }: Props) {
         if (!v) continue
         const main = unitDef(v.defId).types[0]
         const scene = sceneOf(v)
-        if (e.k === 'attack') {
+        if (e.k === 'hp' && e.by && e.by.from !== null && e.by.kind !== 'heal' && e.by.kind !== 'shield') {
+          const from = views.get(e.by.from)
+          if (e.by.cause === 'electric') {
+            if (e.t - (zapped.current.get(v.id) ?? -Infinity) < 0.35 * CONFIG.tickRate) continue
+            zapped.current.set(v.id, e.t)
+          }
+          if (from) HIT_SCENES[e.by.cause as TypeId]?.(skills.current!, v, from, views.get(struck.current.get(from.id) ?? from.id) ?? from)
+        } else if (e.k === 'synergy') UNIT_SCENES[e.type](skills.current!, v, e.to && { ...hexToWorld(e.to), y: 0.5 })
+        else if (e.k === 'attack') {
+          struck.current.set(e.id, e.target)
           const target = views.get(e.target)
           if (target) attackScene(skills.current!, v, target, !e.miss)
         } else if (e.k === 'cast' && scene) {
@@ -133,8 +167,10 @@ export function Effects({ max, world, ref }: Props) {
           }
         } else if (e.k === 'gear') p.burst(chest(v), 'electric', 18, 1.2)
         else if (e.k === 'death') p.burst(chest(v), main, 22, 1.2)
+        else if (e.k === 'revive' && e.by) reviveScene(skills.current!, v, e.by)
         else if (e.k === 'revive') p.burst({ ...chest(v), y: 0.1 }, 'fairy', 30, 1.5)
       }
+      if (bound.current.length) bound.current = keepBound(skills.current!, bound.current, events.some((e) => e.k === 'end'))
     },
   }))
 

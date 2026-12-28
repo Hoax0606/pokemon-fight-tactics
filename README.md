@@ -64,7 +64,7 @@ TypeScript, React, Three.js(React Three Fiber), Vite, Vitest로 만듭니다.
 - **원작 게임 그림:** 일부는 원작 게임(CHUNSOFT)의 그림이며, 위 조건으로 허락받은 것이 아닙니다.
 - **타입 아이콘:** [partywhale/pokemon-type-icons](https://github.com/partywhale/pokemon-type-icons) (MIT)
 - **트레이너 그림:** 일곱은 [Tuxemon](https://github.com/Tuxemon/Tuxemon)에서 가져왔습니다 (CC BY-SA 4.0). 그중 셋은 [Catch Challenger](https://github.com/alphaonex86/CatchChallenger-datapack)의 그림(CC BY)을 고친 것입니다. 만든 사람은 게임 안의 "제작자" 화면에 있습니다.
-- **아이템 아이콘:** [PokéSprite](https://github.com/msikma/pokesprite)에서 가져왔습니다. 그림의 권리는 Nintendo, Creatures Inc., GAME FREAK Inc.에 있습니다.
+- **아이템 아이콘과 구체:** [PokéSprite](https://github.com/msikma/pokesprite)에서, 파란 구체만 [PokeAPI](https://github.com/PokeAPI/sprites)에서 가져왔습니다. 그림의 권리는 Nintendo, Creatures Inc., GAME FREAK Inc.에 있습니다.
 - **글꼴:** [Galmuri](https://github.com/quiple/galmuri) (OFL 1.1)
 
 포켓몬별 제작자와 조건은 [docs/sprites.md](docs/sprites.md)와 게임 안의 "제작자" 화면에 있습니다. 포켓몬과 관련 이름, 캐릭터의 권리는 각 권리자에게 있습니다. 권리자가 요청하면 내리겠습니다.

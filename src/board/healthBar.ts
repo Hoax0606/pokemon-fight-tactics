@@ -81,6 +81,13 @@ export function itemBoxes({ w, h, item, caps }: Spec, star: Star, n: number): Bo
   return Array.from({ length: n }, (_, i) => [first + i * (item - 1), top, item, item])
 }
 
+/** 체력바가 붙는 점에서 오른쪽으로 dx, 아래로 dy 떨어진 곳(화면 px)에 있는 아이템의 번호. 없으면 -1 */
+export function itemAt(dx: number, dy: number, star: Star, n: number, { large, scale }: { large: boolean; scale: number }): number {
+  const spec = large ? LARGE : SMALL
+  const [x, y] = [dx / scale + Math.floor(spec.w / 2), dy / scale + spec.rise + spec.lift]
+  return itemBoxes(spec, star, n).findIndex(([bx, by, w, h]) => x >= bx && x < bx + w && y >= by && y < by + h)
+}
+
 /** 두 크기의 마개를 한 장에 칠한다. 빈 곳은 투명하다. */
 export function barArt(star: Star): Uint8Array {
   const [width, height] = ART_SIZE

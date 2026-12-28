@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { TRAINER_H, TRAINER_W, trainerUrl } from '../board/trainerSheets'
+import { TRAINER_H, TRAINER_W, trainerFace, trainerUrl } from '../board/trainerSheets'
 import { STARTERS, TRAINERS, type TrainerId } from '../data/trainers'
 import type { AccountView } from '../account/account'
 import { LobbyDialog } from './LobbyDialog'
@@ -21,6 +21,9 @@ export function Portrait({ look, scale, walking = false }: { look: TrainerId; sc
   )
 }
 
+/** 트레이너의 얼굴 초상화. 그림이 40px 이라 그 배수로 보여야 도트가 고르다. */
+export const Face = ({ look }: { look: TrainerId }) => <img className="trainer-face" src={trainerFace(look)} alt="" draggable={false} />
+
 export const playerName = (user: AccountView) => user.nickname ?? (user.state === 'loading' ? '연결 중' : user.state === 'offline' ? '연결 안 됨' : '손님')
 
 /** 로비 왼쪽 위의 내 카드. 누르면 트레이너, 전적, 계정을 보여 준다. */
@@ -32,9 +35,7 @@ export function Profile({ user, trainer }: { user: AccountView; trainer: Trainer
       <button className="profile" onClick={() => setOpen(true)} aria-label={`프로필, ${name}`}>
         <span className="px">
           <span className="px2">
-            <i>
-              <Portrait look={trainer} scale={2} />
-            </i>
+            <Face look={trainer} />
             <b className="user">{name}</b>
           </span>
         </span>
@@ -43,7 +44,7 @@ export function Profile({ user, trainer }: { user: AccountView; trainer: Trainer
         <LobbyDialog title="프로필" className="profile-dialog" onClose={() => setOpen(false)}>
           <div className="profile-head">
             <figure>
-              <Portrait look={trainer} scale={4} walking />
+              <Face look={trainer} />
               <figcaption>
                 <b>{name}</b>
                 <span>{nameOf(trainer)}</span>
@@ -74,7 +75,7 @@ export function PickTrainer({ onPick }: { onPick: (id: TrainerId) => void }) {
               if (look) onPick(look)
             }}
           >
-            <p>보드 옆에서 함께할 트레이너입니다. 한 번 고르면 바꿀 수 없습니다.</p>
+            <p>보드 옆에서 함께할 트레이너입니다.<br />한 번 고르면 바꿀 수 없습니다.</p>
             <fieldset aria-labelledby="pick-title">
               {STARTERS.map((id) => (
                 <label key={id}>

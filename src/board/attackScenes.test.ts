@@ -7,7 +7,7 @@ import type { FxOptions } from './SkillFx'
 const view = (defId: string, side: 'a' | 'b', x: number, z: number) => ({ id: 0, side, defId, x, z, alive: true }) as UnitView
 const run = (id: string, lands: boolean) => {
   const made: [string, string, FxOptions][] = []
-  attackScene({ add: (shape, palette, _at, o) => void made.push([shape, palette, o]) }, view(id, 'a', 0, 4), view('raichu', 'b', 1, -2), lands)
+  attackScene({ add: (shape, palette, _at, o) => made.push([shape, palette, o]) }, view(id, 'a', 0, 4), view('raichu', 'b', 1, -2), lands)
   return made
 }
 

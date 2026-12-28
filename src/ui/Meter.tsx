@@ -5,7 +5,7 @@ import type { HpKind, Side } from '../game/types'
 import { Portrait } from './bits'
 import { useLog } from './UnitInfo'
 
-const TABS: [Tab, string][] = [['dealt', '데미지'], ['taken', '받은 피해'], ['healed', '치유량']]
+const TABS: [Tab, string][] = [['dealt', '준 피해'], ['taken', '받은 피해'], ['healed', '회복량']]
 const KINDS: [HpKind, string][] = [['physical', '물리'], ['special', '특수'], ['true', '고정'], ['heal', '회복'], ['shield', '보호막']]
 const show = (n: number) => Math.round(n).toLocaleString('ko')
 

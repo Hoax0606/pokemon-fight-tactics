@@ -1,10 +1,51 @@
-import { type CSSProperties, useState } from 'react'
+import { type CSSProperties, useLayoutEffect, useRef, useState } from 'react'
 import { TYPE_COLORS } from '../board/art'
 import { SYNERGIES } from '../data/synergies'
 import { UNITS } from '../data/units'
 import { countTypes, tierOf } from '../game/synergy'
 import type { TypeId, Unit } from '../game/types'
 import { Portrait, TypeIcon } from './bits'
+
+const calm = window.matchMedia('(prefers-reduced-motion: reduce)')
+
+/** 수나 단계가 오른 줄만 튄다. 순서가 바뀌며 옮겨진 줄은 그대로다. */
+function useRise(count: number, tier: number) {
+  const hex = useRef<HTMLElement>(null)
+  const number = useRef<HTMLSpanElement>(null)
+  const last = useRef({ count: 0, tier: 0 })
+  useLayoutEffect(() => {
+    const was = last.current
+    last.current = { count, tier }
+    if (calm.matches) return
+    const easing = 'cubic-bezier(0.23, 1, 0.32, 1)'
+    if (count > was.count) number.current!.animate({ scale: [1.35, 1] }, { duration: 200, easing })
+    if (tier > was.tier) hex.current!.animate({ scale: [1.5, 1], filter: ['brightness(2.2)', 'none'] }, { duration: 400, easing })
+  }, [count, tier])
+  return { hex, number }
+}
+
+function Row({ type, count, tier, open, setOpen }: { type: TypeId; count: number; tier: number; open: boolean; setOpen: (type: TypeId | null) => void }) {
+  const { name, tiers } = SYNERGIES[type]
+  const { hex, number } = useRise(count, tier)
+  return (
+    <li>
+      <button className="synergy" data-on={tier > 0} aria-describedby={open ? 'synergy-detail' : undefined} onMouseEnter={() => setOpen(type)} onFocus={() => setOpen(type)} onBlur={() => setOpen(null)}>
+        <i ref={hex} className="hex" style={{ '--type': TYPE_COLORS[type] } as CSSProperties}>
+          <TypeIcon type={type} />
+        </i>
+        <span ref={number} className="count">{count}</span>
+        <b>{name}</b>
+        <span className="steps" aria-label={tier > 0 ? `${tier}단계` : '꺼짐'}>
+          {tiers.map((n, i) => (
+            <span key={n} data-on={tier === i + 1}>
+              {n}
+            </span>
+          ))}
+        </span>
+      </button>
+    </li>
+  )
+}
 
 export function Synergies({ units, onPoint }: { units: Unit[]; onPoint: (type: TypeId | null) => void }) {
   const [open, setShown] = useState<TypeId | null>(null)
@@ -19,34 +60,9 @@ export function Synergies({ units, onPoint }: { units: Unit[]; onPoint: (type: T
   return (
     <section className="synergies" aria-label="시너지" onMouseLeave={() => setOpen(null)} onKeyDown={(e) => e.key === 'Escape' && setOpen(null)}>
       <ul>
-        {rows.map(({ type, count, tier }) => {
-          const { name, tiers } = SYNERGIES[type]
-          return (
-            <li key={type}>
-              <button
-                className="synergy"
-                data-on={tier > 0}
-                aria-describedby={open === type ? 'synergy-detail' : undefined}
-                onMouseEnter={() => setOpen(type)}
-                onFocus={() => setOpen(type)}
-                onBlur={() => setOpen(null)}
-              >
-                <i className="hex" style={{ '--type': TYPE_COLORS[type] } as CSSProperties}>
-                  <TypeIcon type={type} />
-                </i>
-                <span className="count">{count}</span>
-                <b>{name}</b>
-                <span className="steps" aria-label={tier > 0 ? `${tier}단계` : '꺼짐'}>
-                  {tiers.map((n, i) => (
-                    <span key={n} data-on={tier === i + 1}>
-                      {n}
-                    </span>
-                  ))}
-                </span>
-              </button>
-            </li>
-          )
-        })}
+        {rows.map((r) => (
+          <Row key={r.type} {...r} open={open === r.type} setOpen={setOpen} />
+        ))}
       </ul>
       {detail && (
         <div className="popover" id="synergy-detail" role="tooltip">
@@ -62,7 +78,7 @@ export function Synergies({ units, onPoint }: { units: Unit[]; onPoint: (type: T
             ))}
           </ol>
           <ul className="members" aria-label="이 타입의 포켓몬">
-            {UNITS.filter((u) => u.types.includes(detail.type)).map((u) => {
+            {UNITS.filter((u) => u.types.includes(detail.type)).sort((a, b) => a.cost - b.cost).map((u) => {
               const mine = units.find((x) => x.defId === u.id && x.pos.zone === 'board')
               const name = u.names[(mine?.star ?? 1) - 1]
               return (

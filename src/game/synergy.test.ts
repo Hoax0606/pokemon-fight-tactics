@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { CONFIG, stageOf } from '../data/config'
+import { CONFIG, roundKind, stageOf } from '../data/config'
 import { UNITS } from '../data/units'
 import { gainXp } from './economy'
 import type { Pos, Unit } from './types'
@@ -23,10 +23,10 @@ test('단계는 기준 수를 넘을 때마다 오른다', () => {
   expect(tierOf('dragon', 5)).toBe(4)
 })
 
-test('레벨을 사지 않으면 첫 스테이지 야생에서 4레벨 8/10 이다', () => {
+test('레벨을 사지 않으면 첫 스테이지 야생에서 4레벨 6/10 이다', () => {
   let me = { level: 1, xp: 0 }
-  for (let round = 2; stageOf(round).stage < 3; round++) me = gainXp(me.level, me.xp, CONFIG.autoXp)
-  expect(me).toEqual({ level: 4, xp: 8 })
+  for (let round = 2; stageOf(round).stage < 3; round++) if (roundKind(round) !== 'item') me = gainXp(me.level, me.xp, CONFIG.autoXp)
+  expect(me).toEqual({ level: 4, xp: 6 })
 })
 
 test('시너지 단계가 오른 타입만 알려 준다', () => {

@@ -13,7 +13,7 @@ const ALL: [string, Scene][] = [...Object.entries(SCENES), ...Object.entries(ULT
 const run = (scene: Scene, again: boolean, foes: UnitView[], allies: UnitView[]) => {
   const made: [string, FxOptions][] = []
   const later: [number, () => void][] = []
-  const fx = { add: (shape: string, _p: string, _at: unknown, o: FxOptions) => void made.push([shape, o]) }
+  const fx = { add: (shape: string, _p: string, _at: unknown, o: FxOptions) => made.push([shape, o]) }
   const me = allies[0] ?? view(0, 'a', 0, 4)
   if (!again) windUp(fx, scene, me, 0.4)
   ;(again ? (scene.again ?? scene.hit) : scene.hit)({ fx, me, foes, allies, after: (s, f) => void later.push([s, f]) })
@@ -64,7 +64,7 @@ test('쓰러진 뒤에는 자신을 회복하는 모습을 그리지 않는다',
     const later: (() => void)[] = []
     let made = 0
     const me = view(0, 'a', 0, 4)
-    SCENES[id].hit({ fx: { add: () => void made++ }, me, foes: [], allies: [me], after: (_, f) => void later.push(f) })
+    SCENES[id].hit({ fx: { add: () => made++ }, me, foes: [], allies: [me], after: (_, f) => void later.push(f) })
     me.alive = false
     made = 0
     for (const f of later) f()

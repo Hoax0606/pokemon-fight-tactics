@@ -109,7 +109,7 @@ export function Title({ user, trainer, onTrainer, message, inRoom, onNew, onSett
                   </span>
                 </button>
               )}
-              <button className="tag" disabled aria-label="상점 (준비 중)" title="준비 중">
+              <button className="tag" disabled aria-label="상점 (개발 중)" title="개발 중">
                 <span>
                   <b>상점</b>
                 </span>

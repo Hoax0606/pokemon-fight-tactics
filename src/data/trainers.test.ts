@@ -14,7 +14,9 @@ test('내 자리에는 고른 트레이너가, 상대 일곱 자리에는 서로
   for (const id of STARTERS) expect(foes).not.toContain(id)
 })
 
-test('트레이너마다 그림이 있다', () => {
-  const files = Object.keys(import.meta.glob('../assets/trainers/*.png')).map((f) => f.split('/').pop()!.slice(0, -4))
-  expect(files.sort()).toEqual(TRAINERS.map((t) => t.id).sort())
+test('트레이너마다 그림과 초상화가 있다', () => {
+  for (const found of [import.meta.glob('../assets/trainers/*.png'), import.meta.glob('../assets/trainer-faces/*.png')]) {
+    const files = Object.keys(found).map((f) => f.split('/').pop()!.slice(0, -4))
+    expect(files.sort()).toEqual(TRAINERS.map((t) => t.id).sort())
+  }
 })

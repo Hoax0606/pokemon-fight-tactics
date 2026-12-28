@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { Star } from '../game/types'
-import { ART_SIZE, barArt, barBoxes, barScale, itemBoxes, LARGE, SMALL } from './healthBar'
+import { ART_SIZE, barArt, barBoxes, barScale, itemAt, itemBoxes, LARGE, SMALL } from './healthBar'
 
 const bounds = (spec: typeof SMALL, star: Star) => {
   const all = barBoxes(spec, star)
@@ -46,4 +46,17 @@ test('화면 높이에 맞는 그림을 정수 배율로 고른다', () => {
 test('화질이 내려가 그리는 크기가 줄면 체력바도 같은 비율로 줄어든다', () => {
   expect(barScale(540)).toEqual({ large: false, scale: 0.75 })
   expect(barScale(360)).toEqual({ large: false, scale: 0.5 })
+})
+
+test('화면의 점이 어느 아이템 위인지 안다', () => {
+  for (const [spec, large] of [[SMALL, false], [LARGE, true]] as const)
+    for (const scale of [1, 2])
+      for (const star of [1, 2, 3] as const)
+        for (const n of [1, 2, 3]) {
+          const at = ([x, y]: readonly [number, number]) => itemAt((x - Math.floor(spec.w / 2)) * scale, (y - spec.rise - spec.lift) * scale, star, n, { large, scale })
+          const boxes = itemBoxes(spec, star, n)
+          boxes.forEach(([x, y, w, h], i) => expect(at([x + w / 2, y + h / 2])).toBe(i))
+          const [x, y, , h] = boxes[0]
+          expect([at([x - 1, y + 2]), at([x + 2, y - 1]), at([x + 2, y + h + 1])]).toEqual([-1, -1, -1])
+        }
 })

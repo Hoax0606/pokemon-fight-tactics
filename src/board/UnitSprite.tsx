@@ -6,7 +6,7 @@ import { unitDef } from '../data/units'
 import type { ItemId, Star } from '../game/types'
 import { skillOf } from '../game/units'
 import { BENCH_STEP, BENCH_Z, sameSpot } from './coords'
-import { ART_SIZE, barArt, barScale, INK, itemBoxes, LARGE, SMALL } from './healthBar'
+import { ART_SIZE, barArt, barScale, INK, itemAt, itemBoxes, LARGE, SMALL } from './healthBar'
 import { itemPixels } from './itemArt'
 import { EVOLVE, type Look, evolveLook } from './evolve'
 import { type UnitView, sizeOf } from './player'
@@ -40,6 +40,7 @@ const screen = { value: new THREE.Vector2(1, 1) }
 const large = { value: false }
 const scale = { value: 1 }
 const drawing = new THREE.Vector2()
+const anchor = new THREE.Vector3()
 function fitBars(gl: THREE.WebGLRenderer) {
   gl.getDrawingBufferSize(drawing)
   if (drawing.equals(screen.value)) return
@@ -229,9 +230,11 @@ interface Props {
   onPointerDown?: (e: ThreeEvent<PointerEvent>) => void
   /** 마우스가 올라오면 true, 벗어나면 false */
   onHover?: (on: boolean) => void
+  /** 체력바 아래의 아이템에 마우스가 올라오면 그 아이템과 마우스의 자리(-1 ~ 1), 벗어나면 null */
+  onItem?: (item: ItemId | null, x: number, y: number) => void
 }
 
-export function UnitSprite({ view, now, selected = false, lit = false, onPointerDown, onHover }: Props) {
+export function UnitSprite({ view, now, selected = false, lit = false, onPointerDown, onHover, onItem }: Props) {
   const root = useRef<THREE.Group>(null)
   const body = useRef<THREE.Mesh>(null)
   const bar = useRef<THREE.Mesh>(null)
@@ -243,6 +246,8 @@ export function UnitSprite({ view, now, selected = false, lit = false, onPointer
   const dot = unitSize(sheet, sizeOf(def, star))
   const cell = useRef({} as Cell)
   const air = useRef(0)
+  /** 새로 놓이거나 가리킨 순간. 그때부터 잠깐 눌렸다 펴진다. */
+  const bounce = useRef({ from: -1, x: NaN, z: NaN, lit: false })
   /** 체력바의 자리(그림의 px). 몸을 돌리면 새 자리로 미끄러진다. */
   const spotOfBar = useRef<{ x: number; y: number } | null>(null)
   const looks = useRef({} as Look)
@@ -274,7 +279,12 @@ export function UnitSprite({ view, now, selected = false, lit = false, onPointer
     [geometry, material, bars],
   )
 
-  useFrame(({ clock, gl }, dt) => {
+  const over = useRef<ItemId | null>(null)
+  const tell = useRef(onItem)
+  tell.current = onItem
+  useEffect(() => () => void (over.current && tell.current?.(null, 0, 0)), [])
+
+  useFrame(({ clock, gl, pointer, camera }, dt) => {
     const [g, m, b, i] = [root.current, body.current, bar.current, icon.current]
     if (!g || !m || !b || !i) return
     const time = now?.() ?? clock.elapsedTime
@@ -303,14 +313,19 @@ export function UnitSprite({ view, now, selected = false, lit = false, onPointer
     g.visible = fade > 0 && drawn > 0
     g.position.set(view.x, 0, view.z)
     const s = view.scale * fade * (look?.grow ?? 1)
-    const lift = sceneOf(view)?.jump && view.statuses.has('invuln') && !view.braced ? JUMP : 0
+    const lift = sceneOf(view)?.jump && view.statuses.has('invuln') && !view.braced ? JUMP : view.flying ? JUMP * 0.6 : 0
     air.current += (lift - air.current) * (calm.matches ? 1 : Math.min(1, dt * 9))
-    m.scale.set(s * drawn * drawn, s * Math.sqrt(drawn), s)
+    const hop = bounce.current
+    if (!now && (hop.x !== view.x || hop.z !== view.z || (lit && !hop.lit))) hop.from = clock.elapsedTime
+    ;[hop.x, hop.z, hop.lit] = [view.x, view.z, lit]
+    const since = (clock.elapsedTime - hop.from) / 0.32
+    const squash = calm.matches || since > 1 ? 0 : Math.sin(since * Math.PI * 2) * (1 - since) * 0.18
+    m.scale.set(s * drawn * drawn * (1 + squash), s * Math.sqrt(drawn) * (1 - squash), s)
     m.position.set(0, air.current + 0.06 + FLOAT * Math.sin(CAMERA_TILT), 0.3 + FLOAT * Math.cos(CAMERA_TILT))
     m.rotation.set(-CAMERA_TILT, 0, calm.matches ? 0 : (1 - fade) * 1.2)
     const dazed = view.statuses.has('stun')
     material.color.set(
-      view.anim === 'hurt' ? '#ffb0a0' : dazed ? '#8fd0ff' : view.statuses.has('poison') ? '#d6a0ea' : view.statuses.has('burn') ? '#ffc08a' : '#ffffff',
+      view.anim === 'hurt' ? '#ffb0a0' : dazed ? '#b8e0ff' : view.statuses.has('poison') ? '#d6a0ea' : view.statuses.has('burn') ? '#ffc08a' : '#ffffff',
     )
     // 뛰어들어 때리는 동안에는 몸이 떠나므로 발밑 표시를 감춘다. 빈 땅에 표시만 남지 않게.
     if (ring.current) ring.current.visible = view.anim !== 'attack' && view.alive && whole
@@ -330,6 +345,16 @@ export function UnitSprite({ view, now, selected = false, lit = false, onPointer
     )
     fitBars(gl)
     b.visible = view.alive && whole && (view.evolving ?? EVOLVE.burst) >= EVOLVE.burst
+    // 체력바는 화면 픽셀에 맞춰 그리므로 광선이 아니라 화면에서 잰다. 셰이더의 자리 계산과 같다.
+    let held: ItemId | null = null
+    // 다른 창이 덮고 있으면 마우스가 캔버스 위에 없다.
+    if (items.length && b.visible && tell.current && gl.domElement.matches(':hover')) {
+      anchor.copy(b.position).add(g.position).project(camera)
+      const [px, py] = [((pointer.x - anchor.x) / 2) * screen.value.x, ((anchor.y - pointer.y) / 2) * screen.value.y]
+      const n = itemAt(px, py, star, items.length, { large: large.value, scale: scale.value })
+      if (n >= 0) held = items[n]
+    }
+    if (held !== over.current) tell.current?.((over.current = held), pointer.x, pointer.y)
     const status = STATUS_ORDER.find((s) => view.statuses.has(s))
     i.visible = !!status
     if (status) i.material = statusMaterial(status)

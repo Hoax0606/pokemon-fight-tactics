@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { CONFIG, roundKind } from '../data/config'
+import { CONFIG, roundKind, stageOf } from '../data/config'
 import { UNITS } from '../data/units'
 import { income } from './economy'
 import { advance, apply, createMatch, nextFoes } from './match'
@@ -277,4 +277,17 @@ test('탈락한 사람의 포켓몬은 바로 다음 라운드의 상점부터 �
     if (next.players.some((p) => p.shop.includes(id))) found++
   }
   expect(found).toBeGreaterThan(0)
+})
+
+test('아이템 라운드에 들어갈 때는 경험치와 골드를 주지 않고, 나온 다음 라운드에 준다', () => {
+  let s = createMatch(1, ['1', '2', '3', '4', '5', '6', '7'])
+  s = { ...s, round: 6, players: s.players.map((p) => ({ ...p, level: 6, xp: 0 })) }
+  const fight = advance(s)
+  const item = advance(fight)
+  expect(stageOf(item.round)).toMatchObject({ stage: 2, step: 4 })
+  expect(item.players[0].xp).toBe(0)
+  expect(advance(item).players[0].xp).toBe(CONFIG.autoXp)
+  const { gold, streak } = item.players[0]
+  expect(gold).toBe(fight.players[0].gold)
+  expect(advance(item).players[0].gold).toBe(gold + income(item.round + 1, gold, streak))
 })

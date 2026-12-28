@@ -85,20 +85,27 @@ export function mergeAll(units: Unit[]): { units: Unit[]; spareItems: ItemId[] }
   return { units: all, spareItems }
 }
 
-/** 유닛을 벤치에 넣고 승급한다. 전투 중(fighting)에는 보드를 건드리지 않고 벤치끼리만 합친다. 넣을 자리가 없으면 null. */
+/** 유닛 n장을 벤치에 넣고 승급한다. 번호는 uid 부터 차례로 붙는다. 전투 중(fighting)에는 보드를 건드리지 않고 벤치끼리만 합친다. 넣을 자리가 없으면 null. */
 export function addUnit(
   units: Unit[],
   defId: string,
   uid: number,
   fighting = false,
+  n = 1,
 ): { units: Unit[]; spareItems: ItemId[] } | null {
-  const slot = freeSlot(units)
   // 벤치가 가득 차면 -1번 칸에 잠시 두고, 승급으로 사라질 때만 받는다.
-  const all: Unit[] = [...units, { uid, defId, star: 1, items: [], pos: { zone: 'bench', slot: slot ?? -1 } }]
+  const all = [...units]
+  for (let i = 0; i < n; i++) all.push({ uid: uid + i, defId, star: 1, items: [], pos: { zone: 'bench', slot: freeSlot(all) ?? -1 } })
   const board = fighting ? all.filter((u) => u.pos.zone === 'board') : []
   const merged = mergeAll(all.filter((u) => !board.includes(u)))
   merged.units = [...board, ...merged.units]
-  return slot === null && merged.units.some((u) => u.uid === uid) ? null : merged
+  return merged.units.some((u) => u.pos.zone === 'bench' && u.pos.slot < 0) ? null : merged
+}
+
+/** 상점에 같은 카드가 offered 장일 때 한 번에 사는 수. 보통 1이고, 벤치가 가득 차면 합쳐져 들어갈 만큼이다. 살 수 없으면 0 */
+export function buyCount(units: Unit[], defId: string, offered: number, fighting: boolean): number {
+  for (let n = 1; n <= offered; n++) if (addUnit(units, defId, -n, fighting, n)) return n
+  return 0
 }
 
 /** 3성을 만들어 상점에 더 나올 필요가 없는 계열. 전투가 끝나면 합쳐질 것도 넣는다. */

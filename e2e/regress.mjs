@@ -1,5 +1,5 @@
 // 검수에서 찾은 문제가 다시 생기지 않는지 본다.
-import { menu, ok, open, reconnect, shot } from './common.mjs'
+import { menu, ok, open, reconnect, shot, still } from './common.mjs'
 const { b, p, errs } = await open()
 const save = () => p.evaluate(() => JSON.parse(localStorage['pft:match']))
 const load = async (f) => { await p.evaluate(`{const s=JSON.parse(localStorage['pft:match']);(${f})(s);localStorage['pft:match']=JSON.stringify(s)}`); await p.reload(); await reconnect(p); await p.waitForSelector('canvas'); await p.waitForTimeout(700) }
@@ -20,13 +20,16 @@ await step('툴팁', async () => {
   await p.mouse.move(622, 300); await p.waitForTimeout(150)
   ok('올리기만 하면 창이 안 열림', !(await p.locator('.info').isVisible()))
   await p.mouse.click(622, 300, { button: 'right' }); await p.waitForTimeout(150)
-  const text = await p.locator('.info').innerText()
+  const text = (await p.locator('.info').innerText()).replaceAll('\u2060', '') // 줄바꿈을 막는 글자
   ok('우클릭하면 기술과 아이템 아이콘이 보인다', text.includes('플레어드라이브') && /공격력의 \d+%\(\d+\)만큼 물리 피해/.test(text) && !/[{}]/.test(text) && !text.includes('기합의머리띠') && (await p.locator('.info footer li button').count()) > 0 && (await inStage()))
   await p.mouse.click(622, 300, { button: 'right' }); await p.waitForTimeout(150); ok('같은 유닛을 다시 우클릭하면 닫힘', !(await p.locator('.info').isVisible()))
   const round = p.locator('.track-rounds button').nth(1); await round.click(); const shown = await p.locator('.round-tip').count(); await round.click(); ok('라운드를 다시 누르면 설명이 닫힘', shown === 1 && !(await p.locator('.round-tip').count()))
   await p.mouse.click(622, 300, { button: 'right' }); await p.waitForTimeout(150)
   await p.locator('.info footer li button').first().click({ timeout: 800 })
   ok('아이템 아이콘을 누르면 설명이 보인다', (await p.locator('.info .detail').innerText()).includes('기합의머리띠') && (await inStage()))
+  await p.locator('.info footer li button').first().click({ button: 'right' }); await p.waitForTimeout(120); const made = p.locator('.info .recipes')
+  ok('정보 창의 아이템을 우클릭하면 조합표가 화면 안에 뜸', /기합의\s?머리띠/.test(await made.innerText()) && (await made.locator('li').count()) > 0 && (await made.evaluate((e) => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.bottom <= innerHeight })))
+  await p.locator('.info footer li button').first().click({ button: 'right' }); await p.waitForTimeout(100); ok('다시 우클릭하면 조합표만 닫힘', !(await made.count()) && (await p.locator('.info').isVisible()))
   await p.locator('.info .types button').first().click(); ok('타입을 누르면 시너지 설명, 아이템 줄은 안 잘림', (await p.locator('.info .detail').innerText()).includes('불꽃') && (await p.evaluate(() => document.querySelector('.info footer').getBoundingClientRect().bottom <= document.querySelector('.info').getBoundingClientRect().bottom)))
   await p.mouse.click(640, 80); await p.waitForTimeout(100); ok('바깥을 누르면 닫힘', !(await p.locator('.info').isVisible()))
   const count = async () => (await save()).players[0].units.length, had = await count()
@@ -35,9 +38,14 @@ await step('툴팁', async () => {
   await p.mouse.move(622, 300); await p.waitForTimeout(150); await p.keyboard.press('KeyW'); await p.waitForTimeout(250); ok('W 로 벤치에 내림', (await where()) === 'bench')
   await p.mouse.move(382, 540); await p.waitForTimeout(150); await p.keyboard.press('KeyW'); await p.waitForTimeout(250); ok('W 로 보드에 올림', (await where()) === 'board')
   ok('다음 상대 후보가 표시됨', (await p.locator('.next-mark').count()) > 0)
+  await p.locator('.items [data-item="0"]').hover(); await p.waitForTimeout(80); const about = await p.locator('.about').innerText(); await shot(p, 'r-item-about')
+  ok('아이템에 마우스를 올리면 이름과 능력치가 바로 뜸', /\+\d/.test(about) && !about.includes('우클릭')); await p.mouse.move(640, 80); await p.waitForTimeout(80); ok('벗어나면 닫힘', !(await p.locator('.about').count()))
   await p.locator('.items [data-item="0"]').click({ button: 'right' }); await p.waitForTimeout(120)
   ok('아이템 우클릭은 화면 안에 조합표 8줄을 띄움', (await p.locator('.recipes li').count()) === 8 && (await p.evaluate(() => { const r = document.querySelector('.recipes').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight })))
   await p.keyboard.press('Escape'); await p.waitForTimeout(100); ok('Esc 로 조합표 닫힘', (await p.locator('.recipes').count()) === 0)
+  // W 로 다시 올린 유닛은 맨 왼쪽 칸에 있고, 아이템은 그 머리 위에 있다.
+  const gear = async () => { await p.mouse.click(640, 80); for (let y = 246; y < 306; y += 5) for (let x = 385; x < 450; x += 6) { await p.mouse.move(x, y); await p.waitForTimeout(70); if (await p.locator('.stage > .about').count()) return p.locator('.stage > .about').innerText() } return '' }
+  ok('보드의 포켓몬이 든 아이템에 마우스를 올리면 설명이 뜸', (await gear()).includes('기합의머리띠')); await p.mouse.move(640, 80); await p.waitForTimeout(80); ok('벗어나면 그 설명도 닫힘', !(await p.locator('.about').count()))
   await p.keyboard.press('KeyT'); await p.waitForTimeout(150); const pool = p.locator('.plan-pool button')
   ok('T 로 팀 짜기, 63마리', (await pool.count()) === 63)
   for (let i = 0; i < 11; i++) await pool.nth(i).click({ force: true })
@@ -61,6 +69,7 @@ await step('시너지 체력', async () => {
   await load(field("u(901,'swampert',1,2),u(902,'lucario',1,3)"))
   const steel = await pick(), def = (t) => +t.match(/방어 (\d+)/)[1]
   ok('정보 창의 방어에도 시너지가 더해짐: ' + steel, def(steel) > def(ground)); await shot(p, 'regress-synergy-stats')
+  await p.locator('.synergy', { hasText: '강철' }).hover(); const costs = await p.locator('.members > li').evaluateAll((l) => l.map((e) => +e.className.match(/cost-(\d)/)[1])); ok('시너지 설명의 포켓몬은 코스트 순: ' + costs.join(''), costs.length === 6 && costs.every((c, i) => !i || costs[i - 1] <= c)); await p.mouse.move(640, 90)
 })
 await load(team)
 await step('키보드 선택', async () => { await p.keyboard.press('Escape'); await p.getByRole('button', { name: /꼬부기.*보드/ }).focus({ timeout: 800 }); await p.keyboard.press('Enter'); await p.waitForTimeout(100); ok('키보드로 유닛 선택', (await p.locator('.info h2').innerText()).startsWith('꼬부기')) })
@@ -143,7 +152,7 @@ await step('판에 들어가는 화면', async () => {
   const q = await (await b.newContext({ viewport: { width: 1280, height: 720 } })).newPage(); q.on('pageerror', (e) => errs.add(`PAGE ${e.message}`)); await q.goto(process.env.URL); await q.waitForSelector('.boot', { state: 'detached' })
   await q.locator('.play').click(); await q.getByRole('button', { name: 'AI 대전' }).click(); await q.locator('.room .start-match').click(); await q.waitForSelector('.versus')
   const me = () => q.evaluate(() => JSON.stringify(JSON.parse(localStorage['pft:match']).players[0])); const before = await me()
-  ok('여덟 명이 나옴', (await q.locator('.versus li').count()) === 8 && (await q.locator('.versus .portrait').count()) === 8)
+  ok('여덟 명이 나옴', (await q.locator('.versus li').count()) === 8 && (await q.locator('.versus .trainer-face').count()) === 8)
   await q.waitForTimeout(1500); await q.keyboard.press('d'); await q.keyboard.press('f')
   ok('로딩 중에는 단축키가 안 먹음', (await me()) === before && (await q.locator('.versus[data-leaving=false]').count()) === 1)
   ok('로딩 바가 차고, 보드가 준비되면 알림', (await q.locator('.fill i').evaluate((e) => e.getBoundingClientRect().width / e.parentElement.clientWidth)) > 0.3 && (await q.locator('.versus [role=status]').innerText()) === '곧 시작합니다')
@@ -228,12 +237,12 @@ await step('로비 크기', async () => {
   const q = await lobby({ viewport: { width: 1280, height: 720 } }, () => {}, false, '?friends=1')
   // 도트 하나가 화면에서 몇 px 인가
   const dot = async (width, height) => { await q.setViewportSize({ width, height }); await q.waitForTimeout(250); return q.evaluate(() => { const c = document.querySelector('.town canvas'); return (c.getBoundingClientRect().width / c.width) * c.getContext('2d').getTransform().a }) }
-  const box = (sel) => q.evaluate((sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round) }, sel)
+  const box = (sel) => still(q).then(() => q.evaluate((sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round) }, sel))
   const at = async (name, sel, want) => { const got = await box(sel); ok(`시안 자리: ${name} ${got}`, got.every((v, i) => Math.abs(v - want[i]) <= 1)) }
-  await at('로고', '.lobby h1 img', [14, 10, 348, 84]); await at('플레이', '.play', [888, 550, 372, 124]); await at('친구 창', '.friends', [1032, 74, 232, 212]); await at('상점', '.lobby nav button', [938, 14, 94, 48])
+  await at('로고', '.lobby h1 img', [14, 10, 348, 84]); await at('플레이', '.play', [888, 550, 372, 124]); await at('친구 창', '.friends', [1008, 74, 256, 236]); await at('상점', '.lobby nav button', [938, 14, 94, 48])
   await q.locator('.play').click(); await at('첫 카드', '.modes li', [196, 148, 280, 404]); await at('선택', '.start-match', [212, 468, 248, 64]); await q.keyboard.press('Escape')
-  await q.locator('.pass-card').click(); await at('첫 보상', '.rewards li', [40, 200, 140, 196]); await at('받기', '.rewards .claim', [510, 340, 112, 44]); await at('주간 임무', '.missions', [40, 416, 1200, 244]); await q.keyboard.press('Escape')
-  await q.getByRole('button', { name: '설정' }).click(); await at('설정 창', '.settings', [360, 26, 560, 598]); await at('닫기', '.settings .close', [866, 36, 44, 44]); await q.keyboard.press('Escape')
+  await q.locator('.pass-card').click(); await at('첫 보상', '.rewards li', [40, 200, 140, 196]); await at('받기', '.rewards .claim', [508, 340, 112, 44]); await at('주간 임무', '.missions', [40, 416, 1200, 242]); await q.keyboard.press('Escape')
+  await q.getByRole('button', { name: '설정' }).click(); await at('설정 창', '.settings', [320, 143, 640, 434]); await at('닫기', '.settings .close', [906, 153, 44, 44]); await q.keyboard.press('Escape')
   const sizes = []; for (const h of [720, 800, 880, 960, 1040, 1080]) sizes.push(await dot(Math.round((h * 16) / 9), h))
   ok(`창을 키우면 마을이 조금씩 커짐 ${sizes.map((d) => d.toFixed(2))}`, sizes.every((d, i) => !i || (d > sizes[i - 1] && d - sizes[i - 1] < 0.3)))
   for (const [w, h] of [[1920, 1080], [1785, 968], [1600, 900], [1280, 720], [1100, 620], [960, 540], [2560, 1440], [1280, 1000]]) {
@@ -249,12 +258,12 @@ await step('로비 창이 안 겹침', async () => {
   for (const [width, height] of [[640, 360], [960, 540], [1024, 640], [1093, 500], [1280, 720], [1280, 1000], [2560, 1080]]) {
     const q = await lobby({ viewport: { width, height } }, () => {}, false, '?friends=1')
     // 1280×720 의 0.75 배보다 작은 창은 스크롤한다. 그래도 겹치거나 닿을 수 없는 것은 없어야 한다.
-    const clean = (boxes) => q.evaluate((boxes) => {
+    const clean = async (boxes) => { await still(q); return q.evaluate((boxes) => {
       const r = (e) => e.getBoundingClientRect()
       const hit = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5
       const all = [...document.querySelectorAll(boxes)], m = document.querySelector('.title'); m.scrollTo(0, 0)
       return all.length > 2 && all.every((a, i) => r(a).left >= 0 && r(a).top >= 0 && r(a).right <= m.scrollWidth + 0.5 && r(a).bottom <= m.scrollHeight + 0.5 && all.every((b, j) => i === j || !hit(r(a), r(b))))
-    }, boxes)
+    }, boxes) }
     await q.locator('.more').click()
     ok(`${width}x${height} 로비 창이 안 잘리고 안 겹침`, await clean('.lobby h1, .lobby nav button, .friends, .play, .pass-card, .hud > footer'))
     ok(`${width}x${height} 스크롤은 창이 작을 때만`, await q.evaluate(() => { const m = document.querySelector('.title'); return m.scrollWidth > m.clientWidth === innerWidth < 960 && m.scrollHeight > m.clientHeight === innerHeight < 540 }))
@@ -265,9 +274,9 @@ await step('로비 창이 안 겹침', async () => {
 })
 await step('단추 끝을 눌러도 눌림', async () => {
   const q = await lobby({ viewport: { width: 1280, height: 720 } })
-  const edge = async (sel, to) => { for (const side of ['위', '아래']) { await q.mouse.move(640, 400); const r = await q.locator(sel).boundingBox(); await q.mouse.move(r.x + r.width / 2, side === '위' ? r.y + 1 : r.y + r.height - 1); await q.waitForTimeout(80); await q.mouse.down(); await q.waitForTimeout(80); await q.mouse.up(); await q.waitForTimeout(150); const hit = await q.locator(to).count(); ok(`${sel} ${side}쪽 끝`, hit); if (hit && to !== '.versus') await q.keyboard.press('Escape'); await q.waitForTimeout(50) } }
+  const edge = async (sel, to) => { for (const side of ['위', '아래']) { await q.mouse.move(640, 400); await still(q); const r = await q.locator(sel).boundingBox(); await q.mouse.move(r.x + r.width / 2, side === '위' ? r.y + 1 : r.y + r.height - 1); await q.waitForTimeout(80); await q.mouse.down(); await q.waitForTimeout(80); await q.mouse.up(); await q.waitForTimeout(150); const hit = await q.locator(to).count(); ok(`${sel} ${side}쪽 끝`, hit); if (hit && to !== '.versus') await q.keyboard.press('Escape'); await q.waitForTimeout(50) } }
   await edge('.play', '.modes'); await edge('.pass-card', '.rewards'); await edge('.lobby nav button:last-child', '.settings')
-  await q.locator('.play').click(); const r = await q.locator('.start-match').boundingBox(); await q.mouse.move(r.x + 100, r.y + 1); await q.mouse.down(); await q.waitForTimeout(80); await q.mouse.up(); await q.waitForTimeout(300); ok('선택 위쪽 끝', (await q.locator('.modes').count()) === 0)
+  await q.locator('.play').click(); await still(q); const r = await q.locator('.start-match').boundingBox(); await q.mouse.move(r.x + 100, r.y + 1); await q.mouse.down(); await q.waitForTimeout(80); await q.mouse.up(); await q.waitForTimeout(300); ok('선택 위쪽 끝', (await q.locator('.modes').count()) === 0)
   await q.context().close()
 })
 await step('단축키 바꾸기', async () => {

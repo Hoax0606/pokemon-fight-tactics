@@ -16,7 +16,7 @@ export function LevelUp({ level }: { level: number }) {
   }
   if (up === null) return null
   return (
-    <div key={up} className="level-up plain" role="status" onAnimationEnd={(e) => e.target === e.currentTarget && setUp(null)}>
+    <div key={up} className="level-up plain" onAnimationEnd={(e) => e.target === e.currentTarget && setUp(null)}>
       <p>
         레벨 <b>{up}</b>
         <small>{up}마리까지 배치{CONFIG.odds[up - 1][4] > CONFIG.odds[up - 2][4] ? ` · 5코스트 ${CONFIG.odds[up - 1][4]}%` : ''}</small>
@@ -37,7 +37,7 @@ export function TopSynergy({ units }: { units: Unit[] }) {
   if (!top) return null
   const { name, tiers } = SYNERGIES[top]
   return (
-    <div key={top} className="level-up top-synergy" role="status" style={{ '--ray': TYPE_COLORS[top] } as CSSProperties} onAnimationEnd={(e) => e.target === e.currentTarget && setTop(null)}>
+    <div key={top} className="level-up top-synergy" style={{ '--ray': TYPE_COLORS[top] } as CSSProperties} onAnimationEnd={(e) => e.target === e.currentTarget && setTop(null)}>
       <i />
       <p>
         <TypeIcon type={top} />

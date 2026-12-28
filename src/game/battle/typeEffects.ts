@@ -100,6 +100,7 @@ export const TYPE_EFFECTS: Record<TypeId, TypeEffect> = {
     onTick(s, _side, tier, own) {
       if (!once(s, EFFECT.dragonAwake)) return
       for (const f of own) {
+        s.emit({ k: 'synergy', id: f.id, type: 'dragon' })
         f.stats.atk *= 1 + value('dragon', tier)
         f.stats.spAtk *= 1 + value('dragon', tier)
         f.flat.spAtk *= 1 + value('dragon', tier)
@@ -120,10 +121,15 @@ export const TYPE_EFFECTS: Record<TypeId, TypeEffect> = {
   flying: {
     onStart(s, side, tier, own) {
       if (tier < 3) return
-      for (const f of own) {
-        const back = s.freeCell(f.at, (h) => (side === 'a' ? h.r : ROWS - 1 - h.r))
-        if (back) f.at = back
-      }
+      // 제자리에 섰다가 날아간다. 그 전에 걷거나 때리지 않는다.
+      for (const f of own) f.nextAttack = seconds(EFFECT.flyingAfter)
+      s.later(EFFECT.flyingAfter, () => {
+        for (const f of own) {
+          const from = f.at
+          s.shift(f, (h) => (side === 'a' ? h.r : ROWS - 1 - h.r), seconds(EFFECT.flyingTime))
+          if (f.at !== from) s.emit({ k: 'synergy', id: f.id, type: 'flying', to: f.at })
+        }
+      })
     },
     dodge: (tier) => value('flying', tier),
   },
@@ -146,6 +152,7 @@ export const TYPE_EFFECTS: Record<TypeId, TypeEffect> = {
     whenHit(s, tier, dst, _src, _dealt, shieldBroke) {
       if (tier < 3 || !shieldBroke || dst.stacks.rock) return
       dst.stacks.rock = 1
+      s.emit({ k: 'synergy', id: dst.id, type: 'rock' })
       for (const f of s.foes(dst.side))
         if (distance(f.at, dst.at) <= EFFECT.rockRadius) s.addStatus(f, 'stun', seconds(EFFECT.rockStun), 0)
     },

@@ -1,3 +1,4 @@
+import { Fragment } from 'react'
 import license from '../assets/types/LICENSE?raw'
 import { CREDITS } from '../data/credits'
 import { unitDef } from '../data/units'
@@ -30,9 +31,13 @@ export function Credits({ onClose }: { onClose: () => void }) {
         에서 가져왔습니다.
       </p>
       <p>
-        아이템 아이콘은{' '}
+        아이템 아이콘과 구체의 그림은{' '}
         <a href="https://github.com/msikma/pokesprite" target="_blank" rel="noreferrer">
           PokéSprite
+        </a>
+        에서, 파란 구체의 그림은{' '}
+        <a href="https://github.com/PokeAPI/sprites" target="_blank" rel="noreferrer">
+          PokeAPI
         </a>
         에서 가져왔습니다. 그림의 권리는 Nintendo, Creatures Inc., GAME FREAK Inc.에 있습니다.
       </p>
@@ -49,7 +54,7 @@ export function Credits({ onClose }: { onClose: () => void }) {
         <a href="https://github.com/alphaonex86/CatchChallenger-datapack" target="_blank" rel="noreferrer">
           Catch Challenger
         </a>
-        의 그림(CC BY)을 Sanglorian이 고친 것입니다. 모험가를 그린 사람의 이름은 원본에 적혀 있지 않습니다.
+        의 그림(CC BY)을 Sanglorian이 고친 것입니다. 모험가를 그린 사람의 이름은 원본에 적혀 있지 않습니다. 이 일곱의 얼굴 초상화는 그 그림을 보고 새로 그린 것이며, 이용 조건은 같은 <span className="keep">CC BY-SA 4.0</span>입니다.
       </p>
       <details>
         <summary>타입 아이콘 이용 조건 (MIT)</summary>
@@ -68,7 +73,7 @@ export function Credits({ onClose }: { onClose: () => void }) {
             <tr key={c.defId}>
               <td>{[...new Set(unitDef(c.defId).names)].join(', ')}</td>
               <td>{c.authors.join(', ')}</td>
-              <td>{c.license}</td>
+              <td>{c.license.split(', ').map((l, i) => <Fragment key={l}>{i > 0 && ', '}<span className="keep">{l}</span></Fragment>)}</td>
             </tr>
           ))}
         </tbody>

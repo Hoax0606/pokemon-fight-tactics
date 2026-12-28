@@ -2,7 +2,7 @@ import { Canvas, type ThreeEvent, useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { CONFIG } from '../data/config'
-import type { Fight, Orb, Pos, Side, Star, StartStats, Stats, Unit } from '../game/types'
+import type { Fight, ItemId, Orb, Pos, Side, Star, StartStats, Stats, Unit } from '../game/types'
 import { countTypes, tiersUp } from '../game/synergy'
 import { samePos, unitStats } from '../game/units'
 import type { TrainerId } from '../data/trainers'
@@ -62,6 +62,8 @@ export interface BoardProps {
   onMove?: (uid: number, to: Pos) => void
   onSelect: (target: Target | null) => void
   onHover?: (target: Target, on: boolean) => void
+  /** 유닛이 든 아이템에 마우스가 올라왔다. */
+  onItem?: (target: Target, item: ItemId | null, x: number, y: number) => void
   /** 유닛을 우클릭했다. */
   /** at 은 누른 때. 같은 누름으로 닫힌 창을 다시 열지 않게 한다. */
   onInspect?: (target: Target, at?: number) => void
@@ -168,7 +170,7 @@ function inspects(e: ThreeEvent<PointerEvent>): boolean {
 
 type IdleProps = Omit<BoardProps, 'speed' | 'quality' | 'onDone' | 'onLog' | 'onResult' | 'onStage' | 'entrance' | 'abroad' | 'interest' | 'trainers' | 'round' | 'orbs' | 'onCollect' | 'full' | 'onFull' | 'live' | 'onHurt' | 'side' | 'own' | 'pad'> & { effects: React.RefObject<EffectsApi | null> }
 
-function Idle({ effects, units, foes = NONE, room, level, lit, litSide = 'a', fight, selected, onMove, onSelect, onHover, onDrag, onDropOut, onInspect, pointed, returned }: IdleProps) {
+function Idle({ effects, units, foes = NONE, room, level, lit, litSide = 'a', fight, selected, onMove, onSelect, onHover, onItem, onDrag, onDropOut, onInspect, pointed, returned }: IdleProps) {
   const { camera, gl } = useThree()
   const shown = useMemo(() => units.filter((u) => !fight || u.pos.zone === 'bench'), [units, fight])
   const views = useMemo(() => {
@@ -301,6 +303,7 @@ function Idle({ effects, units, foes = NONE, room, level, lit, litSide = 'a', fi
             onSelect({ on: 'unit', id: u.uid })
           }}
           onHover={(on) => onHover?.({ on: 'unit', id: u.uid }, on)}
+          onItem={(item, x, y) => onItem?.({ on: 'unit', id: u.uid }, item, x, y)}
         />
       ))}
       {shown.map((u) => (
@@ -311,6 +314,7 @@ function Idle({ effects, units, foes = NONE, room, level, lit, litSide = 'a', fi
           lit={(litSide === 'a' && lit?.has(u.defId)) || (pointed?.on === 'unit' && pointed.id === u.uid)}
           onPointerDown={grab(u.uid)}
           onHover={(on) => onHover?.({ on: 'unit', id: u.uid }, on)}
+          onItem={(item, x, y) => onItem?.({ on: 'unit', id: u.uid }, item, x, y)}
         />
       ))}
     </>
@@ -323,7 +327,7 @@ type People = React.RefObject<(TrainerApi | null)[]>
 const ORB_FX = { grey: 'steel', blue: 'water', gold: 'electric', loose: 'electric' } as const
 const body = ({ x, z }: Point) => ({ x, y: 0.55, z })
 
-interface BattleProps extends Pick<BoardProps, 'onHover' | 'onSelect' | 'onInspect' | 'onLog' | 'pointed' | 'lit' | 'litSide'> {
+interface BattleProps extends Pick<BoardProps, 'onHover' | 'onItem' | 'onSelect' | 'onInspect' | 'onLog' | 'pointed' | 'lit' | 'litSide'> {
   fight: Fight
   own: Fight
   live: Fight
@@ -341,7 +345,7 @@ interface BattleProps extends Pick<BoardProps, 'onHover' | 'onSelect' | 'onInspe
   onStage?: (stage: Stage | null) => void
 }
 
-function Battle({ fight, own, live, speed, paused, effects, people, clock, round, onDone, onHurt, onResult, entrance, onStage, onHover, onSelect, onInspect, onLog, pointed, lit, litSide = 'a' }: BattleProps) {
+function Battle({ fight, own, live, speed, paused, effects, people, clock, round, onDone, onHurt, onResult, entrance, onStage, onHover, onItem, onSelect, onInspect, onLog, pointed, lit, litSide = 'a' }: BattleProps) {
   const home = useMemo(() => new BattlePlayer(own.result.events, entrance), [own, entrance])
   const player = useMemo(() => (fight === own ? home : new BattlePlayer(fight.result.events).seek(home.tick)), [fight, own, home])
   useLayoutEffect(() => home.swap(live.result.events), [home, live])
@@ -352,6 +356,7 @@ function Battle({ fight, own, live, speed, paused, effects, people, clock, round
   const volleys = useRef<Volley[]>([])
   const stage = useRef<Stage | null>(null)
   useEffect(() => onLog?.(player.log), [player, onLog])
+  useEffect(() => () => effects.current?.unbind(), [player, effects])
   useLayoutEffect(() => {
     clock.current = 0
     return () => void (clock.current = Infinity)
@@ -428,6 +433,7 @@ function Battle({ fight, own, live, speed, paused, effects, people, clock, round
         onSelect({ on: 'fighter', id: v.id })
       }}
       onHover={(on) => onHover?.({ on: 'fighter', id: v.id }, on)}
+      onItem={(item, x, y) => onItem?.({ on: 'fighter', id: v.id }, item, x, y)}
     />
   ))
   return (
@@ -509,7 +515,7 @@ export default function Board({ fight, own = fight, speed, quality, onDone, onDr
             />
           )}
           <Idle effects={effects} fight={fight} {...rest} />
-          {fight && own && <Battle people={people} clock={clock} onHurt={onHurt} round={round} fight={fight} own={own} live={live ?? own} speed={speed} paused={lost} effects={effects} onDone={onDone} onResult={onResult} entrance={entrance} onStage={onStage} onLog={onLog} onHover={rest.onHover} onSelect={rest.onSelect} onInspect={rest.onInspect} pointed={rest.pointed} lit={rest.lit} litSide={rest.litSide} />}
+          {fight && own && <Battle people={people} clock={clock} onHurt={onHurt} round={round} fight={fight} own={own} live={live ?? own} speed={speed} paused={lost} effects={effects} onDone={onDone} onResult={onResult} entrance={entrance} onStage={onStage} onLog={onLog} onHover={rest.onHover} onItem={rest.onItem} onSelect={rest.onSelect} onInspect={rest.onInspect} pointed={rest.pointed} lit={rest.lit} litSide={rest.litSide} />}
           <Effects key={quality} ref={effects} world={world} max={calm.matches ? QUALITY.low.particles : QUALITY[quality].particles} />
         </group>
       </Canvas>

@@ -14,14 +14,16 @@ export function Trip({ stage }: Props) {
         <i />
         <b />
       </div>
-      {stage === 'fight' && (
-        <p className="fight-sign" role="status">
-          <b>
-            <PixelIcon name="ball" />
-            배틀 시작!
-          </b>
-        </p>
-      )}
+      <div role="status">
+        {stage === 'fight' && (
+          <p className="fight-sign">
+            <b>
+              <PixelIcon name="ball" />
+              배틀 시작!
+            </b>
+          </p>
+        )}
+      </div>
     </>
   )
 }

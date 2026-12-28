@@ -23,6 +23,7 @@ export const preload = (onProgress: (part: number) => void) =>
       () => import('./board/Board'),
       () => document.fonts.load('20px Galmuri9', '가'),
       () => document.fonts.load('700 20px Galmuri11', '가'),
+      () => document.fonts.load('15px Galmuri14', '가'),
       ...Object.values(SHEET_URLS).map((url) => () => fetch(url).then((r) => r.blob())),
     ],
     onProgress,

@@ -142,7 +142,7 @@ test('바닥에 떨어진 것을 주우면 골드, 아이템, 제거기, 포켓�
   expect(apply(s, 0, { t: 'collect', id: 9 }).ok).toBe(false)
 })
 
-test('같은 포켓몬 셋이 되면 합쳐지고, 벤치가 가득 찬 채 전투가 시작되면 그 값만큼 골드로 받는다', () => {
+test('같은 포켓몬 셋이 되면 합쳐지고, AI 의 벤치가 가득 차면 그 값만큼 골드로 받는다', () => {
   const bench = (n: number, id = UNITS[0].id): Unit[] => Array.from({ length: n }, (_, slot) => ({ uid: 500 + slot, defId: id, star: 1, items: [], pos: { zone: 'bench', slot } }))
   const pair = wild(4, 1, { units: bench(2), orbs: [orb({ units: [UNITS[0].id] })] })
   expect(collect(pair, 1).players[0].units).toMatchObject([{ star: 2 }])
@@ -157,13 +157,34 @@ test('같은 포켓몬 셋이 되면 합쳐지고, 벤치가 가득 찬 채 전�
   expect(next.pool[five.id]).toBe(before + 1)
 })
 
-test('줍지 않은 구체는 전투가 시작될 때 저절로 들어오고, AI 는 바로 줍는다', () => {
-  const s = after(wild(3, 2))
-  expect(s.players[0].orbs!.length).toBeGreaterThan(0)
+test('줍지 않은 것은 라운드가 몇 번 지나도 그대로 남아 싸우는 중에도 줍고, AI 는 바로 줍는다', () => {
+  let s = after(wild(3, 2))
+  const ids = s.players[0].orbs!.map((o) => o.id)
+  expect(ids.length).toBeGreaterThan(0)
   for (const p of s.players.slice(1)) expect(p.orbs ?? []).toEqual([])
-  const fight = advance(s)
-  expect(fight.phase).toBe('battle')
-  expect(fight.players[0].orbs).toEqual([])
+  for (let i = 0; i < 2; i++) {
+    s = advance(s)
+    expect(s.phase).toBe('battle')
+    expect(s.players[0].orbs!.map((o) => o.id)).toEqual(ids)
+    // 지난 전투의 시계가 남아 있으면 이번 전투에서 보이지 않는다.
+    expect(s.players[0].orbs!.every((o) => o.t === undefined && o.nth === undefined)).toBe(true)
+    if (!i) s = advance(s)
+  }
+  for (const id of ids) s = collect(s, id)
+  expect(s.players[0].orbs!.filter((o) => ids.includes(o.id))).toEqual([])
+})
+
+test('남은 것이 있을 때 야생이 또 떨어뜨려도 번호와 칸이 겹치지 않고, 남은 것은 제자리에 있다', () => {
+  for (let seed = 0; seed < 20; seed++) {
+    const old = [orb({ id: 1, look: 'loose', gold: 3, at: { r: 0, c: 3 } }), orb({ id: 4, units: [UNITS[0].id], at: { r: 2, c: 2 } })]
+    const fight = advance(wild(10, seed, { orbs: old }))
+    const all = fight.players[0].orbs!
+    expect(all.slice(0, 2)).toEqual(old)
+    expect(all.length).toBeGreaterThan(2)
+    expect(new Set(all.map((o) => o.id)).size).toBe(all.length)
+    for (const o of all.slice(2)) expect(o.at).not.toEqual(old[1].at)
+    expect(advance(fight).players[0].orbs!.slice(0, 2)).toEqual(old)
+  }
 })
 
 test('야생에게 져도 쓰러뜨린 포켓몬이 지닌 구체는 떨어지고, 다 쓰러뜨리면 모두 떨어진다', () => {
@@ -226,10 +247,11 @@ test('구체로 3성이 되면 상점의 같은 카드는 풀로 돌아가고, �
   expect(stock(next)).toEqual(stock(s))
 })
 
-test('전투가 시작될 때는 벤치에서 보드로 나갈 자리를 비운 다음 구체를 연다', () => {
+test('전투가 시작되며 벤치에서 보드로 나가면, 자리가 없어 기다리던 구체를 열 수 있다', () => {
   const units = UNITS.slice(1, 10).map((d, slot): Unit => ({ uid: 600 + slot, defId: d.id, star: 1, items: [], pos: { zone: 'bench', slot } }))
   const s = wild(4, 1, { level: 2, units, gold: 0, orbs: [orb({ units: [UNITS[0].id] })] })
-  const me = advance(s).players[0]
+  expect(apply(s, 0, { t: 'collect', id: 1 }).ok).toBe(false)
+  const me = collect(advance(s), 1).players[0]
   expect(me.units.some((u) => u.defId === UNITS[0].id)).toBe(true)
   expect(me.gold).toBe(0)
 })
@@ -248,4 +270,11 @@ test('보드의 행복의알마다 다음 라운드에 경험치를 하나 더 �
     return after(s).players[0].xp
   }
   expect(xp(2) - xp(0)).toBe(2)
+})
+
+test('바닥이 구체로 꽉 찬 채 야생을 이겨도 새 구체가 놓일 칸이 있다', () => {
+  const left = Array.from({ length: CONFIG.boardRows * 7 }, (_, i) => orb({ id: 500 + i, at: { r: Math.floor(i / 7), c: i % 7 }, gold: 1 }))
+  const s = after(wild(10, 1, { orbs: left }))
+  expect(s.players[0].orbs!.length).toBeGreaterThan(left.length)
+  for (const o of s.players[0].orbs!) expect(o.at).toBeDefined()
 })

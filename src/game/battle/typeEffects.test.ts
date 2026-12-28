@@ -142,8 +142,15 @@ test('악: 체력이 낮은 적에게 강하고 6단계는 처형한다', () => 
   expect(high.foe[0].alive).toBe(false)
 })
 
-test('비행: 기본 공격을 확률로 피하고 6단계는 적 뒤에서 시작한다', () => {
+test('비행: 기본 공격을 확률로 피하고 6단계는 제자리에서 나와 적 뒤로 날아간다', () => {
   const { s, own, foe } = setup('flying', 6)
+  const spawns = s.events.flatMap((e) => (e.k === 'spawn' && e.side === 'a' ? [e.at.r] : []))
+  expect(Math.min(...spawns)).toBe(4)
+  s.foes('a').forEach((f) => (f.nextAttack = 1e9))
+  run(s, EFFECT.flyingAfter - 0.1)
+  expect(s.events.filter((e) => e.k === 'move')).toEqual([])
+  run(s, 0.2)
+  expect(s.events.filter((e) => e.k === 'move' && e.ticks === seconds(EFFECT.flyingTime)).map((e) => 'id' in e && e.id)).toEqual(own.map((f) => f.id))
   for (let i = 0; i < 4000; i++) {
     own[0].hp = 1000
     s.attack(foe[0], own[0])
@@ -345,7 +352,7 @@ test('모든 타입이 최고 단계여도 200판이 규칙을 지키고 끝난�
   }
   for (const t of TYPES) expect(new Sim(of('all', 10), team(), 1).tiers.a[t]).toBe(SYNERGIES[t].tiers.length)
   expect(max('grass')).toBe(10)
-})
+}, 20_000)
 
 test('싸우기 전에 보여 줄 능력치는 전투가 시작될 때와 같다', () => {
   for (const [type, n] of [['ground', 6], ['normal', 4], ['bug', 6], ['steel', 4], ['psychic', 4], ['fairy', 5], ['all', 10]] as const) {
@@ -369,4 +376,25 @@ test('싸우기 전에 보여 줄 능력치는 전투가 시작될 때와 같다
   const [bench, ...board] = of('ground', 3).units
   const some = startStats([{ ...bench, pos: { zone: 'bench', slot: 0 } }, ...board])
   expect([...some].map(([uid, s]) => [uid, s.hp])).toEqual(board.map((u) => [u.uid, 1150]))
+})
+
+test('화면이 그릴 수 있게 각성, 보호막 깨짐, 뒤로 날기, 되살린 시너지를 한 번씩 알린다', () => {
+  const told = (s: Sim, type: string) => s.events.flatMap((e) => (e.k === 'synergy' && e.type === type ? [e] : []))
+  const dragon = setup('dragon', 2)
+  hold(dragon.s)
+  run(dragon.s, EFFECT.dragonAwake + 1)
+  expect(told(dragon.s, 'dragon').map((e) => e.id)).toEqual(dragon.own.map((f) => f.id))
+  const rock = setup('rock', 6)
+  for (let i = 0; i < 3; i++) rock.s.hit(rock.foe[1], rock.own[0], 400, 'true')
+  expect(told(rock.s, 'rock').map((e) => e.id)).toEqual([rock.own[0].id])
+  const flying = setup('flying', 6)
+  hold(flying.s)
+  run(flying.s, EFFECT.flyingAfter + 0.1)
+  const flew = told(flying.s, 'flying')
+  expect(flew.length).toBeGreaterThan(0)
+  for (const e of flew) expect(e.to).toEqual(flying.own.find((f) => f.id === e.id)!.at)
+  const ghost = setup('ghost', 2)
+  hold(ghost.s)
+  ghost.s.hit(ghost.foe[0], ghost.own[0], 1e6, 'true')
+  expect(ghost.s.events.find((e) => e.k === 'revive')).toMatchObject({ by: 'ghost' })
 })

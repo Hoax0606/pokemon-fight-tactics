@@ -1,4 +1,5 @@
 import { CONFIG } from '../data/config'
+import { EFFECT } from '../data/synergies'
 import { unitDef } from '../data/units'
 import { BattleLog } from '../game/battleLog'
 import type { BattleEvent, ItemId, Side, Star, Status, UnitDef } from '../game/types'
@@ -24,6 +25,8 @@ export interface UnitView extends Point {
   /** 쓰러질 피해를 버텨서 무적인가. 뛰어올라 무적인 것과 달리 땅에 서 있다. */
   braced?: boolean
   anim: Anim
+  /** 비행 시너지로 적 뒤까지 날아가는 중인가 */
+  flying?: boolean
   /** 지금 동작이 시작된 틱 */
   animFrom: number
   /** 바라보는 방향. 0은 앞(아래), 2는 오른쪽, 4는 뒤 */
@@ -53,6 +56,8 @@ interface Body {
   lean: Point
   foe: number | null
   melee: boolean
+  /** 이 틱에 날기를 마친다. */
+  landing: number
 }
 
 /** 앞뒤로 이만큼의 길을 평균 내어 모서리를 둥글린다(틱). */
@@ -211,6 +216,7 @@ export class BattlePlayer {
     const body = this.bodies.get(v.id)!
     if ((v.anim === 'attack' || v.anim === 'hurt') && this.tick - v.animFrom >= ANIM_TICKS[v.anim]) this.play(v, 'idle')
     if (!v.alive) return
+    v.flying = this.tick < body.landing
     const { lean } = body
     const [x, z] = [this.path(body.steps, 'x'), this.path(body.steps, 'z')]
     const [dx, dz] = [x - (v.x - lean.x), z - (v.z - lean.z)]
@@ -245,7 +251,7 @@ export class BattlePlayer {
     this.log.add(e)
     if (e.k === 'spawn') {
       const at = hexToWorld(e.at)
-      this.bodies.set(e.id, { steps: [{ ...at, t: 0, ticks: 1 }], lean: { x: 0, z: 0 }, foe: null, melee: unitDef(e.defId).stats.range === 1 })
+      this.bodies.set(e.id, { steps: [{ ...at, t: 0, ticks: 1 }], lean: { x: 0, z: 0 }, foe: null, melee: unitDef(e.defId).stats.range === 1, landing: 0 })
       this.views.set(e.id, {
         id: e.id, side: e.side, defId: e.defId, star: e.star, clone: e.clone, items: e.items, scale: e.scale,
         ...at,
@@ -262,6 +268,10 @@ export class BattlePlayer {
     switch (e.k) {
       case 'move':
         this.bodies.get(e.id)!.foe = null
+        break
+      case 'synergy':
+        // 내려앉는 데 걸리는 만큼 먼저 내려온다.
+        if (e.type === 'flying') this.bodies.get(e.id)!.landing = e.t + EFFECT.flyingTime * CONFIG.tickRate * 0.7
         break
       case 'attack':
       case 'cast': {

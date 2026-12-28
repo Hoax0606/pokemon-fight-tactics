@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import type { AccountView } from '../account/account'
 import type { TrainerId } from '../data/trainers'
-import { type Friend, FRIENDS, STATE } from './Friends'
+import { type Friend, FRIENDS, MARK, STATE } from './Friends'
 import { LobbyDialog } from './LobbyDialog'
 import { LobbyIcon } from './LobbyIcon'
-import { Portrait, playerName } from './Profile'
+import { Face, Portrait, playerName } from './Profile'
 
 /** 나 말고 들어올 수 있는 자리 */
 const SEATS = 7
@@ -53,9 +53,13 @@ export function Room({ user, trainer, onStart, onClose, friends = FRIENDS }: Pro
           {friends.length ? (
             <ul>
               {friends.map((f) => (
-                <li key={f.name}>
+                <li key={f.name} data-state={f.state}>
+                  <Face look={f.trainer} />
                   <b>{f.name}</b>
-                  <span>{STATE[f.state]}</span>
+                  <span>
+                    <i aria-hidden="true">{MARK[f.state]} </i>
+                    {STATE[f.state]}
+                  </span>
                   <button disabled>초대</button>
                 </li>
               ))}

@@ -190,8 +190,8 @@ export class Sim {
   }
 
   /** 한쪽에 켜진 모든 시너지의 효과를 차례로 부른다. */
-  private eachSynergy(side: Side, call: (e: TypeEffect, tier: number) => void): void {
-    for (const [effect, tier] of this.active[side]) call(effect, tier)
+  private eachSynergy(side: Side, call: (e: TypeEffect, tier: number, type: TypeId) => void): void {
+    for (const [effect, tier, type] of this.active[side]) call(effect, tier, type)
   }
 
   addClone(src: Fighter, at: Hex, ratio: number): void {
@@ -217,12 +217,12 @@ export class Sim {
   }
 
   /** 지금보다 rank가 낮은 빈 칸이 있으면 기술로 옮긴다. */
-  shift(f: Fighter, rank: (h: Hex) => number): void {
+  shift(f: Fighter, rank: (h: Hex) => number, ticks = CONFIG.skillMoveTicks): void {
     const to = this.freeCell(f.at, rank)
     if (!f.alive || !to || rank(to) >= rank(f.at)) return
     f.at = to
-    f.nextAttack = Math.max(f.nextAttack, this.tick + CONFIG.skillMoveTicks)
-    this.emit({ k: 'move', id: f.id, to, ticks: CONFIG.skillMoveTicks })
+    f.nextAttack = Math.max(f.nextAttack, this.tick + ticks)
+    this.emit({ k: 'move', id: f.id, to, ticks })
   }
 
   /** 사거리 안의 기존 대상을 유지하고, 아니면 가장 가까운 적을 고른다. */
@@ -458,14 +458,15 @@ export class Sim {
       return
     }
     let hp = 0
-    this.eachSynergy(f.side, (e, tier) => {
-      if (!hp) hp = e.revive?.(this, f.side, tier, f) ?? 0
+    let by: TypeId | undefined
+    this.eachSynergy(f.side, (e, tier, type) => {
+      if (!hp && (hp = e.revive?.(this, f.side, tier, f) ?? 0)) by = type
     })
     if (hp) {
       f.hp = f.maxHp * hp
       f.shield = 0
       this.clearDebuffs(f)
-      this.emit({ k: 'revive', id: f.id, hp: f.hp })
+      this.emit({ k: 'revive', id: f.id, hp: f.hp, by })
       return
     }
     f.hp = 0

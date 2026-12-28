@@ -180,7 +180,7 @@ export interface Orb {
   at: Hex
   /** 몇 번째로 쓰러진 야생 포켓몬의 것인가 */
   nth?: number
-  /** 그 포켓몬이 쓰러진 칸과 그때의 전투 시계. 쓰러뜨리지 못하면 t 가 Infinity 이고, 라운드가 끝날 때 사라진다. */
+  /** 그 포켓몬이 쓰러진 칸과 그때의 전투 시계. 쓰러뜨리지 못하면 t 가 Infinity 이고, 라운드가 끝날 때 사라진다. 다음 전투까지 남으면 셋 다 지운다. */
   from?: Hex
   t?: number
   gold: number
@@ -256,7 +256,10 @@ export type BattleEvent = { t: number } & (
   /** 싸우는 중에 아이템을 받았다. */
   | { k: 'gear'; id: number; items: ItemId[]; hp: number; maxHp: number; stats: StartStats }
   | { k: 'death'; id: number }
-  | { k: 'revive'; id: number; hp: number }
+  /** by 는 되살린 시너지다. 없으면 아이템으로 버틴 것이다. */
+  | { k: 'revive'; id: number; hp: number; by?: TypeId }
+  /** 이 유닛에게서 시너지가 터졌다: 드래곤의 각성, 바위의 보호막이 깨짐, 비행이 from 에서 적 뒤로 날아듦. 보여 주는 데만 쓴다. */
+  | { k: 'synergy'; id: number; type: 'dragon' | 'rock' | 'flying'; to?: Hex }
   | { k: 'field'; effect: 'firestorm' | 'tidal' | 'tree' | 'freeze'; side: Side }
   | { k: 'end'; winner: Side | 'draw' }
 )

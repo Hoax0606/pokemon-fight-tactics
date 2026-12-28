@@ -28,6 +28,9 @@ export const ok = (name, pass) => {
   console.log(pass ? 'ok  ' : 'FAIL', name)
 }
 
+/** 창이나 카드가 들어오는 움직임이 끝날 때까지 기다린다. 자리를 재기 전에 부른다. 끝없이 되풀이되는 것은 기다리지 않는다. */
+export const still = (p) => p.evaluate(() => Promise.allSettled(document.getAnimations().filter((a) => Number.isFinite(a.effect.getComputedTiming().endTime)).map((a) => a.finished)).then(() => {}))
+
 /** 로비를 기다린다. 트레이너를 고르라고 하면 첫 번째를 고른다. */
 export async function lobby(p) {
   await p.locator('.lobby, .pick-trainer').waitFor()

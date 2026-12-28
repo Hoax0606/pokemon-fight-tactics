@@ -22,8 +22,19 @@ export function KeySettings({ keys, onChange }: { keys: Keys; onChange: (k: Keys
     setSaid(`${KEY_LABELS[action]}: ${keyName(made[action])}${other ? `, ${KEY_LABELS[other]}: ${keyName(made[other])} 로 서로 바꿨습니다.` : ' 로 바꿨습니다.'}`)
   }
   return (
-    <fieldset className="keys">
-      <legend>단축키</legend>
+    <section className="keys" aria-label="단축키">
+      <div className="option">
+        <h3>단축키</h3>
+        <p role="status">{said}</p>
+        <button
+          onClick={() => {
+            onChange(DEFAULT_KEYS)
+            setSaid('기본 키로 되돌렸습니다.')
+          }}
+        >
+          기본 키로
+        </button>
+      </div>
       <ul>
         {KEY_ACTIONS.map((a) => (
           <li key={a}>
@@ -48,19 +59,7 @@ export function KeySettings({ keys, onChange }: { keys: Keys; onChange: (k: Keys
             </button>
           </li>
         ))}
-        <li>
-          <button
-            className="reset"
-            onClick={() => {
-              onChange(DEFAULT_KEYS)
-              setSaid('기본 키로 되돌렸습니다.')
-            }}
-          >
-            기본 키로
-          </button>
-        </li>
       </ul>
-      <p role="status">{said || '바꿀 키를 누른 뒤 새 키를 누르세요.'}</p>
-    </fieldset>
+    </section>
   )
 }

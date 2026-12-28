@@ -163,6 +163,9 @@ export const EFFECT = {
   boltDamage: 0.5,
   boltStun: 0.5,
   fightingMaxStacks: 10,
+  /** 비행이 전투가 시작되고 날아오르기까지와 날아가는 시간(초) */
+  flyingAfter: 0.3, // [임시]
+  flyingTime: 0.5, // [임시]
   dragonAwake: 6,
   darkBelow: 0.4,
   darkExecute: 0.12,

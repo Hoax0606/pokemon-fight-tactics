@@ -7,8 +7,9 @@ export const interest = (gold: number): number => Math.min(CONFIG.interestMax, M
 /** 연승이나 연패로 더 받는 골드 */
 export const streakGold = (streak: number): number => capped(CONFIG.streakGold, Math.abs(streak))
 
-/** 준비 단계가 시작될 때 받는 골드 */
+/** 준비 단계가 시작될 때 받는 골드. 아이템 라운드에는 없다. */
 export function income(round: number, gold: number, streak: number): number {
+  if (roundKind(round) === 'item') return 0
   const base = CONFIG.incomeByRound[round - 1] ?? CONFIG.income
   return base + interest(gold) + streakGold(streak)
 }

@@ -4,7 +4,7 @@ import { SYNERGIES } from '../data/synergies'
 import { unitDef } from '../data/units'
 import { income, interest, streakGold } from '../game/economy'
 import type { Command, Player, Unit } from '../game/types'
-import { copies, sellPrice, upgradeTo } from '../game/units'
+import { buyCount, copies, sellPrice, upgradeTo } from '../game/units'
 import { CardArt, Coin, Icon, Portrait, Stars, TypeChip, reachOf } from './bits'
 import { Kbd } from './Kbd'
 import { IncomeText } from './InterestTip'
@@ -16,6 +16,7 @@ interface Props {
   /** 끌고 있는 유닛. 상점에 놓으면 판다. */
   selling: Unit | null
   round: number
+  fighting: boolean
   /** 짜 둔 팀. 여기에 든 포켓몬은 카드에 표시한다. */
   plan: string[]
   /** 마우스를 올린 카드의 자리 */
@@ -32,12 +33,15 @@ function Hint({ label, className = '', tip, children }: { label: string; classNa
   )
 }
 
-export function Shop({ me, send, selling, round, plan, onPoint }: Props) {
+export function Shop({ me, send, selling, round, fighting, plan, onPoint }: Props) {
   const [over, setShown] = useState<number | null>(null)
   const setOver = (slot: number | null) => {
     setShown(slot)
     onPoint(slot)
   }
+  // 새 카드가 깔릴 때마다 한 장씩 나눠 주는 움직임을 다시 보여 준다. 산 자리가 비는 것은 새로 깔린 것이 아니다.
+  const [dealt, setDealt] = useState({ shop: me.shop, times: 0 })
+  if (dealt.shop !== me.shop) setDealt({ shop: me.shop, times: dealt.times + (me.shop.some((id, i) => id && id !== dealt.shop[i]) ? 1 : 0) })
   const max = me.level >= CONFIG.maxLevel
   const need = CONFIG.xpToNext[me.level - 1]
   const streak = Math.abs(me.streak)
@@ -88,43 +92,47 @@ export function Shop({ me, send, selling, round, plan, onPoint }: Props) {
               {run}
             </Hint>
           )}
-          <button className="lock" aria-pressed={me.locked} aria-label={me.locked ? '상점 잠김' : '상점 잠그기'} title={me.locked ? '다음 라운드에도 이 상점을 그대로 둡니다' : '상점 잠그기'} onClick={() => send({ t: 'toggleLock' })}>
+          <button className="lock" aria-pressed={me.locked} aria-label="상점 잠그기" title={me.locked ? '다음 라운드에도 이 상점을 그대로 둡니다' : '상점 잠그기'} onClick={() => send({ t: 'toggleLock' })}>
             <Icon name={me.locked ? 'lock' : 'unlock'} />
           </button>
         </div>
       </div>
       <div className="shop-side">
-        <button className="btn buy-xp" disabled={max || me.gold < CONFIG.xpCost} onClick={() => send({ t: 'buyXp' })}>
+        <button className="btn buy-xp" disabled={max} data-poor={me.gold < CONFIG.xpCost} onClick={() => send({ t: 'buyXp' })}>
           <span>{max ? '최고 레벨' : '경험치 구매'}</span>
           {!max && <Price value={CONFIG.xpCost} />}
           <Icon name="up" />
           <Kbd of="buyXp" />
         </button>
-        <button className="btn reroll" disabled={me.gold < CONFIG.rerollCost} onClick={() => send({ t: 'reroll' })}>
+        <button className="btn reroll" data-poor={me.gold < CONFIG.rerollCost} onClick={() => send({ t: 'reroll' })}>
           <span>새로고침</span>
           <Price value={CONFIG.rerollCost} />
           <Icon name="reroll" />
           <Kbd of="reroll" />
         </button>
       </div>
-      <ul className="cards">
+      <ul className="cards" data-deal={dealt.times % 2} onMouseLeave={() => setOver(null)}>
         {me.shop.map((id, slot) => {
           // 산 뒤에도 키보드 초점이 남도록 빈 칸도 같은 버튼으로 둔다.
           if (!id)
             return (
-              <li key={slot} onMouseLeave={() => setOver(null)}>
+              <li key={slot} onMouseEnter={() => setOver(null)}>
                 <button className="card empty" aria-disabled="true" aria-label="빈 칸" onBlur={() => setOver(null)} />
               </li>
             )
           const def = unitDef(id)
           const owned = me.units.filter((u) => u.defId === id).reduce((sum, u) => sum + copies(u), 0)
-          const next = upgradeTo(me.units, id)
+          // 벤치가 가득 차면 같은 카드를 함께 사서 합친다. 값과 별도 그만큼으로 보인다.
+          const n = Math.max(1, buyCount(me.units, id, me.shop.filter((s) => s === id).length, fighting))
+          const extra = Array.from({ length: n - 1 }, (_, i): Unit => ({ uid: -1 - i, defId: id, star: 1, items: [], pos: { zone: 'bench', slot: -1 } }))
+          const next = upgradeTo([...me.units, ...extra], id)
+          const price = def.cost * n
           return (
-            <li key={slot} onMouseEnter={() => setOver(slot)} onMouseLeave={() => setOver(null)}>
+            <li key={slot} onMouseEnter={() => setOver(slot)}>
               <button
                 className={`card cost-${def.cost}`}
-                aria-label={[def.names[0], def.types.map((t) => SYNERGIES[t].name).join(' '), reachOf(def.stats.range), `${def.cost}골드`, owned && `보유 ${owned}`, next && `사면 ${next}성`, plan.includes(id) && '짜 둔 팀', me.gold < def.cost && '골드 부족'].filter(Boolean).join(', ')}
-                data-poor={me.gold < def.cost}
+                aria-label={[def.names[0], def.types.map((t) => SYNERGIES[t].name).join(' '), reachOf(def.stats.range), n > 1 && `${n}장 함께`, `${price}골드`, owned && `보유 ${owned}`, next && `사면 ${next}성`, plan.includes(id) && '짜 둔 팀', me.gold < price && '골드 부족'].filter(Boolean).join(', ')}
+                data-poor={me.gold < price}
                 data-owned={owned > 0}
                 data-next={next ?? undefined}
                 onFocus={(e) => e.currentTarget.matches(':focus-visible') && setOver(slot)}
@@ -134,7 +142,7 @@ export function Shop({ me, send, selling, round, plan, onPoint }: Props) {
                 <CardArt defId={id} />
                 {plan.includes(id) && <span className="plan-mark">팀</span>}
                 <span className="card-body">
-                  {next && <Stars count={next} />}
+                  {next && <Stars count={2} />}
                   {def.types.map((t) => (
                     <TypeChip key={t} type={t} />
                   ))}
@@ -142,9 +150,11 @@ export function Shop({ me, send, selling, round, plan, onPoint }: Props) {
                 <span className="card-foot">
                   <b>{def.names[0]}</b>
                   <small>{reachOf(def.stats.range)}</small>
-                  <Price value={def.cost} />
+                  <Price value={price} />
                 </span>
               </button>
+              {/* 셋째 별은 2성의 별 둘 위에 얹혀 카드 밖으로 나온다. */}
+              {next === 3 && <Stars count={1} />}
               {over === slot && !selling && (
                 <div className="card-tip" role="tooltip">
                   <SkillBox unit={{ defId: id, star: 1, items: [] }} by={def.names[0]} />

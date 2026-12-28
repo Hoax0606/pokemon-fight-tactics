@@ -53,7 +53,6 @@ export function Planner({ plans, onChange, onClose }: Props) {
         })}
       </ul>
       <ul className="plan-types" aria-label="켜지는 시너지" aria-live="polite">
-        {rows.length === 0 && <li>아래에서 포켓몬을 고르면 켜지는 시너지가 나옵니다.</li>}
         {rows.map((r) => {
           const { name, tiers } = SYNERGIES[r.type]
           const next = tiers[r.tier]
@@ -73,7 +72,7 @@ export function Planner({ plans, onChange, onClose }: Props) {
       </div>
       <div className="plan-pool">
         {[1, 2, 3, 4, 5].map((cost) => (
-          <ul key={cost} className={`cost-${cost}`} aria-label={`${cost}코스트`}>
+          <ul key={cost} className={`cost-${cost}`} data-cost={cost} aria-label={`${cost}코스트`}>
             {UNITS.filter((u) => u.cost === cost).map((u) => {
               const on = team.includes(u.id)
               return (

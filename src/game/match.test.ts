@@ -183,3 +183,24 @@ test('전투 끝에 보여 줄 체력 손실은 실제로 깎이는 값과 같�
   }
   expect(lost).toBeGreaterThan(0)
 })
+
+test('벤치가 가득 차도 상점의 같은 카드를 함께 사서 별이 오르면 한 번에 산다', () => {
+  // 보드와 벤치에 2성 둘, 1성 하나. 두 장을 더하면 3성이 된다.
+  const others = UNITS.slice(1, CONFIG.benchSize - 1).map((u, i) => unit(50 + i, bench(i), { defId: u.id }))
+  const mine = [unit(1, { zone: 'board', row: 0, col: 0 }, { star: 2 }), unit(2, bench(7), { star: 2 }), unit(3, bench(8))]
+  const s = make({ gold: 50, units: [...mine, ...others], shop: [A, null, A, null, null] })
+  expect(s.players[0].units.filter((u) => u.pos.zone === 'bench')).toHaveLength(CONFIG.benchSize)
+  const { s: after, me } = ok(s, { t: 'buy', slot: 2 })
+  expect(me.gold).toBe(50 - 2 * unitDef(A).cost)
+  expect(me.shop.filter(Boolean)).toEqual([])
+  expect(me.units.filter((u) => u.defId === A)).toMatchObject([{ uid: 1, star: 3 }])
+  expect(new Set(me.units.map((u) => u.uid)).size).toBe(me.units.length)
+  expect(stock(after)).toEqual(stock(s))
+  // 한 장 값만 있거나 한 장만 있으면 사지 못하고, 자리가 있으면 한 장만 산다.
+  rejected(make({ gold: unitDef(A).cost, units: [...mine, ...others], shop: [A, null, A, null, null] }), { t: 'buy', slot: 0 })
+  rejected(make({ gold: 50, units: [...mine, ...others], shop: [A, null, null, null, null] }), { t: 'buy', slot: 0 })
+  expect(ok(make({ gold: 50, units: [...mine, ...others.slice(1)], shop: [A, null, A, null, null] }), { t: 'buy', slot: 0 }).me.shop[2]).toBe(A)
+  // 새로 셋을 사도 놓을 자리가 없으면 사지 못한다.
+  const full = UNITS.slice(1, 1 + CONFIG.benchSize).map((u, i) => unit(50 + i, bench(i), { defId: u.id }))
+  rejected(make({ gold: 50, units: full, shop: [A, A, A, null, null] }), { t: 'buy', slot: 0 })
+})

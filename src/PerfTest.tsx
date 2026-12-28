@@ -14,7 +14,9 @@ const PER_SIDE = 15
 const TRAINERS = [{ key: 0, look: 'boy', hp: 80, mine: true }, { key: 1, look: 'professor', hp: 60 }] as const
 const INTEREST: InterestProps = { who: [0, 1], mine: 5, foe: 3, onHover: () => {} }
 
-/** 30마리가 쉬지 않고 공격하고 적 5마리씩 맞히는 기술을 쓰며 2초마다 불비가 내리는 전투. 아무도 쓰러지지 않는다. */
+const FIELDS = ['firestorm', 'tree', 'freeze', 'tidal'] as const
+
+/** 30마리가 쉬지 않고 공격하고 적 5마리씩 맞히는 기술을 쓰며 2초마다 전장 시너지(불비, 나무, 얼음, 해일)가 차례로 터지는 전투. 아무도 쓰러지지 않는다. */
 function stressFight(): Fight {
   const events: BattleEvent[] = Array.from({ length: PER_SIDE * 2 }, (_, id) => {
     const a = id < PER_SIDE
@@ -35,7 +37,12 @@ function stressFight(): Fight {
       }
       if ((t + id * 7) % 60 === 0) events.push({ t, k: 'cast', id, targets: [0, 1, 2, 3, 4].map((n) => (id < PER_SIDE ? PER_SIDE : 0) + ((id + n) % PER_SIDE)) })
     }
-    if (t % 60 === 0) for (const side of ['a', 'b'] as const) events.push({ t, k: 'field', effect: 'firestorm', side })
+    // 적이 1초 묶여 덩굴이나 얼음이 붙어 있다가 풀린다.
+    if (t % 60 === 0) {
+      for (let id = 0; id < PER_SIDE * 2; id++) events.push({ t, k: 'status', id, status: 'stun', on: true })
+      for (const side of ['a', 'b'] as const) events.push({ t, k: 'field', effect: FIELDS[(t / 60) % FIELDS.length], side })
+    }
+    if (t % 60 === 30) for (let id = 0; id < PER_SIDE * 2; id++) events.push({ t, k: 'status', id, status: 'stun', on: false })
   }
   events.push({ t: end, k: 'end', winner: 'draw' })
   return { a: 0, b: 1, ghost: false, seed: 0, teams: { a: [], b: [] }, gifts: [], result: { winner: 'draw', survivors: { a: 15, b: 15 }, ticks: end, events } }

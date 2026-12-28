@@ -135,9 +135,9 @@ test('벤치에 자리가 없으면 포켓몬이 든 구체는 열리지 않고 
   const pair = [0, 1].map((col): Unit => ({ uid: 700 + col, defId: UNITS[0].id, star: 1, items: [], pos: { zone: 'board', row: 0, col } }))
   const p = { ...s.players[0], units: [...full, ...pair] }
   expect([noRoom(p, orb([UNITS[0].id]), false), noRoom(p, orb([UNITS[0].id]), true)]).toEqual([false, true])
-  // 비우지 않은 채 전투가 시작되면 골드로 받는다.
-  const gold = advance({ ...s, players: s.players.map((q) => (q.id ? q : { ...q, gold: 0, units: [...full, ...board(3)] })) }).players[0]
-  expect(gold.gold).toBe(UNITS[0].cost)
+  // 비우지 않은 채 전투가 시작되어도 계속 기다린다.
+  const still = advance({ ...s, players: s.players.map((q) => (q.id ? q : { ...q, gold: 0, units: [...full, ...board(3)] })) }).players[0]
+  expect(still).toMatchObject({ gold: 0, orbs: [{ id: 1, units: [UNITS[0].id] }] })
 })
 
 test('땅과 에스퍼가 더해 준 능력치는 싸우는 중에 준 아이템이 부풀리지 않는다', () => {

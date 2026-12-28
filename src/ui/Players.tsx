@@ -56,7 +56,7 @@ export function Players({ players, hpOf, viewing, foe, ghost, next, onView }: Pr
                   </span>
                 )}
                 <span className="who">
-                  <b>{nameOf(p)}</b> <small>{out ? `${p.place}위 탈락` : foe === p.id && ghost ? '복제' : streakText(p.streak)}</small>
+                  <b>{nameOf(p)}</b> <small>{out ? (p.place === 1 ? '1위 우승' : `${p.place}위 탈락`) : foe === p.id && ghost ? '복제' : streakText(p.streak)}</small>
                 </span>
                 <span className="hp" aria-label={`체력 ${hp}`}>
                   {hp}

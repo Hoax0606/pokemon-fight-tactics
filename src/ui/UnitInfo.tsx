@@ -1,13 +1,13 @@
-import { Kbd } from './Kbd'
-import { Fragment, useEffect, useState } from 'react'
+import { Kbd, KeysContext } from './Kbd'
+import { Fragment, useContext, useEffect, useState } from 'react'
 import { itemName } from '../data/items'
 import { SYNERGIES } from '../data/synergies'
 import { UNITS, unitDef } from '../data/units'
 import type { BattleLog, LogUnit } from '../game/battleLog'
 import { skillText } from '../game/skillText'
-import type { StartStats, TypeId, Unit } from '../game/types'
+import type { ItemId, StartStats, TypeId, Unit } from '../game/types'
 import { sellPrice, unitStats } from '../game/units'
-import { ItemTile, itemEffect, itemStatText } from './Items'
+import { ItemTile, Recipes, itemEffect, itemStatText } from './Items'
 import { StatIcon, type StatName } from './StatIcon'
 import { Coin, Icon, Portrait, Stars, TypeChip, TypeIcon } from './bits'
 
@@ -45,7 +45,8 @@ function Gauge({ name, now, max, extra = 0 }: { name: string; now: number; max: 
 
 /** 설명 속의 숫자를 도드라지게 한다. 별마다 다른 "a/b/c" 는 지금 별의 것만 밝게 한다. */
 const marked = (text: string, star = 0) =>
-  text.split(/(\d[\d.]*%?(?:\/\d[\d.]*%?){2}|\d[\d.]*(?:%|초|칸|마리|번)?)/).map((part, i) =>
+  // 비율과 뒤의 값 "316%(180)" 은 다른 줄로 갈라지지 않는다.
+  text.replace(/%\(/g, '%\u2060(').split(/(\d[\d.]*%?(?:\/\d[\d.]*%?){2}|\d[\d.]*(?:%|초|칸|마리|번)?)/).map((part, i) =>
     i % 2 === 0 ? part
     : !part.includes('/') ? <b key={i} className="num">{part}</b>
     : <span key={i} className="by-star">{part.split('/').map((n, k) => <Fragment key={k}>{k > 0 && '/'}{k === star - 1 ? <b className="num">{n}</b> : n}</Fragment>)}</span>,
@@ -82,7 +83,7 @@ function TypeBox({ type }: { type: TypeId }) {
       <ol>
         {tiers.map((n, i) => (
           <li key={n}>
-            <b className="num">{n}</b> {text[i]}
+            <b className="num">{n}</b>{text[i]}
           </li>
         ))}
       </ol>
@@ -102,15 +103,26 @@ interface Props {
   foe?: boolean
   /** 시너지까지 받은 능력치. 벤치에 있으면 없다. */
   stats?: StartStats
+  /** 내 가방. 조합표에서 가진 재료를 밝게 보인다. */
+  bag: ItemId[]
 }
 
-export function UnitInfo({ unit, fighter, log, onSell, onClose, foe = false, stats: boosted }: Props) {
+export function UnitInfo({ unit, fighter, log, onSell, onClose, foe = false, stats: boosted, bag }: Props) {
   useLog(fighter ? log : null)
   /** 기술 자리에 대신 보여 줄 것. 타입이거나 아이템 칸 번호다. */
   const [open, setOpen] = useState<TypeId | number | null>(null)
-  const toggle = (what: TypeId | number) => setOpen(open === what ? null : what)
+  const { recipe } = useContext(KeysContext)
+  /** 조합표를 펼친 아이템 칸 */
+  const [table, setTable] = useState<number | null>(null)
+  const toggle = (what: TypeId | number) => {
+    setTable(null)
+    setOpen(open === what ? null : what)
+  }
   const def = unitDef(unit.defId)
-  const item = typeof open === 'number' ? unit.items[open] : undefined
+  /** 마우스를 올린 아이템 칸. 누르지 않아도 그동안 설명이 보인다. */
+  const [over, setOver] = useState<number | null>(null)
+  const shown = over !== null && unit.items[over] ? over : open
+  const item = typeof shown === 'number' ? unit.items[shown] : undefined
   const wild = !UNITS.includes(def)
   const whole: Unit = { uid: -1, pos: { zone: 'bench', slot: 0 }, ...unit }
   const s = fighter?.stats ?? boosted ?? { ...unitStats(whole), skillPower: 1 }
@@ -167,8 +179,8 @@ export function UnitInfo({ unit, fighter, log, onSell, onClose, foe = false, sta
         ))}
       </dl>
       <div className="detail" role="status">
-        {typeof open === 'string' ? (
-          <TypeBox type={open} />
+        {typeof shown === 'string' ? (
+          <TypeBox type={shown} />
         ) : item ? (
           <div className="skill">
             <h3>
@@ -187,7 +199,15 @@ export function UnitInfo({ unit, fighter, log, onSell, onClose, foe = false, sta
           {[0, 1, 2].map((n) => (
             <li key={n}>
               {unit.items[n] ? (
-                <button aria-expanded={open === n} aria-label={itemName(unit.items[n])} title={itemName(unit.items[n])} onClick={() => toggle(n)}>
+                <button aria-expanded={open === n} aria-label={itemName(unit.items[n])} onClick={() => toggle(n)} onPointerEnter={() => setOver(n)} onPointerLeave={() => setOver(null)}
+                  onContextMenu={(e) => {
+                    e.preventDefault()
+                    setTable(table === n ? null : n)
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.code === recipe && !e.repeat && !e.metaKey && !e.ctrlKey) setTable(table === n ? null : n)
+                  }}
+                >
                   <ItemTile item={unit.items[n]} />
                 </button>
               ) : (
@@ -202,6 +222,7 @@ export function UnitInfo({ unit, fighter, log, onSell, onClose, foe = false, sta
           </button>
         )}
       </footer>
+      {table !== null && unit.items[table] && <Recipes item={unit.items[table]} bag={bag} />}
     </>
   )
 }

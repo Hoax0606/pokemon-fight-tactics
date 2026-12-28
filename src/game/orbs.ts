@@ -49,15 +49,24 @@ function openHexes(round: number): Hex[] {
   )
 }
 
+/** 지난 전투에서 떨어져 바닥에 남은 것. 그 전투의 시계는 지운다. */
+export function settled(orb: Orb): Orb {
+  if (orb.nth === undefined) return orb
+  const { nth: _, from: __, t: ___, ...rest } = orb
+  return rest
+}
+
 /** 전투 결과에 맞춰 구체가 떨어질 때와 칸을 정한다. since 틱보다 먼저 떨어진 것은 그대로 둔다. */
 export function landOrbs(orbs: Orb[], result: BattleResult, round: number, since = 0): Orb[] {
   const fell = deathsOf(result, wildTeam(round).length)
   const falling = (o: Orb) => o.nth !== undefined && o.t! >= since
-  const free = openHexes(round).filter((h) => !orbs.some((o) => !falling(o) && o.at.r === h.r && o.at.c === h.c))
+  const free = openHexes(round).filter((h) => !orbs.some((o) => !falling(o) && o.look !== 'loose' && o.at.r === h.r && o.at.c === h.c))
   return orbs.map((o) => {
     if (!falling(o)) return o
     const fall = fell[o.nth!]
     if (!fall) return { ...o, t: Infinity }
+    // 줍지 않은 것이 바닥을 다 채웠으면 겹쳐 놓는다.
+    if (!free.length) free.push(...openHexes(round))
     const spot = free.reduce((best, h, n) => (gap(h, fall.from) < gap(free[best], fall.from) ? n : best), 0)
     return { ...o, at: free.splice(spot, 1)[0], ...fall }
   })
@@ -131,7 +140,7 @@ export function noRoom({ units }: Player, orb: Orb, fighting: boolean): boolean 
   return false
 }
 
-/** 구체가 열렸거나 트레이너가 닿았다. 구체면 포켓몬과 아이템은 바로 들어오고, 골드만 그 둘레에 흩어진다. 흩어진 것이면 받는다. */
+/** 트레이너가 닿았다. 구체면 포켓몬과 아이템은 바로 들어오고, 골드만 그 둘레에 흩어진다. 흩어진 것이면 받는다. */
 export function pickUp(p: Player, orb: Orb, pool: Pool, nextUid: number, fighting: boolean): { player: Player; nextUid: number } {
   if (orb.look === 'loose') return openOrb(p, orb, pool, nextUid, fighting)
   const opened = openOrb({ ...p, orbs: [] }, { ...orb, gold: 0 }, pool, nextUid, fighting)
