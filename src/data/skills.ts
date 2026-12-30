@@ -2,7 +2,7 @@ import type { Skill, SkillStep } from '../game/types'
 
 /**
  * 계열마다 하나뿐인 기술. 수치는 1성 기준이고 [임시]다.
- * 설명의 {p280}은 공격력, {s130}은 특수공격력을 따르는 수치다. {h16}은 최대 체력, {d500}은 방어, {r100}은 특수방어의 몇 %인지다. 화면에는 "특수공격력의 130%/234%/421%" 처럼 별마다 적는다.
+ * 설명의 {p280}은 공격력, {s130}은 특수공격력을 따르는 수치다. {h16}은 최대 체력, {d500}은 방어, {r100}은 특수방어의 몇 %인지다. 화면에는 "특공의 130%/234%/421%" 처럼 별마다 적는다.
  * 강화된 기술에서 달라지는 수치는 {s250|400} 처럼 뒤에, 별마다 다른 나머지는 1/1/2초 처럼 그대로 적는다.
  */
 export const SKILLS: Record<string, Skill> = {
@@ -196,7 +196,7 @@ export const SKILLS: Record<string, Skill> = {
   },
   armarouge: {
     name: '아머캐논', mana: 70,
-    text: '공격하던 적에게 {s250}만큼 특수 피해를 줍니다. 대신 자신은 4초 동안 방어와 특수방어가 10 내려갑니다.',
+    text: '공격하던 적에게 {s250}만큼 특수 피해를 줍니다. 대신 자신은 4초 동안 방어와 특방이 10 내려갑니다.',
     steps: [
       { aim: 'target', special: 250 },
       { aim: 'self', mods: [{ stat: 'def', add: -10, secs: 4 }, { stat: 'spDef', add: -10, secs: 4 }] },
@@ -209,12 +209,12 @@ export const SKILLS: Record<string, Skill> = {
   },
   victreebel: {
     name: '용해액', mana: 70,
-    text: '공격하던 적과 그 바로 옆의 적들에게 {s140}만큼 특수 피해를 주고 독을 2번 쌓습니다. 맞은 적은 4초 동안 특수방어가 20 내려갑니다.',
+    text: '공격하던 적과 그 바로 옆의 적들에게 {s140}만큼 특수 피해를 주고 독을 2번 쌓습니다. 맞은 적은 4초 동안 특방이 20 내려갑니다.',
     steps: [{ aim: 'splash', special: 140, poison: 2, mods: [{ stat: 'spDef', add: -20, secs: 4 }] }],
   },
   magearna: {
     name: '도우미', mana: 60,
-    text: '가장 센 우리 편 2마리의 공격과 특수공격을 5초 동안 80% 올립니다.',
+    text: '가장 센 우리 편 2마리의 공격과 특공을 5초 동안 80% 올립니다.',
     steps: [{
       aim: 'strongAllies', n: 2,
       mods: [{ stat: 'atk', mult: 0.8, secs: 5 }, { stat: 'spAtk', mult: 0.8, secs: 5 }],
@@ -222,7 +222,7 @@ export const SKILLS: Record<string, Skill> = {
   },
   volcarona: {
     name: '불꽃춤', mana: 80,
-    text: '공격하던 적과 그 바로 옆의 적들에게 {s245}만큼 특수 피해를 줍니다. 쓸 때마다 자신의 특수공격이 전투가 끝날 때까지 15% 오릅니다.',
+    text: '공격하던 적과 그 바로 옆의 적들에게 {s245}만큼 특수 피해를 줍니다. 쓸 때마다 자신의 특공이 전투가 끝날 때까지 15% 오릅니다.',
     steps: [{ aim: 'splash', special: 245 }, { aim: 'self', mods: [{ stat: 'spAtk', mult: 0.15 }] }],
   },
   aggron: {
@@ -232,7 +232,7 @@ export const SKILLS: Record<string, Skill> = {
   },
   scovillain: {
     name: '하바네로엑기스', mana: 80,
-    text: '공격하던 적과 그 바로 옆의 적들에게 {s190}만큼 특수 피해를 주고 3초 동안 화상을 입힙니다. 맞은 적은 5초 동안 방어와 특수방어가 20 내려갑니다.',
+    text: '공격하던 적과 그 바로 옆의 적들에게 {s190}만큼 특수 피해를 주고 3초 동안 화상을 입힙니다. 맞은 적은 5초 동안 방어와 특방이 20 내려갑니다.',
     steps: [{
       aim: 'splash', special: 190, status: { name: 'burn', secs: 3 },
       mods: [{ stat: 'def', add: -20, secs: 5 }, { stat: 'spDef', add: -20, secs: 5 }],
@@ -248,7 +248,7 @@ export const SKILLS: Record<string, Skill> = {
   },
   salazzle: {
     name: '베놈트랩', mana: 110,
-    text: '적 모두에게 {s110|380}만큼 특수 피해를 주고 독을 3/3/5번 쌓습니다. 이미 독에 걸려 있던 적은 4초 동안 공격과 특수공격이 25%/25%/50% 내려갑니다.',
+    text: '적 모두에게 {s110|380}만큼 특수 피해를 주고 독을 3/3/5번 쌓습니다. 이미 독에 걸려 있던 적은 4초 동안 공격과 특공이 25%/25%/50% 내려갑니다.',
     steps: [{
       aim: 'allFoes', special: 110, poison: 3, onlyPoisoned: true,
       mods: [{ stat: 'atk', mult: -0.25, secs: 4 }, { stat: 'spAtk', mult: -0.25, secs: 4 }],

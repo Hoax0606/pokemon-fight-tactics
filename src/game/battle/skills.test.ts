@@ -127,9 +127,9 @@ test('설명은 능력치의 몇 %인지 별마다 적고 지금 값을 함께 �
   const heavy = SKILLS.golurk.steps[0].physicalBy!.hp!
   expect(skillText(unit('golurk', 2))).toContain(`최대 체력의 ${Math.round(heavy * 100)}%(${Math.round(hp * 1.8 * heavy)})만큼 물리 피해`)
   expect(skillText(unit('aggron', 2, ['def']))).toContain(`방어의 200%/360%/1600%(${Math.round(3.6 * (unitDef('aggron').stats.def + VITAMIN_STATS.def))})`)
-  expect(skillText(unit('nihilego', 2))).toContain('특수공격력의 170%/306%/551%(306)만큼 특수 피해')
+  expect(skillText(unit('nihilego', 2))).toContain('특공의 170%/306%/551%(306)만큼 특수 피해')
   // 강화된 기술도 1성과 같은 문장이고 수치만 다르다.
-  expect(skillText(unit('palkia', 1))).toContain('특수공격력의 300%/450%/3200%(300)만큼')
+  expect(skillText(unit('palkia', 1))).toContain('특공의 300%/450%/3200%(300)만큼')
   expect(skillText(unit('palkia', 3)).replace('(3200)', '(300)')).toBe(skillText(unit('palkia', 1)))
   // 야생은 별이 오르지 않는다.
   expect(skillText(unit('pidgey', 1))).toContain('공격력의 240%(120)만큼')

@@ -2,18 +2,13 @@ import { type CSSProperties, type FocusEvent as Focus, type PointerEvent as Pres
 import { flushSync } from 'react-dom'
 import { ITEM_COLORS } from '../board/art'
 import { ITEM_ART } from '../board/itemArt'
-import { REMOVER_ICON, REMOVER_NAME, VITAMINS, itemIcon, itemName, madeItem, ITEM } from '../data/items'
-import { SYNERGIES } from '../data/synergies'
-import { combine, isVitamin, itemStats } from '../game/items'
+import { REMOVER_ICON, REMOVER_NAME, VITAMINS, itemIcon, itemName } from '../data/items'
+import { itemEffect, itemStatText, itemText } from '../game/itemText'
+import { combine, isVitamin } from '../game/items'
 import type { ItemId, VitaminId } from '../game/types'
 import { KeysContext } from './Kbd'
 import { useEscape } from './useEscape'
 import { keyName } from './keys'
-
-const STAT: Record<VitaminId, string> = {
-  hp: '체력', atk: '공격', def: '방어', spAtk: '특공', spDef: '특방', atkSpeed: '공속', mana: '기력', crit: '급소',
-}
-const PERCENT: VitaminId[] = ['atkSpeed', 'crit']
 
 const REMOVES = '유닛의 아이템을 모두 빼서 돌려받습니다.'
 
@@ -21,23 +16,6 @@ const REMOVES = '유닛의 아이템을 모두 빼서 돌려받습니다.'
 export const REMOVER = -1
 /** 재료를 다른 재료 위에 이만큼(ms) 대고 있으면 합쳐진다. */
 const BREW = 1000
-
-/** 재료에서 온 능력치 */
-export function itemStatText(item: ItemId): string {
-  const sum = itemStats([item])
-  return VITAMINS.filter((v) => sum[v])
-    .map((v) => `${STAT[v]} +${PERCENT.includes(v) ? `${Math.round(sum[v] * 100)}%` : sum[v]}`)
-    .join(', ')
-}
-
-/** 완성품이 더 하는 일. 재료면 없다. */
-export function itemEffect(item: ItemId): string | null {
-  const made = madeItem(item)
-  if (!made) return null
-  return made.text + (made.type ? ` ${SYNERGIES[made.type].name} 타입이 지니면 주는 피해 +${ITEM.typeBoost * 100}%.` : '')
-}
-
-export const itemText = (item: ItemId): string => [itemStatText(item), itemEffect(item)].filter(Boolean).join('. ')
 
 /** 아이템 그림. 테두리는 재료의 색이고, 완성품은 두 색을 함께 쓴다. */
 export function ItemTile({ item }: { item: ItemId }) {

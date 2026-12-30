@@ -1,13 +1,14 @@
 import { Kbd, KeysContext } from './Kbd'
-import { Fragment, useContext, useEffect, useState } from 'react'
+import { useContext, useEffect, useState } from 'react'
 import { itemName } from '../data/items'
 import { SYNERGIES } from '../data/synergies'
 import { UNITS, unitDef } from '../data/units'
 import { type BattleLog, type LogUnit, shiftOf } from '../game/battleLog'
-import { skillText } from '../game/skillText'
+import { itemEffect, itemStatText } from '../game/itemText'
 import type { ItemId, StartStats, TypeId, Unit } from '../game/types'
 import { sellPrice, unitStats } from '../game/units'
-import { ItemTile, Recipes, itemEffect, itemStatText } from './Items'
+import { ItemTile, Recipes } from './Items'
+import { SkillBox, marked } from './SkillBox'
 import { StatIcon, type StatName } from './StatIcon'
 import { Coin, Icon, Portrait, Stars, TypeChip, TypeIcon } from './bits'
 
@@ -40,34 +41,6 @@ function Gauge({ name, now, max, extra = 0 }: { name: string; now: number; max: 
         {extra > 0 && ` +${Math.round(extra)}`} / {Math.round(max)}
       </b>
     </p>
-  )
-}
-
-/** 설명 속의 숫자를 도드라지게 한다. 별마다 다른 "a/b/c" 는 지금 별의 것만 밝게 한다. */
-const marked = (text: string, star = 0) =>
-  // 비율과 뒤의 값 "316%(180)" 은 다른 줄로 갈라지지 않는다.
-  text.replace(/%\(/g, '%\u2060(').split(/(\d[\d.]*%?(?:\/\d[\d.]*%?){2}|\d[\d.]*(?:%|초|칸|마리|번)?)/).map((part, i) =>
-    i % 2 === 0 ? part
-    : !part.includes('/') ? <b key={i} className="num">{part}</b>
-    : <span key={i} className="by-star">{part.split('/').map((n, k) => <Fragment key={k}>{k > 0 && '/'}{k === star - 1 ? <b className="num">{n}</b> : n}</Fragment>)}</span>,
-  )
-
-/** 기술 이름, 기력, 설명 */
-export function SkillBox({ unit, by, stats }: { unit: Pick<Unit, 'defId' | 'star' | 'items'>; by?: string; stats?: StartStats }) {
-  const def = unitDef(unit.defId)
-  const whole: Unit = { uid: -1, pos: { zone: 'bench', slot: 0 }, ...unit }
-  const s = stats ?? { ...unitStats(whole), skillPower: 1 }
-  return (
-    <div className="skill">
-      <h3>
-        <i className="skill-icon"><TypeIcon type={def.types[0]} /></i>
-        <span>
-          {def.skill.name}
-          <small>{by && `${by} · `}기력 {s.manaMax}</small>
-        </span>
-      </h3>
-      <p>{marked(skillText(whole, s), unit.star)}</p>
-    </div>
   )
 }
 
@@ -129,6 +102,7 @@ export function UnitInfo({ unit, fighter, log, onSell, onClose, foe = false, sta
   const full = fighter?.maxHp ?? s.hp
   const stats: [StatName, string, string | number, string][] = [
     ['atk', '공격', Math.round(s.atk), '기본 공격과 물리 기술의 피해'],
+    // 칸이 좁아 여기만 줄여 쓴다.
     ['spd', '공속', s.atkSpeed.toFixed(2), '1초에 기본 공격을 하는 횟수'],
     ['def', '방어', Math.round(s.def), '물리 피해를 줄인다'],
     ['spAtk', '특공', Math.round(s.spAtk), '특수 기술의 위력(%)'],

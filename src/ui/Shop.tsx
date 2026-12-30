@@ -8,7 +8,7 @@ import { buyCount, copies, sellPrice, upgradeTo } from '../game/units'
 import { CardArt, Coin, Icon, Portrait, Stars, TypeChip, reachOf } from './bits'
 import { Kbd } from './Kbd'
 import { IncomeText } from './InterestTip'
-import { SkillBox } from './UnitInfo'
+import { SkillBox } from './SkillBox'
 import { useEscape } from './useEscape'
 
 interface Props {

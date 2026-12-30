@@ -3,7 +3,7 @@ import type { Star, StartStats, Unit } from './types'
 import { skillOf, starScale, unitStats } from './units'
 
 const STARS: Star[] = [1, 2, 3]
-const NAMES = { p: '공격력', s: '특수공격력', h: '최대 체력', d: '방어', r: '특수방어' }
+const NAMES = { p: '공격력', s: '특공', h: '최대 체력', d: '방어', r: '특방' }
 const STATS = { p: 'atk', s: 'spAtk', h: 'hp', d: 'def', r: 'spDef' } as const
 
 /**

@@ -11,7 +11,7 @@ import { build } from 'vite'
 
 const here = fileURLToPath(new URL('.', import.meta.url))
 const dist = join(here, 'out/dist')
-const jobs = process.argv.length > 2 ? process.argv.slice(2) : ['play', 'regress', 'feedback', 'look', 'login', 'a11y', 'rejoin']
+const jobs = process.argv.length > 2 ? process.argv.slice(2) : ['play', 'regress', 'feedback', 'look', 'login', 'a11y', 'rejoin', 'site']
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' }
 
 await mkdir(join(here, 'out'), { recursive: true })
@@ -19,7 +19,7 @@ await mkdir(join(here, 'out'), { recursive: true })
 await build({ mode: 'e2e', logLevel: 'error', build: { outDir: dist, emptyOutDir: true, chunkSizeWarningLimit: 2000 } })
 const server = createServer(async (req, res) => {
   const path = normalize(new URL(req.url, 'http://x').pathname)
-  const file = join(dist, path === '/' ? 'index.html' : path)
+  const file = join(dist, path.endsWith('/') ? `${path}index.html` : path)
   const body = await readFile(file).catch(() => null)
   res.writeHead(body ? 200 : 404, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' }).end(body)
 })

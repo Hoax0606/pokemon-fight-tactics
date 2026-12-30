@@ -111,7 +111,7 @@ export const ITEMS = {
   'atk+mana': { name: '용의이빨', icon: 'dragon-fang', type: 'dragon', text: `기본 공격을 맞힐 때마다 기력을 ${ITEM.fangMana} 더 얻습니다.` },
   'atk+crit': { name: '예리한손톱', icon: 'razor-claw', critMult: 0.15, text: '기술도 급소에 맞을 수 있고, 급소에 맞혔을 때의 피해가 15%p 늘어납니다.' },
   'def+def': { name: '울퉁불퉁멧', icon: 'rocky-helmet', guard: true, text: `옆 칸에서 기본 공격으로 때린 적은 자기 최대 체력의 ${pct(ITEM.helmet)}를 잃습니다. 여럿 지녀도 겹치지 않습니다.` },
-  'def+spAtk': { name: '빛의점토', icon: 'light-clay', guard: true, text: `전투를 시작할 때 자신과 옆 칸 아군에게 지닌 포켓몬 최대 체력의 ${pct(ITEM.lightClay)}만큼 보호막을 줍니다.` },
+  'def+spAtk': { name: '빛의점토', icon: 'light-clay', guard: true, text: `전투를 시작할 때 자신과 옆 칸의 우리 편에게 지닌 포켓몬 최대 체력의 ${pct(ITEM.lightClay)}만큼 보호막을 줍니다.` },
   'def+spDef': { name: '진화의휘석', icon: 'eviolite', guard: true, text: `3성이 되기 전까지 방어와 특방 +${pct(ITEM.eviolite)}.` },
   'def+atkSpeed': { name: '약점보험', icon: 'weakness-policy', text: `체력이 처음 ${pct(ITEM.policyBelow)} 아래로 내려가면 전투가 끝날 때까지 공격과 특공 +${pct(ITEM.policyBoost)}.` },
   'def+mana': { name: '파워풀허브', icon: 'power-herb', guard: true, text: '기력이 가득 찬 채로 전투를 시작합니다.' },

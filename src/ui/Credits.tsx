@@ -4,9 +4,16 @@ import { CREDITS } from '../data/credits'
 import { unitDef } from '../data/units'
 import { LobbyDialog } from './LobbyDialog'
 
-export function Credits({ onClose }: { onClose: () => void }) {
+export const Credits = ({ onClose }: { onClose: () => void }) => (
+  <LobbyDialog title="그림 제작자" className="credits" onClose={onClose}>
+    <CreditsText />
+  </LobbyDialog>
+)
+
+/** 시즌 정보 사이트도 같은 글을 쓴다. */
+export function CreditsText() {
   return (
-    <LobbyDialog title="그림 제작자" className="credits" onClose={onClose}>
+    <>
       <p>
         포켓몬 그림은{' '}
         <a href="https://sprites.pmdcollab.org/" target="_blank" rel="noreferrer">
@@ -78,6 +85,6 @@ export function Credits({ onClose }: { onClose: () => void }) {
           ))}
         </tbody>
       </table>
-    </LobbyDialog>
+    </>
   )
 }

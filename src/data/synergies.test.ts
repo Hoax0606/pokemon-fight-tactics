@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { SYNERGIES, TYPES } from './synergies'
+import { EFFECT, SYNERGIES, TYPES } from './synergies'
 
 test('시너지 설명에 적힌 수치가 실제 값과 같다', () => {
   for (const type of TYPES) {
@@ -13,4 +13,9 @@ test('시너지 설명에 적힌 수치가 실제 값과 같다', () => {
       expect(text[i], `${type} ${tiers[i]}`).toContain(shown)
     })
   }
+})
+
+test('번개의 피해와 얼음이 듣는 시간이 첫 단계 설명에 있다', () => {
+  expect(SYNERGIES.electric.text[0]).toContain(`${EFFECT.boltDamage * 100}%`)
+  expect(SYNERGIES.ice.text[0]).toContain(`${EFFECT.iceSeconds}초`)
 })
