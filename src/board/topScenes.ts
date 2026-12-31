@@ -49,12 +49,8 @@ export const TOPS: Record<TypeId, (fx: Pen, team: UnitView[]) => void> = {
     times(3, (i) => fx.add('ring', 'fighting', { ...C, y: 0.02 }, { delay: 0.34 + i * 0.1, life: 0.6, w: 6 + i * 3 }))
     times(12, (i) => fx.add('rock', 'fighting', { ...C, y: 0.1 }, { delay: 0.34, life: 0.7, w: 0.6, to: rim(i, 12, 0.9), arc: 1.6 }))
   },
-  // 독 웅덩이가 번지고 거품이 끓어오른다
-  poison: (fx) => {
-    times(9, (i) => fx.add('pool', 'poison', rim(i, 9, 0.95), { delay: i * 0.05, life: 1.2, w: 1.9 }))
-    times(9, (i) => fx.add('splash', 'poison', rim(i, 9, 0.95), { delay: 0.1 + i * 0.05, life: 0.6, w: 1.2, h: 1.1 }))
-    times(18, (i) => fx.add('bubble', 'poison', rim(i, 18, 0.8 + (i % 3) * 0.12, 0.05), { delay: 0.2 + i * 0.05, life: 0.8, w: 0.95, to: rim(i, 18, 0.8 + (i % 3) * 0.12, 1.8) }))
-  },
+  // 둘레에서 둥근 독 거품이 두 번 기둥처럼 끓어오른다
+  poison: (fx) => times(2, (k) => times(12, (i) => fx.add('bubble', 'poison', rim(((i * 5) % 12) + k / 2, 12, 1 - k * 0.08), { delay: k * 0.35 + i * 0.025, life: 1.1, w: 2.3, h: 2.2 }))),
   // 진영이 갈라지고 흙덩이가 솟는다
   ground: (fx) => {
     times(5, (i) => fx.add('crack', 'ground', { x: (i - 2) * 2.3, y: 0.02, z: C.z + (i % 2 ? 0.8 : -0.5) }, { delay: Math.abs(i - 2) * 0.12, life: 1.3, w: 4.4 }))
@@ -88,10 +84,10 @@ export const TOPS: Record<TypeId, (fx: Pen, team: UnitView[]) => void> = {
     fx.add('burst', 'rock', { ...at, y: 0.3 }, { delay: 0.8 + i * 0.04, life: 0.35, w: 1.8 })
     fx.add('crack', 'ground', at, { delay: 0.8 + i * 0.04, life: 0.5, w: 1.8 })
   }),
-  // 연기가 진영을 덮었다가 걷힌다
+  // 연기가 둘레에서 피어오르고 도깨비불이 돌며 떠오른다
   ghost: (fx) => {
-    times(20, (i) => fx.add('cloud', 'ghost', spot(i, 0.2), { delay: (i % 6) * 0.06, life: 1.2, w: 1.9, to: { ...spot(i, 0.9), x: spot(i).x * 1.3 }, back: true }))
-    times(8, (i) => fx.add('flame', 'ghost', rim(i, 8, 0.95), { delay: 0.3 + i * 0.05, life: 0.8, w: 0.6, h: 1.1 }))
+    times(10, (i) => fx.add('cloud', 'ghost', rim(i, 10, 1.02, 0.2), { delay: (i % 5) * 0.06, life: 1.1, w: 1.4, to: rim(i + 0.5, 10, 1.08, 0.8), back: true }))
+    times(12, (i) => fx.add('flame', 'ghost', rim(i, 12, 0.9, 0.1), { delay: 0.1 + i * 0.05, life: 0.95, w: 0.9, h: 1.5, to: rim(i + 1.5, 12, 0.9, 0.9) }))
   },
   // 저마다 등 뒤로 날개가 펼쳐진다
   dragon: (fx, team) => {
@@ -106,18 +102,16 @@ export const TOPS: Record<TypeId, (fx: Pen, team: UnitView[]) => void> = {
     times(12, (i) => fx.add('cloud', 'dark', rim(i, 12), { delay: (i % 4) * 0.05, life: 1.2, w: 1.7, to: rim(i, 12, 0.85, 0.5), back: true }))
     times(3, (i) => fx.add('slash', 'dark', { x: (i - 1) * 2.2, y: 0.8, z: C.z }, { delay: 0.3 + i * 0.1, life: 0.45, w: 5, turn: 0.7 }))
   },
-  // 쇠창이 둘러서고 하나씩 번쩍인다
-  steel: (fx) => times(14, (i) => {
-    const at = rim(i, 14)
-    fx.add('lance', 'steel', { ...at, y: 5 }, { delay: i * 0.03, life: 0.3, w: 0.4, h: 1.8, to: { ...at, y: 0.7 } })
-    fx.add('spike', 'steel', { ...at, y: 0.7 }, { delay: 0.28 + i * 0.03, life: 0.9, w: 1.4 })
-    fx.add('star', 'steel', { ...at, y: 1.3 }, { delay: 0.5 + i * 0.05, life: 0.35, w: 1 })
-  }),
+  // 강철 막이 진영을 덮고 그 위로 빛이 미끄러진다
+  steel: (fx) => {
+    fx.add('dome', 'steel', { ...C, y: 0.7 }, { life: 1.3, w: 13, h: 5.6, back: true })
+    times(12, (i) => fx.add('star', 'steel', rim(i, 12, 1.05, 0.7), { delay: 0.2 + i * 0.06, life: 0.4, w: 1.4 }))
+  },
   // 하트와 별이 쏟아진다
   fairy: (fx) => times(26, (i) => fx.add(i % 3 ? 'heart' : 'star', 'fairy', spot(i, 4.4), { delay: i * 0.035, life: 0.9, w: 0.95, to: spot(i, 0.2), spin: i % 3 ? 0 : 3 })),
-  // 큰 별이 터지며 흩어진다
+  // 큰 별들이 둘러서서 돌며 바깥으로 튀어 나간다
   normal: (fx) => {
-    fx.add('ring', 'normal', { ...C, y: 0.02 }, { life: 0.7, w: 11 })
-    times(24, (i) => fx.add('star', 'normal', { ...C, y: 0.6 }, { delay: (i % 2) * 0.18, life: 1, w: 1.15, to: rim(i, 24, i % 2 ? 0.65 : 1.05, 0.3), arc: 1.8, spin: 3 }))
+    times(2, (k) => fx.add('ring', 'normal', { ...C, y: 0.02 }, { delay: k * 0.25, life: 0.7, w: 12 }))
+    times(10, (i) => fx.add('star', 'normal', rim(i, 10, 0.75, 0.2), { delay: i * 0.03, life: 1.2, w: 1.7, to: rim(i + 1, 10, 1.1, 0.3), arc: 1.6 }))
   },
 }

@@ -41,8 +41,11 @@ const SIGNS: Record<TypeId, Sign> = {
     fx.add('crack', 'ground', floor(v), { life: 0.8, w: 1.7 })
     times(n, (i) => fx.add('rock', 'ground', p(v, 0.05), { life: 0.45, w: 0.22, to: round(v, i, n, 0.8, 0.05), arc: 0.5 }))
   },
-  // 바람이 한 번 스친다
-  flying: (fx, v, n) => times(n, (i) => fx.add('gust', 'flying', p(v, 0.15 + i * 0.3, -0.8), { delay: i * 0.07, life: 0.45, w: 1.1, h: 0.35, to: p(v, 0.3 + i * 0.3, 0.8), back: true })),
+  // 바람이 스치며 작은 구름을 몰고 간다
+  flying: (fx, v, n) => {
+    times(n, (i) => fx.add('gust', 'flying', p(v, 0.15 + i * 0.3, -0.7), { delay: i * 0.07, life: 0.6, w: 2, h: 0.9, to: p(v, 0.3 + i * 0.3, 0.9), back: true }))
+    times(n, (i) => fx.add('cloud', 'flying', round(v, i, n, 0.65, 0.1), { delay: i * 0.05, life: 0.75, w: 0.6, to: round(v, i + 0.6, n, 0.95, 0.5), back: true }))
+  },
   // 빛 조각이 둘레를 돈다
   psychic: (fx, v, n) => {
     times(n, (i) => fx.add('orb', 'psychic', round(v, i, n, 0.8, 0.4), { delay: i * 0.04, life: 0.7, w: 0.3, to: round(v, i + 1, n, 0.8, 0.9) }))
