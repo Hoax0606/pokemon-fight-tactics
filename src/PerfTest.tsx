@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { PERSONALITIES } from './ai/personalities'
 import Board from './board/Board'
 import type { InterestProps } from './board/Interest'
@@ -27,7 +27,7 @@ function stressFight(): Fight {
       at: { r: a ? 4 + row : 3 - row, c: n % 7 }, hp: 1000, scale: 1, clone: false, items: [],
     }
   })
-  const end = ((WARMUP + MEASURE) / 1000 + 3) * CONFIG.tickRate
+  const end = ((WARMUP + MEASURE) / 1000 + 6) * CONFIG.tickRate
   for (let t = 1; t < end; t++) {
     for (let id = 0; id < PER_SIDE * 2; id++) {
       const target = (id + PER_SIDE) % (PER_SIDE * 2)
@@ -75,16 +75,19 @@ function gpuName(): string {
 
 export default function PerfTest() {
   const fight = useMemo(stressFight, [])
+  const drawn = useRef(false)
   const [result, setResult] = useState<Record<string, string | number> | null>(null)
   const quality = (['high', 'low'] as const).find((q) => location.search.includes(q)) ?? 'auto'
 
   useEffect(() => {
     const frames: number[] = []
-    const start = performance.now()
+    let start = performance.now()
     let last = start
     let hidden = false
     let raf = requestAnimationFrame(function tick(now) {
       hidden ||= document.hidden
+      // 보드를 만드는 동안의 멈춤은 불러오기에 들어간다. 보드가 그려진 뒤부터 센다.
+      if (!drawn.current) start = now
       if (last - start > WARMUP) frames.push(now - last)
       last = now
       if (now - start < WARMUP + MEASURE) {
@@ -112,7 +115,7 @@ export default function PerfTest() {
 
   return (
     <div className="perf">
-      <Board units={[]} fight={fight} speed={1} quality={quality} selected={null} onSelect={() => {}} interest={INTEREST} trainers={TRAINERS} onDone={() => {}} />
+      <Board units={[]} fight={fight} speed={1} quality={quality} selected={null} onSelect={() => {}} interest={INTEREST} trainers={TRAINERS} onDone={() => {}} onDrawn={() => { drawn.current = true }} />
       <dl id="perf-result" data-done={!!result}>
         {result ? (
           Object.entries(result).map(([name, value]) => (

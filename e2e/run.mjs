@@ -1,7 +1,7 @@
 // 빌드한 게임을 띄우고 검사를 동시에 돌린다.
 // npm run e2e               조작, 회귀, 화면 사진
 // npm run e2e -- full       한 판을 끝까지 자동으로 (약 5분)
-// npm run e2e -- perf       성능 측정 (크롬 창이 뜬다. 끝날 때까지 가리지 않는다)
+// npm run e2e -- perf       성능 측정 (창은 뜨지 않는다. 다른 검사와 함께 돌리지 않는다)
 import { spawn } from 'node:child_process'
 import { mkdir, readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
