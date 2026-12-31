@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { TRAINER_H, TRAINER_W, trainerFace, trainerUrl } from '../board/trainerSheets'
+import { trainerFace, trainerSize, trainerUrl } from '../board/trainerSheets'
 import { STARTERS, TRAINERS, type TrainerId } from '../data/trainers'
 import type { AccountView } from '../account/account'
 import { LobbyDialog } from './LobbyDialog'
@@ -10,12 +10,13 @@ const nameOf = (id: TrainerId) => TRAINERS.find((t) => t.id === id)!.name
 
 /** 앞을 보고 선 트레이너. walking 이면 제자리에서 걷는다. */
 export function Portrait({ look, scale, walking = false }: { look: TrainerId; scale: number; walking?: boolean }) {
-  const [w, h] = [TRAINER_W * scale, TRAINER_H * scale]
+  const size = trainerSize(look)
+  const [w, h] = [size.w * scale, size.h * scale]
   return (
     <span
       className="trainer-art"
       data-walking={walking}
-      style={{ width: w, height: h, backgroundImage: `url("${trainerUrl(look)}")`, backgroundSize: `${w * 3}px ${h * 4}px`, backgroundPosition: `${-w}px 0` }}
+      style={{ ['--h' as string]: `${h}px`, width: w, height: h, backgroundImage: `url("${trainerUrl(look)}")`, backgroundSize: `${w * 3}px ${h * 4}px`, backgroundPosition: `${-w}px 0` }}
       aria-hidden="true"
     />
   )

@@ -1,6 +1,6 @@
 import { hash } from '../board/plants'
 import { SHEET_URLS, frameAt, sheetOf } from '../board/sheets'
-import { TRAINER_H, TRAINER_W, trainerUrl } from '../board/trainerSheets'
+import { trainerSize, trainerUrl } from '../board/trainerSheets'
 import type { TrainerId } from '../data/trainers'
 import { unitDef } from '../data/units'
 import type { Unit } from '../game/types'
@@ -26,6 +26,7 @@ export function victoryScene(canvas: HTMLCanvasElement, units: Unit[], trainer: 
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
   const load = (src: string) => Object.assign(new Image(), { src })
   const coach = load(trainerUrl(trainer))
+  const size = trainerSize(trainer)
   // 비싼 포켓몬일수록 트레이너 가까이에 선다.
   const team = units
     .filter((u) => u.pos.zone === 'board')
@@ -88,7 +89,7 @@ export function victoryScene(canvas: HTMLCanvasElement, units: Unit[], trainer: 
     if (t >= 0 && coach.naturalWidth) {
       const up = calm ? 0 : Math.round(hop(t, 1))
       cast(cx, floor + 9, 9, up)
-      ctx.drawImage(coach, TRAINER_W, 0, TRAINER_W, TRAINER_H, cx - TRAINER_W / 2, floor + 11 - TRAINER_H - up, TRAINER_W, TRAINER_H)
+      ctx.drawImage(coach, size.w, 0, size.w, size.h, cx - size.w / 2, floor + 11 - size.h - up, size.w, size.h)
     }
     paper(PIECES * 0.7, PIECES)
     // 움직임을 줄였을 때는 그림이 늦게 오거나 창이 바뀌는 것만 따라간다.

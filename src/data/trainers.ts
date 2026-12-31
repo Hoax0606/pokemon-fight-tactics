@@ -1,7 +1,7 @@
 /** 보드 옆에 서는 트레이너. 모습만 다르고 규칙에는 영향을 주지 않는다. 그림은 src/assets/trainers 에 같은 이름으로 있다. */
 export const TRAINERS = [
-  { id: 'boy', name: '초록 모자 소년' },
-  { id: 'girl', name: '노란 리본 소녀' },
+  { id: 'boy', name: '초록 가방 소년' },
+  { id: 'girl', name: '땋은 머리 소녀' },
   { id: 'adventurer', name: '모험가' },
   { id: 'heroine', name: '파란 머리핀' },
   { id: 'professor', name: '젊은 박사' },
