@@ -12,6 +12,7 @@ export interface OrbSet {
 /**
  * 스테이지 1 ~ 4의 구체 묶음과 확률. 롤토체스 시즌 19.2b와 같다 (2026-12-27 확인).
  * 우리에게 없는 유물이 드는 무지갯빛 구체(2%대) 줄만 뺐다. 5부터는 4와 같다.
+ * 금색이 든 줄만 롤토체스의 3배로 올렸다.
  */
 export const ORB_SETS: OrbSet[][] = [
   [
@@ -32,10 +33,10 @@ export const ORB_SETS: OrbSet[][] = [
     { weight: 15, items: 3, blue: 1 },
     { weight: 13, items: 2, grey: 2 },
     { weight: 5, items: 3, grey: 3 },
-    { weight: 4, items: 2, grey: 1, gold: 1 },
+    { weight: 12, items: 2, grey: 1, gold: 1 },
     { weight: 4, items: 2, grey: 1, blue: 1 },
     { weight: 4, items: 2, blue: 2 },
-    { weight: 1, items: 2, blue: 1, gold: 1 },
+    { weight: 3, items: 2, blue: 1, gold: 1 },
   ],
   [
     { weight: 20, items: 4, grey: 1 },
@@ -45,10 +46,10 @@ export const ORB_SETS: OrbSet[][] = [
     { weight: 13, items: 3, blue: 2 },
     { weight: 5, items: 4, blue: 1 },
     { weight: 4, items: 5, grey: 1 },
-    { weight: 3, items: 3, grey: 1, gold: 1 },
+    { weight: 9, items: 3, grey: 1, gold: 1 },
     { weight: 2, items: 2, blue: 2 },
-    { weight: 1, items: 3, blue: 1, gold: 1 },
-    { weight: 0.25, items: 4, grey: 1, gold: 1 },
+    { weight: 3, items: 3, blue: 1, gold: 1 },
+    { weight: 0.75, items: 4, grey: 1, gold: 1 },
   ],
   [
     { weight: 18, items: 3, grey: 2 },
@@ -58,9 +59,9 @@ export const ORB_SETS: OrbSet[][] = [
     { weight: 13, items: 3, grey: 3 },
     { weight: 5, items: 5, grey: 1 },
     { weight: 4, items: 4, grey: 1, blue: 1 },
-    { weight: 4, items: 3, grey: 1, gold: 1 },
+    { weight: 12, items: 3, grey: 1, gold: 1 },
     { weight: 3, items: 2, blue: 2 },
-    { weight: 1, items: 3, blue: 2, gold: 1 },
+    { weight: 3, items: 3, blue: 2, gold: 1 },
   ],
 ]
 

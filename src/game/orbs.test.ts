@@ -278,3 +278,12 @@ test('바닥이 구체로 꽉 찬 채 야생을 이겨도 새 구체가 놓일 �
   expect(s.players[0].orbs!.length).toBeGreaterThan(left.length)
   for (const o of s.players[0].orbs!) expect(o.at).toBeDefined()
 })
+
+test('금색 구체는 스테이지 2부터 야생 라운드 열 번에 한 번 넘게 나온다', () => {
+  const chance = ORB_SETS.map((sets) => sets.reduce((a, s) => a + (s.gold ? s.weight : 0), 0) / sets.reduce((a, s) => a + s.weight, 0))
+  expect(chance[0]).toBe(0)
+  for (const c of chance.slice(1)) {
+    expect(c).toBeGreaterThan(0.1)
+    expect(c).toBeLessThan(0.15)
+  }
+})
