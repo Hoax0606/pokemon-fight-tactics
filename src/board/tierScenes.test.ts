@@ -37,6 +37,7 @@ test('마지막 단계의 큰 연출도 타입마다 다르고, 빛기둥은 쓰
     // 포켓몬이 없는 자리에서 나는 것만 보면 진영에 펼쳐지는 연출이다. 드래곤은 저마다 날개가 난다.
     const big = drawn(t, top, 0, t === 'dragon' ? team : [])
     expect(big.length, t).toBeGreaterThan(0)
+    if (t === 'dragon') expect(big.filter((d) => d.shape === 'wings')).toHaveLength(team.length)
     expect(big.some((d) => d.shape === 'beam'), t).toBe(false)
     expect(ends(t, top), t).toBeLessThanOrEqual(2)
     return big.map((d) => d.shape).sort().join()

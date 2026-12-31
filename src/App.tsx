@@ -653,7 +653,7 @@ function Game({ rejoined, match, view, saveFailed, dispatch, settings, onSetting
         {gear && dragging === null && <About item={gear.item} style={{ left: `${(gear.x + 1) * 50}%`, top: `${(1 - gear.y) * 50}%`, translate: gear.x > 0.4 ? 'calc(-100% - 18px) -50%' : '18px -50%' }} />}
         <Trip stage={seen === own ? stage : null} />
         <aside className="left">
-          <Synergies units={units} onPoint={setType} />
+          <Synergies of={shown.id} units={units} onPoint={setType} />
           {!out && <Items
             items={me.items}
             removers={me.removers ?? 0}

@@ -13,5 +13,7 @@ for (const [name, query, cpu, deviceScaleFactor] of [
   await p.goto(`${process.env.URL}?perf=1${query}`)
   await p.waitForSelector('#perf-result[data-done=true]', { timeout: 60000 })
   console.log(`${name}: ${(await p.locator('#perf-result').innerText()).replace(/\n+/g, ' ')}`, ...errs)
+  // 오류가 나면 보드가 멈춘 채로도 빠르게 나온다.
+  if (errs.size) process.exitCode = 1
   await b.close()
 }

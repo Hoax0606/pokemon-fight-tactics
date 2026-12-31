@@ -81,7 +81,7 @@ const SIGNS: Record<TypeId, Sign> = {
 /** 내 진영의 가운데 */
 export const MINE = 2.6
 
-/** 시너지가 켜지거나 단계가 오르면 그 타입의 포켓몬에게서 타입마다 다른 작은 효과가 난다. 3단계부터 진영에 고리가, 마지막 단계에는 타입마다 다른 큰 연출(topScenes.ts)이 더해진다. */
+/** 시너지가 켜지거나 단계가 오르면 그 타입의 포켓몬에게서 타입마다 다른 작은 효과가 난다. 마지막이 아닌 3단계부터는 진영에 고리가, 마지막 단계에는 타입마다 다른 큰 연출(topScenes.ts)이 더해진다. */
 export function synergyScene(pen: Pen, team: UnitView[], type: TypeId, tier: number, wait = 0): void {
   const fx: Pen = { add: (shape, color, at, o) => pen.add(shape, color, at, { ...o, delay: (o.delay ?? 0) + wait }) }
   for (const v of team) SIGNS[type](fx, v, 2 + tier)

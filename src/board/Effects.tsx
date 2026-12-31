@@ -26,10 +26,11 @@ export interface EffectsApi {
   wind: (v: UnitView, seconds: number) => void
   /** 전투 화면이 내려갈 때 덩굴과 얼음을 모두 거둔다. 남의 전투를 보다 돌아오면 끝나는 사건이 오지 않는다. */
   unbind: () => void
+  /** 그리던 기술 그림을 모두 지운다. */
+  clear: () => void
   /** 별이 오른 유닛이 진화한다. */
   evolve: (v: UnitView) => void
-  /** 시너지 단계가 오른 타입의 포켓몬들 */
-  /** wait 초 뒤에 나온다. */
+  /** team 은 시너지 단계가 오른 타입의 포켓몬들. wait 초 뒤에 나온다. */
   synergy: (team: UnitView[], type: TypeId, tier: number, wait: number) => void
   levelUp: () => void
   /** 원본에게서 갈라져 나오는 분신 */
@@ -71,6 +72,7 @@ export function Effects({ max, world, ref }: Props) {
   const queue = useRef<{ views: Map<number, UnitView> | null; list: { tick: number; run: () => void }[] }>({ views: null, list: [] })
 
   useImperativeHandle(ref, () => ({
+    clear: () => skills.current!.clear(),
     unbind: () => void (bound.current = keepBound(skills.current!, bound.current, true)),
     wind(v, seconds) {
       if (v.alive) windUp(skills.current!, sceneOf(v), v, seconds)

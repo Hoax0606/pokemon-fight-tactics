@@ -196,7 +196,18 @@ function Idle({ effects, units, foes = NONE, room, level, lit, litSide = 'a', fi
   }, [units, views])
   // 다른 사람의 보드를 보는 동안에는 내 것과 견주지 않는다.
   const mine = !!onMove
+  // 내 보드에서 나던 효과가 다른 사람의 보드에 남지 않게 한다.
+  useEffect(() => {
+    if (!mine) effects.current?.clear()
+  }, [mine, effects])
   const had = useRef<{ units: Unit[]; level?: number }>(null)
+  /** 최고 시너지 알림이 떠 있는 동안(styles.css 의 .top-synergy, 2.6초) 겹치는 배치 수를 숨긴다. */
+  const [cheer, setCheer] = useState(0)
+  useEffect(() => {
+    if (!cheer) return
+    const timer = setTimeout(() => setCheer(0), 2600)
+    return () => clearTimeout(timer)
+  }, [cheer])
   useEffect(() => {
     if (!mine) return
     const before = had.current
@@ -204,7 +215,9 @@ function Idle({ effects, units, foes = NONE, room, level, lit, litSide = 'a', fi
     if (!before) return
     if (level && before.level && level > before.level) effects.current?.levelUp()
     // 한꺼번에 켜지면 차례로 나와 뭉치지 않는다.
-    for (const [i, { type, tier }] of tiersUp(countTypes(before.units), countTypes(units)).entries())
+    const ups = tiersUp(countTypes(before.units), countTypes(units))
+    if (ups.some((u) => u.top)) setCheer((n) => n + 1)
+    for (const [i, { type, tier }] of ups.entries())
       effects.current?.synergy(units.filter((u) => u.pos.zone === 'board' && unitDef(u.defId).types.includes(type)).flatMap((u) => views.get(u.uid) ?? []), type, tier, i * 0.15)
   }, [mine, units, level, views, effects])
   const movers = useMemo(() => shown.filter((u) => u.pos.zone === 'board').map((u) => views.get(u.uid)!), [shown, views])
@@ -294,7 +307,7 @@ function Idle({ effects, units, foes = NONE, room, level, lit, litSide = 'a', fi
     <>
       <Placement api={placement} />
       {returned && <Balls views={views} />}
-      {room !== undefined && <FloorCount count={shown.filter((u) => u.pos.zone === 'board').length} max={room} />}
+      {room !== undefined && !cheer && <FloorCount count={shown.filter((u) => u.pos.zone === 'board').length} max={room} />}
       {foes.map((u) => (
         <UnitSprite
           key={u.uid}

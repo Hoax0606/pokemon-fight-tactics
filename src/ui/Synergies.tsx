@@ -12,8 +12,8 @@ const calm = window.matchMedia('(prefers-reduced-motion: reduce)')
 /** 단계 색. 첫 단계는 동, 최고 바로 아래는 금, 그 사이는 은이다. */
 const rankOf = (tier: number, last: number) => (tier === last ? 'top' : tier === last - 1 && tier > 1 ? 'gold' : tier > 1 ? 'silver' : 'bronze')
 
-/** 수나 단계가 오른 줄만 튄다. 순서가 바뀌며 옮겨진 줄은 그대로다. */
-function useRise(count: number, tier: number) {
+/** 수나 단계가 오른 줄만 튄다. 순서가 바뀌며 옮겨진 줄과, 다른 사람의 것으로 바뀐 줄(quiet)은 그대로다. */
+function useRise(count: number, tier: number, quiet: boolean) {
   const row = useRef<HTMLButtonElement>(null)
   const hex = useRef<HTMLElement>(null)
   const number = useRef<HTMLSpanElement>(null)
@@ -21,20 +21,20 @@ function useRise(count: number, tier: number) {
   useLayoutEffect(() => {
     const was = last.current
     last.current = { count, tier }
-    if (calm.matches) return
+    if (quiet || calm.matches) return
     const easing = 'cubic-bezier(0.23, 1, 0.32, 1)'
     if (count > was.count) number.current!.animate({ scale: [1.35, 1] }, { duration: 200, easing })
     if (tier <= was.tier) return
     // 단계 색 테두리가 왼쪽에서 오른쪽으로 한 번 지나간다.
     row.current!.animate({ opacity: [1, 1, 1], clipPath: ['inset(0 100% 0 0)', 'inset(0)', 'inset(0 0 0 100%)'] }, { duration: 900, easing: 'ease-in-out', pseudoElement: '::after' })
     hex.current!.animate({ scale: [1.5, 1], filter: ['brightness(2.2)', 'none'] }, { duration: 400, easing })
-  }, [count, tier])
+  }, [count, tier, quiet])
   return { row, hex, number }
 }
 
-function Row({ type, count, tier, open, setOpen }: { type: TypeId; count: number; tier: number; open: boolean; setOpen: (type: TypeId | null) => void }) {
+function Row({ type, count, tier, quiet, open, setOpen }: { type: TypeId; count: number; tier: number; quiet: boolean; open: boolean; setOpen: (type: TypeId | null) => void }) {
   const { name, tiers } = SYNERGIES[type]
-  const { row, hex, number } = useRise(count, tier)
+  const { row, hex, number } = useRise(count, tier, quiet)
   return (
     <li>
       <button ref={row} className="synergy" data-on={tier > 0} data-rank={rankOf(tier, tiers.length)} aria-describedby={open ? 'synergy-detail' : undefined} onMouseEnter={() => setOpen(type)} onFocus={() => setOpen(type)} onBlur={() => setOpen(null)}>
@@ -55,8 +55,12 @@ function Row({ type, count, tier, open, setOpen }: { type: TypeId; count: number
   )
 }
 
-export function Synergies({ units, onPoint }: { units: Unit[]; onPoint: (type: TypeId | null) => void }) {
+export function Synergies({ of, units, onPoint }: { of: number; units: Unit[]; onPoint: (type: TypeId | null) => void }) {
   const [open, setShown] = useState<TypeId | null>(null)
+  /** 방금까지 보여 주던 사람. 줄의 효과가 먼저 돌고 그다음에 바뀐다. */
+  const last = useRef<number>(null)
+  const quiet = last.current !== of
+  useLayoutEffect(() => void (last.current = of), [of])
   const setOpen = (type: TypeId | null) => {
     setShown(type)
     onPoint(type)
@@ -70,7 +74,7 @@ export function Synergies({ units, onPoint }: { units: Unit[]; onPoint: (type: T
     <section className="synergies" aria-label="시너지" onMouseLeave={() => setOpen(null)}>
       <ul>
         {rows.map((r) => (
-          <Row key={r.type} {...r} open={open === r.type} setOpen={setOpen} />
+          <Row key={r.type} {...r} quiet={quiet} open={open === r.type} setOpen={setOpen} />
         ))}
       </ul>
       {detail && (

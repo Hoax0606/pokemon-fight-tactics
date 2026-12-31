@@ -74,6 +74,15 @@ await step('시너지 체력', async () => {
   ok('정보 창의 방어에도 시너지가 더해짐: ' + steel, def(steel) > def(ground)); await shot(p, 'regress-synergy-stats')
   await p.locator('.synergy', { hasText: '강철' }).hover(); const costs = await p.locator('.members > li').evaluateAll((l) => l.map((e) => +e.className.match(/cost-(\d)/)[1])); ok('시너지 설명의 포켓몬은 코스트 순: ' + costs.join(''), costs.length === 6 && costs.every((c, i) => !i || costs[i - 1] <= c)); await p.mouse.move(640, 90)
 })
+await step('시너지 테두리', async () => {
+  // 오르지 않은 시너지가 보드를 옮겨 볼 때마다 오른 것처럼 빛나면 안 된다.
+  await load(`s=>{s.round=6;const ids=Object.keys(s.pool);s.nextUid=9000;for(const q of s.players){q.level=9;q.orbs=[];q.units=(q.id?ids.slice(20,29):['swellow','pelipper']).map((defId,i)=>({uid:1000+q.id*20+i,defId,star:1,items:[],pos:!q.id&&i?{zone:'bench',slot:0}:{zone:'board',row:i<7?0:1,col:i%7}}))}}`)
+  const swept = async (act) => { let n = 0; await act(); for (let i = 0; i < 25; i++) { n = Math.max(n, await p.evaluate(() => document.getAnimations().filter((a) => a.effect.pseudoElement === '::after' && a.effect.target?.matches('.synergy')).length)); await p.waitForTimeout(70) } return n }
+  const lit = () => p.locator('.synergy[data-on=true]').count()
+  ok('단계가 오르면 테두리가 지나감', (await lit()) === 0 && (await swept(async () => { await p.mouse.move(375, 535); await p.mouse.down(); await p.mouse.move(500, 480, { steps: 4 }); await p.mouse.move(600, 405, { steps: 4 }); await p.mouse.up() })) === 1 && (await lit()) === 1)
+  ok('남의 보드를 볼 때 테두리가 지나가지 않음', (await swept(() => p.locator('.players button').nth(3).click())) === 0 && (await lit()) > 0 && (await p.locator('.players button[aria-pressed=true]').getAttribute('data-me')) === 'false')
+  ok('내 보드로 돌아올 때도', (await swept(() => p.keyboard.press('Space'))) === 0)
+})
 await load(team)
 await step('키보드 선택', async () => { await p.keyboard.press('Escape'); await p.getByRole('button', { name: /꼬부기.*보드/ }).focus({ timeout: 800 }); await p.keyboard.press('Enter'); await p.waitForTimeout(100); ok('키보드로 유닛 선택', (await p.locator('.info h2').innerText()).startsWith('꼬부기')) })
 await step('끌어서 판매', async () => {

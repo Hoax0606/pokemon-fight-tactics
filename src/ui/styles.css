@@ -368,6 +368,7 @@ kbd { font: inherit; font-size: 12px; padding: 0 5px; border: 1px solid currentC
 .top-synergy i { background: repeating-conic-gradient(var(--ray) 0 9deg, transparent 9deg 24deg); animation-duration: 2.6s; }
 /* 빛살은 글자 뒤로 간다. */
 .top-synergy p { position: relative; z-index: 1; }
+.top-synergy small { width: fit-content; margin: 4px auto 0; padding: 2px 10px; background: #0d4641; }
 .top-synergy .type-icon { width: 44px; height: 44px; margin: 0 auto 4px; }
 @keyframes rise { 0% { opacity: 0; transform: translateY(24px) scale(0.7); } 14% { opacity: 1; transform: translateY(0) scale(1.08); } 22% { transform: none; } 78% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes spin { to { rotate: 50deg; } }
