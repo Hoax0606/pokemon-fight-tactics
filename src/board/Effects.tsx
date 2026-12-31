@@ -9,13 +9,14 @@ import { attackScene } from './attackScenes'
 import { type At, Particles, type ParticlesApi } from './Particles'
 import { HitNumbers, type HitNumbersApi } from './HitNumbers'
 import { hexToWorld } from './coords'
-import { evolveScene, levelScene, splitScene, synergyScene } from './evolve'
+import { evolveScene, levelScene, splitScene } from './evolve'
 import { hitNumbers } from './hits'
 import type { UnitView } from './player'
 import { SkillFx, type SkillFxApi } from './SkillFx'
 import { windUp } from './skillScenes'
 import { BINDS, type Bound, bindAt, FIELD_SCENES, HIT_SCENES, keepBound, UNIT_SCENES, reviveScene } from './synergyScenes'
 import { sceneOf, targetsOf } from './ultimateScenes'
+import { synergyScene } from './tierScenes'
 import { calm } from './UnitSprite'
 
 export interface EffectsApi {
@@ -28,7 +29,8 @@ export interface EffectsApi {
   /** 별이 오른 유닛이 진화한다. */
   evolve: (v: UnitView) => void
   /** 시너지 단계가 오른 타입의 포켓몬들 */
-  synergy: (team: UnitView[], type: TypeId, top: boolean) => void
+  /** wait 초 뒤에 나온다. */
+  synergy: (team: UnitView[], type: TypeId, tier: number, wait: number) => void
   levelUp: () => void
   /** 원본에게서 갈라져 나오는 분신 */
   split: (v: UnitView) => void
@@ -74,7 +76,9 @@ export function Effects({ max, world, ref }: Props) {
       if (v.alive) windUp(skills.current!, sceneOf(v), v, seconds)
     },
     evolve: (v) => evolveScene(skills.current!, v),
-    synergy: (team, type, top) => synergyScene(skills.current!, team, type, top),
+    synergy(team, type, tier, wait) {
+      if (!calm.matches) synergyScene(skills.current!, team, type, tier, wait)
+    },
     levelUp: () => levelScene(skills.current!),
     split: (v) => splitScene(skills.current!, v),
     hurl(from, to, type, big, seconds) {

@@ -121,6 +121,12 @@ kbd { font: inherit; font-size: 12px; padding: 0 5px; border: 1px solid currentC
 .synergies ul, .meter ol { overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 0.5) transparent; }
 /* 타입 아이콘, 배치한 수, 이름과 단계 순서. 켜진 시너지는 육각 테두리가 타입 색이다. */
 .synergy { width: 100%; display: grid; grid-template: auto auto / 38px 28px 1fr; align-items: center; column-gap: 6px; padding: 2px 6px 2px 0; margin-bottom: 3px; border: 0; border-radius: 19px 4px 4px 19px; color: inherit; background: var(--veil); text-shadow: inherit; text-align: left; line-height: 1.25; }
+.synergy { position: relative; --rank: #d08a4e; }
+.synergy[data-rank='silver'] { --rank: #dbe6ee; }
+.synergy[data-rank='gold'] { --rank: var(--gold); }
+.synergy[data-rank='top'] { --rank: #fffbe6; }
+/* 단계가 오를 때만 지나가는 빛 (Synergies.tsx) */
+.synergy::after { content: ''; position: absolute; inset: 0; opacity: 0; pointer-events: none; border: 2px solid var(--rank); border-radius: inherit; background: color-mix(in srgb, var(--rank) 28%, transparent); }
 .synergy b { font-size: 14px; }
 /* 목록이 넘친 만큼 잘라 내므로 초점을 안쪽에 그린다. */
 .synergy:focus-visible { outline-offset: -2px; box-shadow: inset 0 0 0 5px #10307a; }
@@ -360,6 +366,8 @@ kbd { font: inherit; font-size: 12px; padding: 0 5px; border: 1px solid currentC
 .plain b { font-size: 24px; }
 .top-synergy { inset: calc(var(--top) + 4%) 0 auto; animation-duration: 2.6s; }
 .top-synergy i { background: repeating-conic-gradient(var(--ray) 0 9deg, transparent 9deg 24deg); animation-duration: 2.6s; }
+/* 빛살은 글자 뒤로 간다. */
+.top-synergy p { position: relative; z-index: 1; }
 .top-synergy .type-icon { width: 44px; height: 44px; margin: 0 auto 4px; }
 @keyframes rise { 0% { opacity: 0; transform: translateY(24px) scale(0.7); } 14% { opacity: 1; transform: translateY(0) scale(1.08); } 22% { transform: none; } 78% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes spin { to { rotate: 50deg; } }

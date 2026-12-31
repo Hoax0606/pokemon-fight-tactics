@@ -9,8 +9,12 @@ import { useEscape } from './useEscape'
 
 const calm = window.matchMedia('(prefers-reduced-motion: reduce)')
 
+/** 단계 색. 첫 단계는 동, 최고 바로 아래는 금, 그 사이는 은이다. */
+const rankOf = (tier: number, last: number) => (tier === last ? 'top' : tier === last - 1 && tier > 1 ? 'gold' : tier > 1 ? 'silver' : 'bronze')
+
 /** 수나 단계가 오른 줄만 튄다. 순서가 바뀌며 옮겨진 줄은 그대로다. */
 function useRise(count: number, tier: number) {
+  const row = useRef<HTMLButtonElement>(null)
   const hex = useRef<HTMLElement>(null)
   const number = useRef<HTMLSpanElement>(null)
   const last = useRef({ count: 0, tier: 0 })
@@ -20,17 +24,20 @@ function useRise(count: number, tier: number) {
     if (calm.matches) return
     const easing = 'cubic-bezier(0.23, 1, 0.32, 1)'
     if (count > was.count) number.current!.animate({ scale: [1.35, 1] }, { duration: 200, easing })
-    if (tier > was.tier) hex.current!.animate({ scale: [1.5, 1], filter: ['brightness(2.2)', 'none'] }, { duration: 400, easing })
+    if (tier <= was.tier) return
+    // 단계 색 테두리가 왼쪽에서 오른쪽으로 한 번 지나간다.
+    row.current!.animate({ opacity: [1, 1, 1], clipPath: ['inset(0 100% 0 0)', 'inset(0)', 'inset(0 0 0 100%)'] }, { duration: 900, easing: 'ease-in-out', pseudoElement: '::after' })
+    hex.current!.animate({ scale: [1.5, 1], filter: ['brightness(2.2)', 'none'] }, { duration: 400, easing })
   }, [count, tier])
-  return { hex, number }
+  return { row, hex, number }
 }
 
 function Row({ type, count, tier, open, setOpen }: { type: TypeId; count: number; tier: number; open: boolean; setOpen: (type: TypeId | null) => void }) {
   const { name, tiers } = SYNERGIES[type]
-  const { hex, number } = useRise(count, tier)
+  const { row, hex, number } = useRise(count, tier)
   return (
     <li>
-      <button className="synergy" data-on={tier > 0} aria-describedby={open ? 'synergy-detail' : undefined} onMouseEnter={() => setOpen(type)} onFocus={() => setOpen(type)} onBlur={() => setOpen(null)}>
+      <button ref={row} className="synergy" data-on={tier > 0} data-rank={rankOf(tier, tiers.length)} aria-describedby={open ? 'synergy-detail' : undefined} onMouseEnter={() => setOpen(type)} onFocus={() => setOpen(type)} onBlur={() => setOpen(null)}>
         <i ref={hex} className="hex" style={{ '--type': TYPE_COLORS[type] } as CSSProperties}>
           <TypeIcon type={type} />
         </i>

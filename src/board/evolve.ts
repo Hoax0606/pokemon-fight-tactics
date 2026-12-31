@@ -1,7 +1,8 @@
-import type { Star, TypeId, Unit } from '../game/types'
+import type { Star, Unit } from '../game/types'
 import type { UnitView } from './player'
 import { floor, near, round, times } from './skillScenes'
 import type { SkillFxApi } from './SkillFx'
+import { MINE } from './tierScenes'
 
 /** 빛이 터지는 때와 끝나는 때(초) */
 export const EVOLVE = { burst: 0.7, end: 1.1 }
@@ -49,23 +50,6 @@ export function evolveScene(fx: Pick<SkillFxApi, 'add'>, v: UnitView): void {
   fx.add('ring', color, floor(v), { delay: delay + 0.2, life: 0.6, w: 5 })
   times(6, (i) => fx.add('star', color, near(v, 0.7, 0.3), { delay: delay + 0.2 + i * 0.07, life: 0.8, w: 0.5, to: near(v, 0.7, 2.2) }))
 }
-
-/** 시너지 단계가 오르면 그 타입의 포켓몬에게서 빛이 솟는다. 마지막 단계면 빛기둥과 큰 고리가 더해진다. */
-export function synergyScene(fx: Pick<SkillFxApi, 'add'>, team: UnitView[], type: TypeId, top: boolean): void {
-  for (const v of team) {
-    fx.add('ring', type, floor(v), { life: 0.6, w: top ? 2.6 : 2 })
-    times(top ? 7 : 4, (i) => {
-      const from = near(v, 0.45, 0.2)
-      fx.add('star', type, from, { delay: i * 0.06, life: 0.8, w: top ? 0.7 : 0.5, to: { ...from, y: 2 } })
-    })
-    if (!top) continue
-    fx.add('burst', type, { x: v.x, y: 0.5, z: v.z }, { delay: 0.15, life: 0.45, w: 2.2, h: 2.2 })
-    fx.add('beam', type, floor(v), { delay: 0.15, life: 0.8, w: 0.4, to: { x: v.x, y: 5, z: v.z } })
-  }
-  if (top) times(3, (i) => fx.add('ring', type, { x: 0, y: 0.02, z: MINE }, { delay: 0.15 + i * 0.18, life: 0.9, w: 8 + i * 3 }))
-}
-/** 내 진영의 가운데 */
-const MINE = 2.6
 
 /** 레벨이 오르면 내 진영에 옅은 금빛 고리가 한 번 퍼진다. */
 export function levelScene(fx: Pick<SkillFxApi, 'add'>): void {

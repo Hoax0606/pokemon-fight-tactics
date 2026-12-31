@@ -203,8 +203,9 @@ function Idle({ effects, units, foes = NONE, room, level, lit, litSide = 'a', fi
     had.current = { units, level }
     if (!before) return
     if (level && before.level && level > before.level) effects.current?.levelUp()
-    for (const { type, top } of tiersUp(countTypes(before.units), countTypes(units)))
-      effects.current?.synergy(units.filter((u) => u.pos.zone === 'board' && unitDef(u.defId).types.includes(type)).flatMap((u) => views.get(u.uid) ?? []), type, top)
+    // 한꺼번에 켜지면 차례로 나와 뭉치지 않는다.
+    for (const [i, { type, tier }] of tiersUp(countTypes(before.units), countTypes(units)).entries())
+      effects.current?.synergy(units.filter((u) => u.pos.zone === 'board' && unitDef(u.defId).types.includes(type)).flatMap((u) => views.get(u.uid) ?? []), type, tier, i * 0.15)
   }, [mine, units, level, views, effects])
   const movers = useMemo(() => shown.filter((u) => u.pos.zone === 'board').map((u) => views.get(u.uid)!), [shown, views])
   useFrame((_, dt) => {
