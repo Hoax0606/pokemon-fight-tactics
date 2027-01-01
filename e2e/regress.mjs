@@ -280,7 +280,7 @@ await step('로비 창이 안 겹침', async () => {
     ok(`${width}x${height} 로비 창이 안 잘리고 안 겹침`, await clean('.lobby h1, .lobby nav button, .friends, .play, .pass-card, .hud > footer'))
     ok(`${width}x${height} 스크롤은 창이 작을 때만`, await q.evaluate(() => { const m = document.querySelector('.title'); return m.scrollWidth > m.clientWidth === innerWidth < 960 && m.scrollHeight > m.clientHeight === innerHeight < 540 }))
     await q.locator('.play').click(); ok(`${width}x${height} 게임 선택 카드가 안 잘리고 안 겹침`, await clean('.page h1, .page header button, .modes li, .hud > footer')); await q.locator('.modes .start-match').click(); ok(`${width}x${height} 로비 자리가 안 잘리고 안 겹침`, await clean('.page h1, .page header button, .room > ul > li, .room > nav button, .hud > footer')); await q.locator('.room .shut').click()
-    await q.locator('.pass-card').click(); ok(`${width}x${height} 패스 화면이 안 잘리고 안 겹침`, await clean('.page h1, .page > header button, .page > header .soon, .pass-level, .rewards li, .missions, .hud > footer'))
+    await q.locator('.pass-card').click(); ok(`${width}x${height} 패스 화면이 안 잘리고 안 겹침`, await clean('.page h1, .page > header button, .pass-do > .dust, .pass-level, .rewards li, .missions, .hud > footer'))
     await q.context().close()
   }
 })
@@ -371,7 +371,7 @@ await step('시즌 패스', async () => {
   await r.locator('.pass-card').click(); await r.waitForSelector('.rewards'); await still(r)
   const shown = () => r.locator('.rewards li b').allInnerTexts().then((t) => t.join())
   ok('내 단계가 있는 쪽이 열림', (await shown()).startsWith('Lv.9,') && (await shown()).endsWith('Lv.16'))
-  ok('달성과 잠김을 글자로 알림', (await r.locator('.rewards li small').allInnerTexts()).join() === [...Array(7).fill('달성'), '잠김'].join())
+  ok('받을 수 있음과 잠김을 글자로 알림', (await r.locator('.rewards .px2 > small').allInnerTexts()).join() === [...Array(7).fill('받을 수 있음'), '잠김'].join())
   ok('아래에 임무가 더 있는 것이 보임', await r.locator('.missions ul').evaluate((e) => { const b = e.getBoundingClientRect().bottom; return [...e.children].some((li) => { const q = li.getBoundingClientRect(); return q.top < b - 10 && q.bottom > b + 10 }) }))
   ok('끝낸 임무는 아래로', (await r.locator('.missions li').last().innerText()).includes('완료'))
   await shot(r, 'regress-pass')

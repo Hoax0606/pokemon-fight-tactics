@@ -2,7 +2,7 @@ import { SYNERGIES } from '../data/synergies'
 import { unitDef } from '../data/units'
 import { tierOf, typesOf } from '../game/synergy'
 import type { TypeId } from '../game/types'
-import { type Career, type Game, totals } from '../save/career'
+import { KEPT, type Career, type Game, totals } from '../save/career'
 import { Portrait, Stars, TypeIcon } from './bits'
 
 const day = new Intl.DateTimeFormat('ko', { month: 'long', day: 'numeric' })
@@ -71,7 +71,7 @@ export function Record({ career }: { career: Career }) {
       </dl>
       <h3>최근 판</h3>
       <ol>
-        {career.recent.map((g) => (
+        {career.recent.slice(0, KEPT).map((g) => (
           <Row key={g.at} {...g} />
         ))}
       </ol>

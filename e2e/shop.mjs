@@ -20,7 +20,7 @@ await step('꾸미기', async () => {
   await q.getByText('뒤로').click(); await q.locator('.play').click(); await q.getByRole('button', { name: /AI 대전/ }).click(); await q.locator('.room').getByText('꾸미기').click(); await box.locator('.aisles').getByText('맵').click()
   ok('게임 로비에서 산 맵을 고름', (await box.locator('.wares li').count()) === 2); await cell('바다 위 경기장').click(); await still(q); await shot(q, 'regress-locker-map')
   ok('꾸미기의 글자가 안 잘림', await box.locator('.wares :is(b, small)').evaluateAll((all) => all.every((e) => e.scrollWidth <= e.clientWidth)))
-  ok('트레이너는 그대로', JSON.stringify(await wear()) === '{"trainer":"florist","map":"sea","shinies":[]}'); await q.keyboard.press('Escape'); await box.waitFor({ state: 'detached' })
+  ok('트레이너는 그대로', ((w) => w.trainer === 'florist' && w.map === 'sea' && !w.shinies.length)(await wear())); await q.keyboard.press('Escape'); await box.waitFor({ state: 'detached' })
   await q.locator('.start-match').click(); await q.waitForSelector('.game:not([inert])'); await q.waitForSelector('.versus', { state: 'detached' }); await q.waitForTimeout(600); await shot(q, 'regress-game-sea')
   // 오른쪽 가운데는 바다 맵이면 물빛, 1번 도로면 풀빛이다.
   const png = await q.screenshot({ clip: { x: 1180, y: 420, width: 20, height: 20 } }); const [r, g, blue] = await q.evaluate(async (b64) => { const i = new Image(); i.src = 'data:image/png;base64,' + b64; await i.decode(); const c = new OffscreenCanvas(1, 1).getContext('2d'); c.drawImage(i, 0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data] }, png.toString('base64'))
@@ -34,7 +34,7 @@ await step('이로치', async () => {
   const q = await lobby({ viewport: { width: 1280, height: 720 } }, (q) => q.addInitScript(() => { localStorage['pft:shop'] ??= '{"dust":500,"owned":{"shiny:charizard":[250,"dust"]}}' }))
   const box = q.locator('.locker'), wear = () => q.evaluate(() => JSON.parse(localStorage['pft:settings']).wear.shinies.join())
   await q.locator('.lobby nav').getByText('상점').click(); await q.locator('.aisles').getByText('이로치').click(); await still(q); await shot(q, 'regress-market-shiny')
-  ok('파는 아홉과 가진 파이리가 한 화면에 보임', (await q.locator('.wares li').count()) === 10 && (await q.locator('.wares').evaluate((e) => e.scrollHeight <= e.clientHeight)))
+  ok('파는 아홉이 한 화면에 보임', (await q.locator('.wares li').count()) === 9 && (await q.locator('.wares').evaluate((e) => e.scrollHeight <= e.clientHeight)))
   await q.locator('.wares button', { hasText: '펄기아' }).click(); await q.locator('.counter .main').waitFor(); await still(q); ok('원래 색과 나란히 보임', (await q.locator('.colors canvas').count()) === 2); await shot(q, 'regress-market-shiny-buy')
   await q.locator('.counter .main').focus(); await q.keyboard.press('Enter'); await q.getByText('샀습니다').waitFor(); await q.getByRole('button', { name: '쓰기', exact: true }).click(); await q.getByRole('button', { name: '그만 쓰기' }).waitFor(); ok('사서 켬', (await wear()) === 'palkia')
   await q.keyboard.press('Escape'); await q.locator('.counter').waitFor({ state: 'detached' }); await q.getByText('뒤로').click()

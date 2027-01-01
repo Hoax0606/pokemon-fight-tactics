@@ -17,8 +17,9 @@ export interface Career {
   places: number[]
   recent: Game[]
 }
-/** 목록에 남기는 판 수 */
+/** 목록에 보이는 판 수. 끊긴 동안 이보다 많이 했으면, 다시 보낼 때 두 번 더하지 않게 시각만 MARKS 까지 더 남긴다. */
 export const KEPT = 20
+const MARKS = 60
 export const NO_CAREER: Career = { places: Array<number>(8).fill(0), recent: [] }
 
 /** 이미 있는 판은 다시 더하지 않는다. */
@@ -30,7 +31,7 @@ export function addGames(c: Career, games: Game[]): Career {
   return {
     places: c.places.map((n, i) => n + fresh.filter((g) => g.place === i + 1).length),
     // 방금 더한 판이 목록의 판보다 오래됐어도 남긴다. 답을 못 받고 다시 보낼 때 이미 더한 판인지 여기서 본다.
-    recent: [...added, ...c.recent].slice(0, KEPT).sort(late),
+    recent: [...added, ...c.recent].slice(0, Math.min(Math.max(KEPT, added.length), MARKS)).sort(late).map((g, i) => (i < KEPT ? g : { ...g, team: [] })),
   }
 }
 
@@ -72,5 +73,5 @@ export const checkDone = (raw: unknown): Done[] =>
 export function checkCareer(raw: unknown): Career {
   const c = raw as Partial<Career> | null | undefined
   const places = Array.isArray(c?.places) && c.places.length === 8 && c.places.every((n) => Number.isInteger(n) && n >= 0) ? c.places : NO_CAREER.places
-  return { places, recent: checkGames(c?.recent).slice(0, KEPT) }
+  return { places, recent: checkGames(c?.recent).slice(0, MARKS) }
 }

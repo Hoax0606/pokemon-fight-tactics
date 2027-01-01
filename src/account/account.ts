@@ -1,10 +1,12 @@
 import { PASS as SEASON_PASS } from '../data/pass'
+import { GOODS } from '../data/shop'
 import { type TrainerId, checkTrainer } from '../data/trainers'
 import { type Career, type Done, addGames, checkCareer, checkDone } from '../save/career'
-import { type Gain, type Pass, addPass, checkPass, gainOf } from '../save/pass'
+import { type Gain, type Pass, addPass, checkPass, gainOf, waiting as unclaimed } from '../save/pass'
 import { type Plans, checkPlans } from '../save/save'
-import { type Shop, type Wear, addDust, buy, checkShop, checkWear, owns } from '../save/shop'
+import { type Shop, type Wear, addDust, buy, checkShop, checkWear, claim, owns } from '../save/shop'
 import { type Keys, loadKeys } from '../ui/keys'
+import { TOOLS } from '../dev/tools'
 
 /** 계정에 묶는 값. 화질은 컴퓨터마다 달라 브라우저에만 둔다. */
 export interface Saved {
@@ -72,6 +74,8 @@ export interface AccountView {
 export type Earned = Gain & { dust: number }
 /** 사려고 한 결과. off 는 사지 못한 것, lost 는 답을 받지 못해 샀는지 모르는 것 */
 export type Bought = 'ok' | 'poor' | 'owned' | 'off' | 'lost'
+/** 보상을 받으려 한 결과. 이미 받았으면 ok 다. */
+export type Claimed = Exclude<Bought, 'poor' | 'owned'>
 
 interface Options {
   enabled: boolean
@@ -122,6 +126,17 @@ function addDone({ career, pass, shop }: Kept, games: Done[]): Kept {
   return { career: addGames(career, games), pass: addPass(pass, fresh, Date.now()), shop: addDust(shop, fresh) }
 }
 type Kept = Pick<Data, 'career' | 'pass' | 'shop'>
+/** newer 는 계정의 패스가 이 버전보다 새로운 시즌의 것이라는 뜻이다. */
+type Want = (now: Kept, newer: boolean) => Kept | null
+
+const buying = (id: string): Want => (now) => {
+  const shop = buy(now.shop, now.pass, id)
+  return shop && { ...now, shop }
+}
+const claiming: Want = (now, newer) => {
+  const got = newer ? null : claim(now.shop, now.pass)
+  return got && { ...now, ...got }
+}
 
 export type Account = ReturnType<typeof createAccount>
 
@@ -214,9 +229,9 @@ export function createAccount({ enabled, session, returning, failed, api, store,
 
   /**
    * 서버의 것을 읽어 합친 뒤 저장한다. 그사이 다른 곳에서 저장했으면 다시 읽고 한다. left 는 그만둔 것이다.
-   * want 를 주면 그것을 사서 함께 저장하고, 저장을 보내기 직전에 onSave 를 부른다.
+   * want 는 사거나 받아서 바뀐 것을 돌려준다. 그것을 함께 저장하고, 보내기 직전에 onSave 를 부른다. 바꿀 것이 없으면 null 이고 no 로 끝난다.
    */
-  const push = async (mine: number, want?: string, onSave?: () => void): Promise<'ok' | 'poor' | 'owned' | 'late' | 'left'> => {
+  const push = async (mine: number, want?: Want, onSave?: () => void): Promise<'ok' | 'no' | 'late' | 'left'> => {
     const server = await api()
     for (let n = 0; n < TRIES; n++) {
       // 다른 컴퓨터에서 그사이 한 판과 고른 트레이너, 바꾼 단축키를 덮지 않게 먼저 읽는다.
@@ -226,24 +241,26 @@ export function createAccount({ enabled, session, returning, failed, api, store,
       const [sent, going] = [version, games]
       const now = local.read()
       const whole = dirty
-      const done = addDone(keptIn(row?.data), going)
       const old = row?.data as Partial<Data> | null | undefined
+      const newer = !!old?.pass && old.pass.season > SEASON_PASS.season
+      let done = addDone(keptIn(old), going)
       if (want && row) {
-        const shop = buy(done.shop, want)
-        if (!shop) {
-          // 다른 곳에서 샀거나 썼다. 진짜로 가진 것을 보인다.
+        // 이 버전이 모르는 시즌의 패스에서는 받을 수 없다.
+        const next = want(done, newer)
+        if (!next) {
+          // 다른 곳에서 샀거나 썼거나 받았다. 진짜로 가진 것을 보인다.
           kept = keptIn(old)
           keep()
-          return owns(done.shop, want) ? 'owned' : 'poor'
+          return 'no'
         }
-        done.shop = shop
+        done = next
       }
       const data: Data = {
         // 이 버전이 모르는 칸은 그대로 둔다.
         ...old,
         ...(whole ? now : { ...savedIn(old), trainer: now.trainer }),
         ...done,
-        ...(old?.pass && old.pass.season > SEASON_PASS.season && { pass: old.pass }),
+        ...(newer && { pass: old!.pass }),
         rev: newRev(),
       }
       if (row) onSave?.()
@@ -287,19 +304,19 @@ export function createAccount({ enabled, session, returning, failed, api, store,
     if (mine === turn && who === null) leave(null, false)
   }
 
-  /** 로그인한 사람이 산다. 못 보낸 판과 함께 저장하고, 저장된 것을 확인한 뒤에 알린다. */
-  const order = (id: string): Promise<Bought> => {
+  /** 로그인한 사람이 사거나 받는다. 못 보낸 판과 함께 저장하고, 저장된 것을 확인한 뒤에 알린다. has 는 이미 그렇게 되어 있는지 본다. */
+  const order = (want: Want, has: () => boolean): Promise<Claimed | 'no'> => {
     const mine = turn
-    const run = async (): Promise<Bought> => {
+    const run = async (): Promise<Claimed | 'no'> => {
       if (mine !== turn || !uid || view.state !== 'in') return 'off'
       let asked = false
-      const go = () => push(mine, id, () => (asked = true))
+      const go = () => push(mine, want, () => (asked = true))
       try {
         const r = await go().catch(async (e) => {
           if (!asked) throw e
-          // 저장됐는데 답만 잃었을 수 있다. 그러면 이미 가지고 있어 값을 두 번 내지 않는다.
+          // 저장됐는데 답만 잃었을 수 있다. 그러면 이미 되어 있어 값을 두 번 내지 않는다.
           const again = await go()
-          return again === 'owned' ? 'ok' : again
+          return again === 'no' && has() ? 'ok' : again
         })
         return r === 'late' ? 'off' : r === 'left' ? (asked ? 'lost' : 'off') : r
       } catch {
@@ -421,13 +438,24 @@ export function createAccount({ enabled, session, returning, failed, api, store,
     kept = now
     try {
       store.setItem(CAREER, JSON.stringify(kept.career))
-      store.setItem(PASS, JSON.stringify(kept.pass))
+      // 물건을 먼저 적는다. 받은 단계만 적히고 끊기면 그 물건을 다시 받을 수 없다.
       store.setItem(SHOP, JSON.stringify(kept.shop))
+      // 더 새로운 시즌의 패스는 옛 탭이 덮지 않는다.
+      const old = quiet(() => JSON.parse(store.getItem(PASS) ?? 'null') as Partial<Pass> | null)
+      if (!(Number(old?.season) > SEASON_PASS.season)) store.setItem(PASS, JSON.stringify(kept.pass))
       stuck = false
     } catch {
       stuck = true
     }
     set(addDone(kept, games))
+  }
+  /** 손님이 이 브라우저에서 사거나 받는다. */
+  const here = (want: Want): 'ok' | 'no' => {
+    reread()
+    const next = want(kept, false)
+    if (next) keepGuest(next)
+    else set(addDone(kept, games))
+    return next ? 'ok' : 'no'
   }
   const soon = () => {
     version++
@@ -575,21 +603,28 @@ export function createAccount({ enabled, session, returning, failed, api, store,
       return end.did ? { ...gainOf(before.pass, view.pass), dust: view.shop.dust - before.shop.dust } : null
     },
     async buy(id: string): Promise<Bought> {
-      if (!away()) return order(id)
-      reread()
-      const shop = buy(kept.shop, id)
-      if (!shop) {
-        set(addDone(kept, games))
-        return owns(kept.shop, id) ? 'owned' : 'poor'
-      }
-      keepGuest({ ...kept, shop })
-      return 'ok'
+      const has = () => owns(kept.shop, id)
+      const r = away() ? here(buying(id)) : await order(buying(id), has)
+      return r !== 'no' ? r : has() ? 'owned' : 'poor'
+    },
+    /** 오른 단계까지의 보상을 모두 받는다. */
+    async claim(): Promise<Claimed> {
+      const r = away() ? here(claiming) : await order(claiming, () => true)
+      // 받을 것이 보이는데 못 받았으면 계정의 패스가 더 새로운 시즌의 것이다.
+      return r !== 'no' ? r : unclaimed(view.pass) ? 'off' : 'ok'
     },
     /** 시험용. 손님에게 별의모래를 준다. */
     give(dust: number) {
       if (!away()) return
       reread()
       keepGuest({ ...kept, shop: { ...kept.shop, dust: kept.shop.dust + dust } })
+    },
+    /** 시험용. 모든 물건을 가진다. 로그인한 계정이면 계정에 저장한다. 배포하는 파일에서는 아무 일도 하지 않는다. */
+    async ownAll(): Promise<Claimed> {
+      if (!TOOLS) return 'off'
+      const all: Want = (now) => ({ ...now, shop: { ...now.shop, owned: { ...Object.fromEntries(GOODS.map((g) => [g.id, [0, SEASON_PASS.season]])), ...now.shop.owned } } })
+      const r = away() ? here(all) : await order(all, () => true)
+      return r === 'no' ? 'ok' : r
     },
     /** 인터넷이 돌아왔다. */
     online() {

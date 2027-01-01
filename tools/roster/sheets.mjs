@@ -146,6 +146,32 @@ async function statue(src) {
   return btoa(Array.from(bytes, (c) => String.fromCharCode(c)).join(''))
 }
 
+/** 시즌 패스의 금 조각상. 정면으로 선 첫 장의 밝기를 금빛 여섯 단계로 바꿔, 28px 칸의 아래 가운데에 세운다. */
+async function gilded({ src, w, h }) {
+  const RAMP = ['6b3d08', 'a5650f', 'c98412', 'f0ac20', 'ffdc4a', 'fff3b0'].map((c) => [0, 2, 4].map((n) => parseInt(c.slice(n, n + 2), 16)))
+  const SIDE = 28
+  const ctx = new OffscreenCanvas(w, h).getContext('2d')
+  ctx.drawImage(await createImageBitmap(await (await fetch(src)).blob()), 0, 0)
+  const image = ctx.getImageData(0, 0, w, h)
+  const lit = (i) => image.data[i] * 0.3 + image.data[i + 1] * 0.59 + image.data[i + 2] * 0.11
+  const solid = []
+  for (let i = 0; i < image.data.length; i += 4) if (image.data[i + 3]) solid.push(i)
+  const xs = solid.map((i) => (i / 4) % w)
+  const ys = solid.map((i) => Math.floor(i / 4 / w))
+  const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
+  if (right - left >= SIDE || bottom - top >= SIDE) throw new Error('조각상이 칸보다 크다')
+  const tones = solid.map(lit)
+  const [dark, bright] = [Math.min(...tones), Math.max(...tones)]
+  solid.forEach((i, n) => image.data.set(RAMP[Math.min(5, Math.floor(((tones[n] - dark) / (bright - dark)) * 6))], i))
+  ctx.putImageData(image, 0, 0)
+  const out = new OffscreenCanvas(SIDE, SIDE)
+  out.getContext('2d').drawImage(ctx.canvas, Math.floor((SIDE - (right - left + 1)) / 2) - left, SIDE - 1 - bottom)
+  const bytes = new Uint8Array(await (await out.convertToBlob({ type: 'image/png' })).arrayBuffer())
+  return btoa(Array.from(bytes, (c) => String.fromCharCode(c)).join(''))
+}
+// 패스에서 주거나 패스 상점에서 파는 조각상. src/data/shop.ts 의 statue 와 맞춘다.
+const STATUES = { 'sylveon-1': '0133', 'raichu-2': '0025', 'dragonite-1': '0147', 'lucario-2': '0448', 'mimikyu-1': '0778' }
+
 const browser = await chromium.launch({ channel: 'chrome' })
 const page = await browser.newPage()
 /** 네 가지 움직임을 한 장으로 묶어 into 에 적고, 장면의 자리를 돌려준다. */
@@ -182,6 +208,12 @@ const folders = Object.fromEntries(mons.map((m) => [m.folder.replace('/', '-'), 
 const faces = await Promise.all(Object.keys(folders).sort().map(async (id) => `data:image/png;base64,${await readFile(at(`sprites/${folders[id]}/portrait.png`), 'base64')}`))
 await writeFile(at('../../src/assets/sprites/faces.png'), Buffer.from(await page.evaluate(packFaces, { list: faces, cols: 12, side: 40 }), 'base64'))
 await writeFile(at('../../src/assets/sprites/statue.png'), Buffer.from(await page.evaluate(statue, `data:image/png;base64,${await readFile(at('sprites/0052/Idle-Anim.png'), 'base64')}`), 'base64'))
+await mkdir(at('../../src/assets/statues/'), { recursive: true })
+for (const [key, folder] of Object.entries(STATUES)) {
+  const { file, w, h } = mons.find((m) => m.folder === folder).anims.Idle
+  const src = `data:image/png;base64,${await readFile(at(`sprites/${folder}/${file}`), 'base64')}`
+  await writeFile(at(`../../src/assets/statues/${key}.png`), Buffer.from(await page.evaluate(gilded, { src, w, h }), 'base64'))
+}
 for (const m of mons) m.by = [...m.by, ...(await drawnBy(`${m.folder}/portrait-credits.txt`, ['Normal'])), ...(m.shinyBy ?? [])]
 await browser.close()
 // 게임 안 제작자 화면에 쓰는 자료

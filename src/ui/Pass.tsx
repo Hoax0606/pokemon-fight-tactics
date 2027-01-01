@@ -1,34 +1,50 @@
 import { useState } from 'react'
 import heartScale from '../assets/heart-scale.png'
-import bulbasaur from '../assets/shiny-bulbasaur.png'
-import mimikyu from '../assets/shiny-mimikyu.png'
-import squirtle from '../assets/shiny-squirtle.png'
-import charmander from '../assets/shiny/0004-face.png'
 import stardust from '../assets/stardust.png'
-import { PASS, type Reward, rewardAt } from '../data/pass'
-import { type Pass as Saved, daysLeft, levelOf, onceRows, passXp, weeklyRows } from '../save/pass'
-import type { Earned } from '../account/account'
+import { account } from '../account/useAccount'
+import { SHINY_URLS, STATUE_URLS } from '../board/sheets'
+import { PASS, rewardAt } from '../data/pass'
+import { GOODS, type Kind, monOf } from '../data/shop'
+import { unitDef } from '../data/units'
+import { TOOLS } from '../dev/tools'
+import { type Pass as Saved, daysLeft, levelOf, onceRows, passXp, waiting, weeklyRows } from '../save/pass'
+import { scales } from '../save/shop'
+import type { AccountView, Earned } from '../account/account'
 import { LobbyDialog } from './LobbyDialog'
-import { LobbyIcon, type LobbyIconName } from './LobbyIcon'
+import { LobbyIcon } from './LobbyIcon'
 import { Dust } from './Market'
+import { Portrait } from './bits'
 
-const SEASON = `시즌 ${PASS.season} 패스`
+export const SEASON_PASS = `시즌 ${PASS.season} 패스`
 /** 한 쪽에 보이는 보상 */
 const SHOWN = 8
-// shortcut: 보상은 보여 주기만 한다. 패스 상점을 만들어 하트비늘을 쓸 곳이 생기면 받기를 넣는다.
-const REWARDS: Record<Reward, { icon: LobbyIconName; name: string } | { img: string; width: number; height: number; name: string }> = {
-  scale: { img: heartScale, width: 64, height: 64, name: `하트비늘 ${PASS.scales}` },
-  dust: { img: stardust, width: 64, height: 64, name: `별의모래 ${PASS.dust}` },
-  face: { icon: 'face', name: '프로필 얼굴' },
-  title: { icon: 'badge', name: '칭호' },
-  statue: { icon: 'statue', name: '이자 조각상' },
-  trainer: { icon: 'trainer', name: '시즌 트레이너' },
-  map: { icon: 'map', name: '시즌 맵' },
-  charmander: { img: charmander, width: 80, height: 48, name: '파이리 이로치' },
-  squirtle: { img: squirtle, width: 80, height: 48, name: '꼬부기 이로치' },
-  bulbasaur: { img: bulbasaur, width: 80, height: 48, name: '이상해씨 이로치' },
-  last: { img: mimikyu, width: 80, height: 48, name: '따라큐 이로치' },
+/** 시즌 트레이너(20단계)와 시즌 맵(40단계)의 그림을 그리기 전에는 시험할 때만 받을 수 있다. 보상은 앞에서부터 차례로 받기 때문이다. */
+const OPEN = TOOLS
+
+/** 보상 한 칸의 그림과 이름 */
+function Reward({ of }: { of: string }) {
+  if (of === 'scale' || of === 'dust')
+    return (
+      <>
+        <img src={of === 'scale' ? heartScale : stardust} alt="" width={64} height={64} />
+        <span>{of === 'scale' ? `하트비늘 ${PASS.scales}` : `별의모래 ${PASS.dust}`}</span>
+      </>
+    )
+  const [kind, key] = of.split(':') as [Kind, string]
+  return (
+    <>
+      {kind === 'face' ? <Portrait {...monOf(key)} />
+      : kind === 'shiny' ? <img src={SHINY_URLS[`${unitDef(key).dex[0]}-face`]} alt="" width={80} height={64} />
+      : kind === 'statue' ? <img src={STATUE_URLS[key]} alt="" width={56} height={56} />
+      : <LobbyIcon name={kind === 'title' ? 'badge' : kind} width={64} />}
+      <span>
+        {GOODS.find((g) => g.id === of)!.name}
+        <small>{KINDS[kind]}</small>
+      </span>
+    </>
+  )
 }
+const KINDS: Record<Kind, string> = { face: '프로필 아이콘', title: '칭호', statue: '조각상', trainer: '시즌 트레이너', map: '시즌 맵', shiny: '이로치' }
 const num = (n: number) => n.toLocaleString('ko-KR')
 
 function Bar({ value, max, label }: { value: number; max: number; label: string }) {
@@ -54,14 +70,16 @@ const leftText = ({ level, into }: ReturnType<typeof levelOf>) => `${level < PAS
 /** 로비 왼쪽 아래의 패스 카드 */
 export function PassCard({ pass, onOpen, autoFocus }: { pass: Saved; onOpen: () => void; autoFocus: boolean }) {
   const now = levelOf(passXp(pass))
+  const n = OPEN ? waiting(pass) : 0
   return (
-    <button className="pass-card" onClick={onOpen} autoFocus={autoFocus} aria-label={`${SEASON}, 레벨 ${now.level}, ${leftText(now)}`}>
+    <button className="pass-card" onClick={onOpen} autoFocus={autoFocus} aria-label={`${SEASON_PASS}, 레벨 ${now.level}, ${leftText(now)}${n ? `, 받을 보상 ${n}개` : ''}`}>
       <span className="px">
         <span className="px2">
           <Level level={now.level} />
           <span className="pass-xp">
             <span>
-              <b>{SEASON}</b>
+              <b>{SEASON_PASS}</b>
+              {n > 0 && <em>보상 {n}개</em>}
             </span>
             <span>{leftText(now)}</span>
             <Bar value={now.into} max={PASS.levelXp} label="경험치" />
@@ -72,8 +90,60 @@ export function PassCard({ pass, onOpen, autoFocus }: { pass: Saved; onOpen: () 
   )
 }
 
-/** 패스 화면의 머리. 뒤로 단추와 바탕은 Title 의 Page 가 그린다. */
-export const passHead = { title: SEASON, action: <span className="soon">보상 받기는 준비 중입니다</span> }
+const MISSED = { off: '받지 못했습니다. 보상은 그대로 있습니다. 잠시 뒤에 다시 해 주세요.', lost: '받았는지 확인하지 못했습니다. 다시 연결되면 여기에 보입니다.' }
+
+/** 패스 화면의 머리. 보상을 받고 패스 상점으로 간다. */
+export function PassHead({ user, onShop }: { user: AccountView; onShop: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const [said, setSaid] = useState('')
+  /** 방금 받은 것 */
+  const [got, setGot] = useState<string[]>([])
+  const n = waiting(user.pass)
+  const cut = user.state === 'offline' || user.state === 'loading'
+  if (!OPEN) return <span className="soon">보상 받기는 준비 중입니다</span>
+  const take = async () => {
+    if (busy || cut || !n) return
+    setBusy(true)
+    setSaid('')
+    const from = user.pass.got
+    const r = await account.claim()
+    setBusy(false)
+    if (r !== 'ok') return setSaid(MISSED[r])
+    setGot(Array.from({ length: Math.max(0, account.view().pass.got - from) }, (_, i) => rewardAt(from + i + 1)))
+  }
+  return (
+    <span className="pass-do">
+      <span role="status">{n > 0 && (said || (cut && '인터넷에 연결되면 받을 수 있습니다.'))}</span>
+      <Dust n={scales(user.shop, user.pass)} coin="scale" />
+      <button onClick={onShop}>패스 상점</button>
+      <button className="main" aria-disabled={busy || cut || !n} onClick={() => void take()}>
+        {busy ? '받는 중' : n ? `보상 ${n}개 받기` : '받을 보상 없음'}
+      </button>
+      {got.length > 0 && (
+        <LobbyDialog title="받은 보상" className="got" onClose={() => setGot([])}>
+          <ul tabIndex={0} aria-label="받은 보상">
+            {[...new Set(got)].map((r) => {
+              const times = got.filter((x) => x === r).length
+              return (
+                <li key={r}>
+                  {r === 'scale' || r === 'dust' ? (
+                    <>
+                      <img src={r === 'scale' ? heartScale : stardust} alt="" width={64} height={64} />
+                      <span>{r === 'scale' ? `하트비늘 ${times * PASS.scales}` : `별의모래 ${times * PASS.dust}`}</span>
+                    </>
+                  ) : (
+                    <Reward of={r} />
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+          {user.state === 'guest' && <small>받은 것은 새로 가입하면 옮겨집니다. 이미 있는 계정에는 옮겨지지 않습니다.</small>}
+        </LobbyDialog>
+      )}
+    </span>
+  )
+}
 
 export function Pass({ pass }: { pass: Saved }) {
   const now = levelOf(passXp(pass))
@@ -114,15 +184,16 @@ export function Pass({ pass }: { pass: Saved }) {
       </div>
       <ol className="rewards" start={first} style={{ '--rail': `${rail}px`, '--reached': `${reached}px` } as React.CSSProperties}>
         {Array.from({ length: last - first + 1 }, (_, i) => first + i).map((level) => {
-          const reward = REWARDS[rewardAt(level)]
-          const got = level <= now.level
+          const state = level <= pass.got ? 'got' : level <= now.level ? 'done' : 'locked'
           return (
-            <li key={level} className="px" data-state={got ? 'done' : 'locked'}>
+            <li key={level} className="px" data-state={state}>
               <div className="px2">
                 <b>Lv.{level}</b>
-                {'icon' in reward ? <LobbyIcon name={reward.icon} width={64} /> : <img src={reward.img} alt="" width={reward.width} height={reward.height} />}
-                <span>{reward.name}</span>
-                <small>{got ? '달성' : '잠김'}</small>
+                <Reward of={rewardAt(level)} />
+                <small>
+                  {state === 'got' && <LobbyIcon name="check" width={20} />}
+                  {state === 'got' ? '받음' : state === 'done' ? (OPEN ? '받을 수 있음' : '달성') : '잠김'}
+                </small>
               </div>
             </li>
           )
@@ -169,7 +240,7 @@ export function PassGain({ gain: { xp, missions, from, to, dust } }: { gain: Ear
     <>
       <div className="gain">
         <span>
-          {SEASON} <b>+{num(xp)} XP</b>
+          {SEASON_PASS} <b>+{num(xp)} XP</b>
           {to > from && <b>Lv.{to} 달성</b>}
           <b>
             <Dust n={dust} plus />

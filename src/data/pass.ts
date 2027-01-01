@@ -73,16 +73,21 @@ export const ONCE: Mission[] = [
   { id: 'goldOrbs', text: '금색 구체 5개 열기', xp: 1000, goal: 5, by: (d) => d.goldOrbs },
 ]
 
-/** scale 하트비늘(패스 상점에서 쓰는 재화), dust 별의모래, face 프로필의 포켓몬 얼굴, title 칭호, statue 이자 받침대의 조각상, trainer 와 map 은 이 시즌의 것, 포켓몬 이름과 last(따라큐)는 그 계열의 이로치 */
-export type Reward = 'scale' | 'dust' | 'face' | 'title' | 'statue' | 'trainer' | 'map' | 'charmander' | 'squirtle' | 'bulbasaur' | 'last'
-export const rewardAt = (level: number): Reward =>
-  level === PASS.levels ? 'last'
-  : level === 10 ? 'charmander'
-  : level === 20 ? 'trainer'
-  : level === 30 ? 'squirtle'
-  : level === 40 ? 'map'
-  : level === 50 ? 'bulbasaur'
-  : level % 5 === 0 ? (level % 20 === 5 ? 'title' : 'statue')
-  : level % 5 === 2 ? 'face'
-  : level % 10 === 3 || level % 10 === 6 || level % 10 === 9 ? 'dust'
-  : 'scale'
+/** 프로필 아이콘은 끝자리 2와 7, 칭호와 조각상은 번갈아 끝자리 5에서 받는다. 이름의 끝 숫자는 별이다. */
+const ICONS = ['raichu-2', 'sylveon-1', 'blastoise-1', 'charizard-1', 'venusaur-1', 'slowbro-1', 'lucario-1', 'chandelure-1', 'dragonite-1', 'swampert-1', 'lapras-1', 'charizard-3']
+const FIVES = ['title:sprout', 'statue:sylveon-1', 'title:streak', 'statue:raichu-2', 'title:pioneer', 'statue:dragonite-1']
+const TENS = ['shiny:charizard', 'trainer:stargazer', 'shiny:blastoise', 'map:starfest', 'shiny:venusaur', 'shiny:mimikyu']
+
+/** 그 단계에서 받는 것. scale 은 하트비늘, dust 는 별의모래, 나머지는 src/data/shop.ts 의 물건 이름이다. 60단계 뒤는 모두 하트비늘이다. */
+export function rewardAt(level: number): string {
+  if (level > PASS.levels) return 'scale'
+  const end = level % 10
+  const ten = Math.floor(level / 10)
+  return (
+    end === 0 ? TENS[ten - 1]
+    : end === 5 ? FIVES[ten]
+    : end === 2 || end === 7 ? `face:${ICONS[ten * 2 + (end === 7 ? 1 : 0)]}`
+    : end % 3 === 0 ? 'dust'
+    : 'scale'
+  )
+}

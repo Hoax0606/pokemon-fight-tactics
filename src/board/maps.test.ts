@@ -30,7 +30,7 @@ it('파는 맵마다 그림이 있고, 모르는 맵은 1번 도로다', () => {
   expect(Object.keys(MAP_NAMES).sort()).toEqual(Object.keys(MAPS).sort())
   for (const id of ['moon', '', '__proto__', 'toString']) expect(mapOf(id)).toBe(MAPS.road)
   expect(mapOf('sea')).toBe(MAPS.sea)
-  expect(GOODS.filter((g) => g.kind === 'map').map((g) => g.id)).toEqual(Object.keys(MAP_NAMES).slice(1).map((id) => `map:${id}`))
+  expect(GOODS.filter((g) => g.kind === 'map' && g.pay === 'dust').map((g) => g.id)).toEqual(Object.keys(MAP_NAMES).slice(1).map((id) => `map:${id}`))
   expect(Object.keys(MAP_NAMES)[0]).toBe('road')
   const shots = Object.keys(import.meta.glob('../assets/maps/*.webp')).map((f) => f.split('/').pop()!.slice(0, -5))
   expect(shots.sort()).toEqual(Object.keys(MAPS).sort())

@@ -4,7 +4,7 @@ import type { TrainerId } from '../data/trainers'
 import { type Wear, uses, worn } from '../save/shop'
 import { LobbyDialog } from './LobbyDialog'
 import { LobbyIcon } from './LobbyIcon'
-import { Aisles, type Aisle, put, waresOf } from './Market'
+import { Aisles, type Aisle, ownedWares, put } from './Market'
 
 interface Props {
   user: AccountView
@@ -20,7 +20,7 @@ interface Props {
 export function Locker({ user, first, wear, onWear, onShop, onClose }: Props) {
   const [aisle, setAisle] = useState<Aisle>('trainer')
   const now = worn(user.shop, wear, first)
-  const has = waresOf(aisle, first).filter((g) => g.has(user.shop))
+  const has = ownedWares(aisle, user.shop, first)
   return (
     <LobbyDialog title="꾸미기" className="locker" onClose={onClose}>
       <Aisles at={aisle} onPick={setAisle} />

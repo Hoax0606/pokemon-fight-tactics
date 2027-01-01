@@ -14,8 +14,10 @@ export interface Pass {
   /** 함께 싸운 포켓몬과 켜 본 타입 */
   units: string[]
   types: TypeId[]
+  /** 보상을 받은 단계. 앞에서부터 차례로 받고 60단계 뒤도 이어 센다. */
+  got: number
 }
-export const NO_PASS: Pass = { season: PASS.season, xp: 0, counts: {}, units: [], types: [] }
+export const NO_PASS: Pass = { season: PASS.season, xp: 0, counts: {}, units: [], types: [], got: 0 }
 
 const WEEK = 7 * 86_400_000
 const ALL = [EVERY_WEEK, ...WEEKLY.flat(), ...ONCE]
@@ -69,6 +71,12 @@ export function levelOf(xp: number): { level: number; into: number; extra: numbe
   return { level: Math.min(PASS.levels, steps), into: xp % PASS.levelXp, extra: Math.max(0, steps - PASS.levels) }
 }
 
+/** 받지 않은 보상의 수 */
+export function waiting(p: Pass): number {
+  const { level, extra } = levelOf(passXp(p))
+  return Math.max(0, level + extra - p.got)
+}
+
 /** 화면의 임무 한 줄. done 은 지금 채우는 한 번의 진행, left 는 남은 횟수다. */
 export interface Row {
   id: string
@@ -109,7 +117,8 @@ export const gainOf = (before: Pass, after: Pass): Gain => ({
   to: levelOf(passXp(after)).level,
 })
 
-const isCount = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0
+/** 저장된 값을 직접 고쳐 아주 큰 수를 넣으면 그만큼 세다가 화면이 멈춘다. */
+const isCount = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0 && (n as number) < 1e8
 const UNIT_IDS = new Set<unknown>(UNITS.map((u) => u.id))
 
 /** 망가졌거나 다른 시즌의 것이면 처음부터다. */
@@ -123,5 +132,6 @@ export function checkPass(raw: unknown): Pass {
     counts: Object.fromEntries(ALL.flatMap((m) => (isCount(p.counts?.[m.id]) ? [[m.id, p.counts[m.id]]] : []))),
     units: list(p.units, (id) => UNIT_IDS.has(id)),
     types: list(p.types, (t) => typeof t === 'string' && Object.hasOwn(SYNERGIES, t)),
+    got: isCount(p.got) && p.got < 1e6 ? p.got : 0,
   }
 }

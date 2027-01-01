@@ -1,4 +1,4 @@
-import { TRAINERS } from '../data/trainers'
+import { GOODS } from '../data/shop'
 import { expect, test } from 'vitest'
 import { CONFIG } from '../data/config'
 import { UNITS } from '../data/units'
@@ -11,10 +11,11 @@ import { type Done, type Game, KEPT, NO_CAREER, addGames, checkCareer, checkDone
 
 const game = (at: number, place = 1): Game => ({ at, place, team: [[UNITS[0].id, 2]] })
 
-test('순위를 더하고 최근 20판만 새것부터 남긴다', () => {
+test('순위를 더하고 최근 20판을 새것부터 남긴다. 한꺼번에 더한 나머지는 시각만 남았다가 다음 판에 지워진다', () => {
   const c = addGames(NO_CAREER, Array.from({ length: 25 }, (_, i) => game(i + 1, (i % 8) + 1)))
   expect(c.places).toEqual([4, 3, 3, 3, 3, 3, 3, 3])
-  expect(c.recent.map((g) => g.at)).toEqual(Array.from({ length: KEPT }, (_, i) => 25 - i))
+  expect(c.recent.map((g) => g.at)).toEqual(Array.from({ length: 25 }, (_, i) => 25 - i))
+  expect(addGames(c, [game(26, 1)]).recent.map((g) => g.at)).toEqual(Array.from({ length: KEPT }, (_, i) => 26 - i))
   expect(NO_CAREER.recent).toEqual([])
 })
 
@@ -62,9 +63,9 @@ test('가득 찬 기록과 팀 셋과 패스와 모두 산 상점이 계정 한 
   const long = [...UNITS].sort((a, b) => b.id.length - a.id.length).slice(0, CONFIG.maxLevel).map((u) => u.id)
   const career = addGames({ ...NO_CAREER, places: Array(8).fill(9999) }, Array.from({ length: KEPT }, (_, i) => ({ at: 1.8e12 + i, place: 8, team: long.map((id): [string, 3] => [id, 3]) })))
   const counts = Object.fromEntries([EVERY_WEEK, ...WEEKLY.flat(), ...ONCE].map((m) => [m.id, 9999]))
-  const pass = { season: PASS.season, xp: 999_999, counts, units: UNITS.map((u) => u.id), types: Object.keys(SYNERGIES) }
+  const pass = { season: PASS.season, xp: 999_999, counts, units: UNITS.map((u) => u.id), types: Object.keys(SYNERGIES), got: 999 }
   // 데이터베이스는 쉼표와 쌍점 뒤에 빈칸을 하나씩 넣어 잰다.
-  const owned = Object.fromEntries([...TRAINERS.map((t) => `trainer:${t.id}`), ...['stadium', 'ruins', 'sea'].map((m) => `map:${m}`), ...UNITS.map((u) => `shiny:${u.id}`)].map((id) => [id, [500, 'dust']]))
+  const owned = Object.fromEntries([...GOODS.map((g) => g.id), ...UNITS.map((u) => `shiny:${u.id}`)].map((id) => [id, [500, 'dust']]))
   const wear = { trainer: 'beachcomber', map: 'stadium', shinies: UNITS.map((u) => u.id) }
   const text = JSON.stringify({ career, plans: { active: 2, teams: [long, long, long] }, pass, shop: { dust: 9_999_999, owned }, wear, rev: 'abcdefghijkl' }).replace(/[,:]/g, '$& ')
   expect(new TextEncoder().encode(text).length).toBeLessThan(16384 - 2000)

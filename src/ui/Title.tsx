@@ -9,7 +9,7 @@ import { Login } from './Login'
 import logo from './logo-wide.png'
 import { Locker } from './Locker'
 import { Market, marketHead } from './Market'
-import { Pass, PassCard, passHead } from './Pass'
+import { Pass, SEASON_PASS, PassCard, PassHead } from './Pass'
 import { PickTrainer, Profile } from './Profile'
 import { Recover } from './Recover'
 import { Room } from './Room'
@@ -51,7 +51,7 @@ const MODES: Mode[] = [
 ]
 
 export function Title({ user, trainer, onTrainer, wear, onWear, message, inRoom, plans, plan, onNew, onSettings }: TitleProps) {
-  const [page, setPage] = useState<'pick' | 'room' | 'pass' | 'shop' | null>(inRoom ? 'room' : null)
+  const [page, setPage] = useState<'pick' | 'room' | 'pass' | 'passShop' | 'shop' | null>(inRoom ? 'room' : null)
   // 메인 화면으로 돌아오면 들어갈 때 누른 단추에 초점을 돌려준다.
   const [last, setLast] = useState<'pick' | 'pass' | 'shop' | null>(inRoom ? 'pick' : null)
   const [credits, setCredits] = useState(false)
@@ -63,7 +63,7 @@ export function Title({ user, trainer, onTrainer, wear, onWear, message, inRoom,
   const back = () => setPage(null)
   /** 게임 로비의 꾸미기에서 상점에 갔으면 게임 로비로 돌아온다. */
   const [fromRoom, setFromRoom] = useState(false)
-  const look = worn(user.shop, wear, trainer).trainer
+  const now = worn(user.shop, wear, trainer)
   const notice = message ?? (user.state === 'in' ? user.error : null)
   const login = user.state === 'new' || user.ask
   // 계정을 아직 읽지 못했으면 이미 골랐는지 모르므로 묻지 않는다.
@@ -95,15 +95,19 @@ export function Title({ user, trainer, onTrainer, wear, onWear, message, inRoom,
           </Page>
         ) : page === 'room' ? (
           <Page key="room" title="AI 대전 로비" onBack={() => go('pick')}>
-            <Room user={user} trainer={look} plans={plans} plan={plan} onStart={onNew} onLocker={() => setLocker(true)} onClose={back} />
+            <Room user={user} trainer={now.trainer} plans={plans} plan={plan} onStart={onNew} onLocker={() => setLocker(true)} onClose={back} />
           </Page>
         ) : page === 'pass' ? (
-          <Page {...passHead} onBack={back} autoFocus>
+          <Page key="pass" title={SEASON_PASS} action={<PassHead user={user} onShop={() => setPage('passShop')} />} onBack={back} autoFocus>
             <Pass pass={user.pass} />
           </Page>
+        ) : page === 'passShop' ? (
+          <Page key="passShop" {...marketHead(user, 'scale')} onBack={() => setPage('pass')} autoFocus>
+            <Market user={user} coin="scale" first={trainer} wear={wear} onWear={onWear} />
+          </Page>
         ) : page === 'shop' ? (
-          <Page {...marketHead(user)} onBack={() => setPage(fromRoom ? 'room' : null)} autoFocus>
-            <Market user={user} first={trainer} wear={wear} onWear={onWear} />
+          <Page key="shop" {...marketHead(user, 'dust')} onBack={() => setPage(fromRoom ? 'room' : null)} autoFocus>
+            <Market user={user} coin="dust" first={trainer} wear={wear} onWear={onWear} />
           </Page>
         ) : (
           <div className="lobby">
@@ -147,7 +151,7 @@ export function Title({ user, trainer, onTrainer, wear, onWear, message, inRoom,
                 </span>
               </button>
             </nav>
-            <Profile user={user} trainer={look} />
+            <Profile user={user} now={now} />
             <Friends />
             <PassCard pass={user.pass} onOpen={() => go('pass')} autoFocus={last === 'pass'} />
             {notice && <p role="status">{notice}</p>}

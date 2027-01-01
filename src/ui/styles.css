@@ -546,7 +546,9 @@ kbd { font: inherit; font-size: 12px; padding: 0 5px; border: 1px solid currentC
 .trainer-face { flex: none; display: block; width: 40px; height: 40px; image-rendering: pixelated; }
 .profile .trainer-face { width: 80px; height: 80px; }
 .profile-dialog .trainer-face { width: 120px; height: 120px; }
-.profile .user { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.profile .user { display: grid; gap: 4px; min-width: 0; }
+.profile .user > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.badge { font: 20px/24px Galmuri9, sans-serif; color: var(--accent); }
 .trainer-art { display: block; image-rendering: pixelated; }
 .trainer-art[data-walking='true'] { animation: stroll 0.6s step-end infinite; }
 @keyframes stroll { 0%, 50% { background-position-x: 50%; } 25% { background-position-x: 0; } 75% { background-position-x: 100%; } }
@@ -726,14 +728,29 @@ kbd { font: inherit; font-size: 12px; padding: 0 5px; border: 1px solid currentC
 .rewards { position: absolute; left: 40px; top: 200px; display: flex; gap: 12px; width: 1200px; }
 .rewards::before { content: ''; position: absolute; left: 4px; top: -21px; width: var(--rail); height: 4px; background: linear-gradient(90deg, var(--accent) var(--reached), var(--line) var(--reached)); }
 .rewards li { flex: none; width: 140px; height: 196px; }
-.rewards .px2 { display: flex; flex-direction: column; align-items: center; justify-content: space-between; height: 100%; padding: 8px 4px; background: var(--row); }
-.rewards span { text-align: center; word-break: keep-all; }
-.rewards small { line-height: 44px; color: var(--pale); }
+.rewards .px2 { display: flex; flex-direction: column; align-items: center; justify-content: space-between; height: 100%; padding: 8px 0 4px; background: var(--row); }
+.rewards span { text-align: center; white-space: nowrap; }
+.rewards .px2 > :is(img, svg) { flex: none; }
+.rewards small { display: flex; align-items: center; gap: 4px; line-height: 40px; color: var(--pale); }
+:is(.rewards, .got) span small { display: block; line-height: 22px; color: inherit; }
+:is(.rewards, .got) .portrait { width: 80px; height: 64px; }
 .rewards [data-state='locked'] span { color: #d2efe9; }
 .rewards [data-state='done'] { background: var(--accent); }
-.rewards [data-state='done'] small { color: var(--accent); }
+.rewards [data-state='done'] .px2 > small { color: var(--accent); }
 .rewards [data-state='locked'] :is(svg, img) { opacity: 0.6; }
-.rewards img { object-fit: cover; image-rendering: pixelated; }
+:is(.rewards, .got) img { object-fit: cover; image-rendering: pixelated; }
+.pass-do { flex: 1; display: flex; align-items: center; justify-content: flex-end; gap: 12px; font: 700 24px/28px Galmuri11, sans-serif; }
+.pass-do [role='status'] { flex: 1; font: 20px/24px Galmuri9, sans-serif; text-align: right; color: var(--accent); }
+.pass-do > button { height: 52px; padding: 0 18px; font: inherit; color: #fff; background: #146a60; border: 4px solid var(--edge); box-shadow: inset 0 2px 0 #35b3a0; }
+.pass-do > button:hover { background: #1f8577; }
+.pass-do > button:focus-visible { outline: 4px solid #fff; outline-offset: 2px; }
+.pass-do > .main { color: var(--on-yellow); background: var(--accent); box-shadow: inset 0 -6px 0 #c98a12; }
+.pass-do > .main:hover:not([aria-disabled='true']) { background: #ffe766; }
+.pass-do > .main[aria-disabled='true'] { color: var(--pale); background: var(--deep); box-shadow: inset 0 0 0 2px var(--line); cursor: default; }
+.pass-card em { padding: 0 8px; font-style: normal; color: var(--on-yellow); background: var(--accent); }
+.settings.got { width: 760px; }
+.got ul { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; max-height: 420px; overflow-y: auto; }
+.got li { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 8px; min-height: 140px; padding: 12px 4px; text-align: center; word-break: keep-all; background: var(--row); }
 .pass-turn { display: flex; align-items: center; gap: 8px; }
 .pass-turn > span { width: 92px; text-align: center; }
 .pass-turn button { width: 52px; height: 52px; color: #fff; background: #146a60; border: 4px solid var(--edge); box-shadow: inset 0 2px 0 #35b3a0; }
@@ -767,6 +784,17 @@ kbd { font: inherit; font-size: 12px; padding: 0 5px; border: 1px solid currentC
 [data-aisle='map'] li { grid-column: span 2; }
 [data-aisle='map'] .art { background-size: 640px 360px; background-position: center; }
 @container (min-width: 1700px) and (min-height: 900px) { [data-aisle='map'] .art { background-size: 1280px 720px; } }
+/* 프로필 아이콘은 그림판에서 잘라 쓰므로 칸이 정사각형이어야 한다. 조각상은 28px(나옹은 20px)이고 --z 배로 보인다. */
+.wares[data-aisle='face'] .art { bottom: auto; height: var(--w); }
+:is([data-aisle='statue'], .counter.statue) .art { --z: 7; background-size: calc(var(--z) * 28px); background-position: center 30%; background-color: #146a60; }
+.locker [data-aisle='statue'] .art { --z: 4; }
+.counter.statue .art { --z: 12; background-position: center; }
+@container (min-width: 1700px) and (min-height: 900px) { .market [data-aisle='statue'] .art { --z: 12; } }
+.market [data-aisle='title'] { --cell: 349px; grid-template-columns: repeat(3, var(--cell)); grid-auto-rows: 124px; }
+@container (min-width: 1700px) and (min-height: 900px) { .market [data-aisle='title'] { --cell: 549px; } }
+.locker .wares[data-aisle='title'] { --cell: 348px; grid-template-columns: repeat(2, var(--cell)); grid-auto-rows: 104px; }
+[data-aisle='title'] .art { display: none; }
+[data-aisle='title'] b { flex: 1; display: grid; place-content: center; background: none; }
 /* 넓은 칸은 그림의 양 끝 한 줄을 늘여 배경을 잇는다. */
 .market [data-aisle='trainer'] li:last-child .art { inset: 0 0 auto; height: var(--w); background: none; border: 0 solid transparent; border-width: 0 calc((var(--cell) * 2 + 4px - var(--w)) / 2); border-image: var(--art) 0 1 fill; }
 .wares b { position: relative; padding: 14px 8px 6px; line-height: 28px; text-shadow: 2px 2px 0 var(--edge), -2px 2px 0 var(--edge); background: linear-gradient(#05232000, #052320d9 50%); }
@@ -782,10 +810,14 @@ kbd { font: inherit; font-size: 12px; padding: 0 5px; border: 1px solid currentC
 .counter .dialog-body { --k: 12; grid-template-columns: 480px 1fr; gap: 0; height: 480px; padding: 0; overflow: hidden; }
 .counter .dialog-body > div:last-child { display: flex; flex-direction: column; padding: 16px; text-align: center; word-break: keep-all; }
 .counter .stand { display: grid; place-items: end center; flex: none; height: 256px; padding-bottom: 20px; background: #146a60; box-shadow: inset 0 0 0 4px var(--line); }
-.settings.counter.map { width: 656px; }
-:is(.counter.map, .counter.shiny) .dialog-body { grid-template: 360px auto / 100%; height: auto; }
+.settings.counter:is(.map, .title) { width: 656px; }
+:is(.counter.map, .counter.shiny, .counter.title) .dialog-body { grid-template: 360px auto / 100%; height: auto; }
+.counter.title .dialog-body { grid-template-rows: 200px auto; }
+.plate { display: flex; align-items: center; justify-content: center; gap: 20px; background: #146a60; box-shadow: inset 0 0 0 4px var(--line); }
+.plate .trainer-face { width: 120px; height: 120px; }
+.plate > span:last-child { display: grid; gap: 8px; }
 .counter.map .art { background-size: 640px 360px; background-position: center; }
-:is(.counter.map, .counter.shiny) .dialog-body > div:last-child { min-height: 168px; }
+:is(.counter.map, .counter.shiny, .counter.title) .dialog-body > div:last-child { min-height: 168px; }
 .colors { display: grid; grid-template-columns: 1fr 1fr; background: #146a60; box-shadow: inset 0 0 0 4px var(--line); }
 .colors figure { display: flex; flex-direction: column; margin: 0; }
 .colors figure + figure { background: #27786c; box-shadow: inset 0 0 0 4px var(--accent); }
@@ -796,6 +828,8 @@ kbd { font: inherit; font-size: 12px; padding: 0 5px; border: 1px solid currentC
 .settings.locker { width: 980px; }
 .locker .dialog-body { --k: 4; --cell: 168px; grid-template-columns: 180px 1fr; gap: 0; height: 520px; padding: 0; overflow: hidden; }
 .locker .aisles { width: auto; padding-top: 0; }
+.locker .aisles button { flex-direction: row; justify-content: flex-start; gap: 8px; height: 72px; padding: 0 8px; font-size: 20px; text-align: left; word-break: keep-all; }
+.locker .aisles svg { width: 32px; height: 32px; }
 .locker .wares { grid-auto-rows: 212px; justify-content: start; margin: 0; padding: 20px; }
 .locker .wares b { padding: 12px 4px; font-size: 20px; }
 .locker .wares .art { bottom: 40px; }
@@ -1159,7 +1193,8 @@ kbd { font: inherit; font-size: 12px; padding: 0 5px; border: 1px solid currentC
 .versus li div { justify-self: stretch; height: calc(var(--art) * var(--show)); overflow: hidden; background: #8fc7e8; border-bottom: 2px solid #4a2c28; }
 .versus .trainer-face { width: var(--art); height: var(--art); }
 .versus b { max-width: 100%; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 24px/1.1 Galmuri11, sans-serif; }
-.versus li span { font-size: 16px; line-height: 1.1; white-space: nowrap; }
+.versus li > span { font-size: 16px; line-height: 1.1; white-space: nowrap; }
+.versus .badge { color: #8a3a12; margin-bottom: -6px; white-space: nowrap; }
 .versus li[data-me='true'] { background: #ffe9a8; border-color: #ffc93c; }
 .versus li[data-out='true'] { filter: grayscale(1) brightness(0.75); }
 /* 보드가 다 그려질 때까지 90%에서 기다렸다가, 걷힐 때 끝까지 찬다. 시간은 App.tsx 의 MEET 와 맞춘다. 진행을 알리는 것이라 움직임을 줄여도 찬다. */
@@ -1169,6 +1204,6 @@ kbd { font: inherit; font-size: 12px; padding: 0 5px; border: 1px solid currentC
 @keyframes match-fill { from { scale: 0 1; } }
 /* 초상화는 40도트라 40px 씩 키운다. */
 @media (min-width: 1100px) and (min-height: 820px) { .versus { --art: 200px; } }
-@media (min-width: 1280px) and (min-height: 920px) { .versus li span { font-size: 20px; } .versus b { font-size: 36px; } .versus h1 { font-size: 48px; } .versus { --art: 240px; } .versus .fill { bottom: 24px; height: 28px; } }
+@media (min-width: 1280px) and (min-height: 920px) { .versus li > span { font-size: 20px; } .versus b { font-size: 36px; } .versus h1 { font-size: 48px; } .versus { --art: 240px; } .versus .fill { bottom: 24px; height: 28px; } }
 @media (min-width: 1600px) and (min-height: 1060px) { .versus { --art: 280px; } .versus ul { gap: 16px; } }
 @media (max-height: 660px) { .versus { --art: 120px; --show: 0.8; gap: 8px; padding-top: 8px; } .versus h1 { font-size: 24px; } .versus ul { gap: 8px 12px; } }

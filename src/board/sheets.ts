@@ -38,6 +38,8 @@ const byName = (files: Record<string, string>) => Object.fromEntries(Object.entr
 export const SHEET_URLS = byName(import.meta.glob<string>('../assets/sprites/*.png', { eager: true, query: '?url', import: 'default' }))
 /** 이로치. 게임을 켤 때 받지 않고, 켜 둔 것과 상점에서 누른 것만 받는다. 얼굴은 <번호>-face 다. */
 export const SHINY_URLS = byName(import.meta.glob<string>('../assets/shiny/*.png', { eager: true, query: '?url', import: 'default' }))
+/** 시즌 패스의 금 조각상. 28px 칸이고, 처음부터 있는 나옹은 SHEET_URLS.statue 로 20px 이다. */
+export const STATUE_URLS = byName(import.meta.glob<string>('../assets/statues/*.png', { eager: true, query: '?url', import: 'default' }))
 const SHEETS = json as unknown as Record<string, Sheet>
 const SHINY_SHEETS = shinyJson as unknown as Record<string, Sheet>
 /** 얼굴 초상화 그림판. 폴더 이름 순서로 한 줄에 12칸씩 있다. */

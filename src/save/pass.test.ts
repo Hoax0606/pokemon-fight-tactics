@@ -5,7 +5,7 @@ import { UNITS } from '../data/units'
 import { newTally } from '../game/tally'
 import type { Tally, TypeId } from '../game/types'
 import type { Done } from './career'
-import { NO_PASS, type Pass, addPass, checkPass, daysLeft, gainOf, levelOf, onceRows, passXp, weeklyRows } from './pass'
+import { NO_PASS, type Pass, addPass, checkPass, daysLeft, gainOf, levelOf, onceRows, passXp, waiting, weeklyRows } from './pass'
 
 const DAY = 86_400_000
 const on = (week: number, day = 0) => PASS.opened + (week * 7 + day) * DAY
@@ -113,10 +113,12 @@ test('1,000 XP마다 한 단계이고 60단계 뒤로는 보너스를 센다', (
 
 test('단계마다 보상의 종류가 있다', () => {
   const all = Array.from({ length: PASS.levels }, (_, i) => rewardAt(i + 1))
-  expect(all.slice(0, 10)).toEqual(['scale', 'face', 'dust', 'scale', 'title', 'dust', 'face', 'scale', 'dust', 'charmander'])
-  expect([15, 20, 25, 30, 40, 50, 55, 60].map(rewardAt)).toEqual(['statue', 'trainer', 'title', 'squirtle', 'map', 'bulbasaur', 'statue', 'last'])
-  const count = (r: string) => all.filter((x) => x === r).length
-  expect(['scale', 'dust', 'face', 'title', 'statue', 'trainer', 'map', 'last'].map(count)).toEqual([18, 18, 12, 3, 3, 1, 1, 1])
+  expect(all.slice(0, 10)).toEqual(['scale', 'face:raichu-2', 'dust', 'scale', 'title:sprout', 'dust', 'face:sylveon-1', 'scale', 'dust', 'shiny:charizard'])
+  expect([15, 20, 25, 30, 40, 50, 55, 60].map(rewardAt)).toEqual(['statue:sylveon-1', 'trainer:stargazer', 'title:streak', 'shiny:blastoise', 'map:starfest', 'shiny:venusaur', 'statue:dragonite-1', 'shiny:mimikyu'])
+  expect([61, 62, 200].map(rewardAt)).toEqual(['scale', 'scale', 'scale'])
+  const count = (r: string) => all.filter((x) => x.split(':')[0] === r).length
+  expect(['scale', 'dust', 'face', 'title', 'statue', 'trainer', 'map', 'shiny'].map(count)).toEqual([18, 18, 12, 3, 3, 1, 1, 4])
+  expect(new Set(all).size).toBe(2 + 24)
 })
 
 test('이번 판으로 얻은 것을 알려준다', () => {
@@ -128,6 +130,10 @@ test('이번 판으로 얻은 것을 알려준다', () => {
 
 test('망가진 저장은 버리고, 모르는 포켓몬과 임무는 뺀다', () => {
   for (const bad of [null, 'x', 3, [], {}, { season: 99, xp: 500 }, { season: 1, xp: -1, counts: 'x', units: 3 }]) expect(checkPass(bad)).toEqual(NO_PASS)
+  const { got: _, ...old } = { ...NO_PASS, xp: 5000 }
+  expect(checkPass(old).got).toBe(0)
+  for (const got of [-1, 1.5, '3', null]) expect(checkPass({ ...NO_PASS, got }).got).toBe(0)
+  expect(checkPass({ ...NO_PASS, xp: 5000, got: 3 }).got).toBe(3)
   expect(checkPass({ ...NO_PASS, types: [['fire'], ['fire']] }).types).toEqual([])
   const good = addPass(NO_PASS, [game({ orbs: 3, fought: [UNITS[0].id], types: ['fire'] })])
   expect(checkPass(JSON.parse(JSON.stringify(good)))).toEqual(good)
@@ -141,4 +147,16 @@ test('지난주에 한 판이 늦게 와도 그 뒤에 열린 목표에 센다',
   expect(passXp(p)).toBe(800 + 2 * EVERY_WEEK.xp)
   // 아직 열리지 않은 목표까지 세지는 않는다.
   expect(addPass(p, games(3, 0), on(1)).counts[EVERY_WEEK.id]).toBe(8)
+})
+
+test('오른 단계에서 받은 단계를 뺀 만큼 받을 수 있고, 60단계 뒤도 이어 센다', () => {
+  const at = (xp: number, got: number) => waiting({ ...NO_PASS, xp, got })
+  expect([at(0, 0), at(999, 0), at(3500, 0), at(3500, 2), at(3500, 3), at(62_000, 60), at(62_000, 0)]).toEqual([0, 0, 3, 1, 0, 2, 62])
+  // 다른 컴퓨터에서 더 받은 것을 읽은 경우
+  expect(at(3000, 5)).toBe(0)
+})
+
+test('터무니없이 큰 값은 읽지 않는다', () => {
+  expect(checkPass({ ...NO_PASS, xp: 9000, got: 5e9 }).got).toBe(0)
+  expect(checkPass({ ...NO_PASS, xp: 1e300 })).toEqual(NO_PASS)
 })

@@ -17,7 +17,7 @@ import { account, useAccount } from './account/useAccount'
 import type { AccountView } from './account/account'
 import { givenUp } from './save/career'
 import type { Earned } from './account/account'
-import { type Wear, worn } from './save/shop'
+import { NO_SHOP, NO_WEAR, type Wear, type Worn, worn } from './save/shop'
 import { type Plans, SETTINGS, type Settings, clearMatch, loadClock, loadMatch, loadPlans, loadSettings, saveClock, savePlans, saveSettings } from './save/save'
 import { Kbd, KeysContext } from './ui/Kbd'
 import { actionOf } from './ui/keys'
@@ -101,10 +101,10 @@ export function App() {
     account.changed()
   }
   /** 이번 판에 나오는 트레이너 여덟, 내 맵과 이로치. 판 중에 계정을 다시 읽어도 바뀌지 않는다. */
-  const [{ cast, map, shinies }, setLooks] = useState<Looks>({ cast: [], map: 'road', shinies: new Set() })
+  const [{ cast, map, shinies, mine }, setLooks] = useState<Looks>(() => ({ cast: [], map: 'road', shinies: new Set(), mine: worn(NO_SHOP, NO_WEAR, null) }))
   const dress = ({ trainer, wear }: Settings) => {
     const w = worn(account.view().shop, wear, trainer)
-    setLooks({ cast: castOf(w.trainer, trainer), map: w.map, shinies: new Set(w.shinies) })
+    setLooks({ cast: castOf(w.trainer, trainer), map: w.map, shinies: new Set(w.shinies), mine: w })
     // 처음 나올 때 비어 보이지 않게 미리 받는다. 못 받으면 쓸 때 다시 받는다.
     for (const url of shinyUrls(w.shinies)) void fetch(url).catch(() => {})
   }
@@ -173,6 +173,7 @@ export function App() {
         cast={cast}
         map={map}
         shinies={shinies}
+        looks={mine}
         rejoined={rejoined}
         match={match}
         view={view}
@@ -222,6 +223,7 @@ interface Looks {
   cast: TrainerId[]
   map: string
   shinies: ReadonlySet<string>
+  mine: Worn
 }
 
 /** 결과 화면 뒤에 보이는 경기장. 내 마지막 팀이 서 있다. */
@@ -290,6 +292,8 @@ interface GameProps {
   map: string
   /** 이로치로 보일 내 계열 */
   shinies: ReadonlySet<string>
+  /** 내가 쓰는 꾸미기 */
+  looks: Worn
   view: MatchView
   saveFailed: boolean
   dispatch: (a: Action) => void
@@ -304,7 +308,7 @@ interface GameProps {
   rejoined: boolean
 }
 
-function Game({ rejoined, match, cast, map, shinies, view, saveFailed, dispatch, settings, onSettings, plans, plan, openSettings, onLeave }: GameProps) {
+function Game({ rejoined, match, cast, map, shinies, looks, view, saveFailed, dispatch, settings, onSettings, plans, plan, openSettings, onLeave }: GameProps) {
   const [curtain, lift] = useCurtain()
   const waiting = curtain === 'closed'
   const [drawn, setDrawn] = useState(false)
@@ -617,7 +621,7 @@ function Game({ rejoined, match, cast, map, shinies, view, saveFailed, dispatch,
   const versus = fight && (fight.b === null ? '야생 포켓몬' : `${nameOf(match.players[fight.b])}${fight.ghost ? '의 복제' : ''}`)
   return (
     <>
-    {curtain !== 'gone' && <MatchLoading rejoined={rejoined} match={match} cast={cast} ready={drawn} leaving={curtain === 'leaving'} />}
+    {curtain !== 'gone' && <MatchLoading rejoined={rejoined} match={match} cast={cast} mine={looks} ready={drawn} leaving={curtain === 'leaving'} />}
     <div className="game" inert={waiting || won} data-out={out} data-fallen={fallen}>
       <TopBar
         waiting={waiting || !drawn || fallen || over}
@@ -673,6 +677,7 @@ function Game({ rejoined, match, cast, map, shinies, view, saveFailed, dispatch,
               who: [match.players.indexOf(below), above && match.players.indexOf(above)],
               mine: fallen ? 0 : interest(below.gold),
               foe: above && interest(above.gold),
+              statues: [below.human ? looks.statue : null, above?.human && !seen?.ghost ? looks.statue : null],
               onHover: (owner, x, y) => setSaving(owner && { owner, x, y }),
             }}
             trainers={(fallen ? [] : [below, ...(above ? [above] : [])]).map((p, i) => ({ key: p.id, look: cast[p.id], hp: i && seen?.ghost ? p.hp : hpOf(p), mine: p.id === 0 }))}
