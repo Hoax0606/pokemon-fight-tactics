@@ -50,19 +50,19 @@ export function CreditsText() {
         에서 가져왔습니다. 그림의 권리는 Nintendo, Creatures Inc., GAME FREAK Inc.에 있습니다.
       </p>
       <p>
-        AI 트레이너 일곱의 그림은{' '}
+        처음 고르는 둘을 뺀 트레이너 일곱의 그림은{' '}
         <a href="https://github.com/Tuxemon/Tuxemon" target="_blank" rel="noreferrer">
           Tuxemon
         </a>
-        에서 고치지 않고 가져왔습니다. 만든 사람은 Leo, Sanglorian, Kurt Stine, Pboop이며 이용 조건은{' '}
+        의 그림을 보고 새로 그린 것입니다. 원본을 만든 사람은 Leo, Sanglorian, Kurt Stine, Pboop이며 이용 조건은{' '}
         <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ko" target="_blank" rel="noreferrer">
           CC BY-SA 4.0
         </a>
-        입니다. 선글라스, 꽃집 주인, 바닷가 소년은{' '}
+        입니다. 선글라스, 꽃집 주인, 바닷가 소년의 원본은{' '}
         <a href="https://github.com/alphaonex86/CatchChallenger-datapack" target="_blank" rel="noreferrer">
           Catch Challenger
         </a>
-        의 그림(CC BY)을 Sanglorian이 고친 것입니다. 모험가를 그린 사람의 이름은 원본에 적혀 있지 않습니다. 이 일곱의 얼굴 초상화는 그 그림을 보고 새로 그린 것이며, 이용 조건은 같은 <span className="keep">CC BY-SA 4.0</span>입니다.
+        의 그림(CC BY)을 Sanglorian이 고친 것입니다. 모험가를 그린 사람의 이름은 원본에 적혀 있지 않습니다. 새로 그린 전신 그림과 얼굴 초상화의 이용 조건도 같은 <span className="keep">CC BY-SA 4.0</span>입니다.
       </p>
       <details>
         <summary>타입 아이콘 이용 조건 (MIT)</summary>

@@ -34,7 +34,7 @@ export function Room({ user, trainer, plans, plan, onStart, onLocker, onClose, f
         <li className="px" data-me="true">
           <div className="px2">
             <LobbyIcon name="crown" width={40} />
-            <Portrait look={trainer} scale={6} walking />
+            <Portrait look={trainer} scale={7} walking />
             <b>{playerName(user)}</b>
           </div>
         </li>

@@ -687,7 +687,7 @@ kbd { font: inherit; font-size: 12px; padding: 0 5px; border: 1px solid currentC
 .modes [data-locked] svg { filter: grayscale(1) opacity(0.6); }
 /* 판에 들어가기 전의 로비 */
 .room { position: absolute; inset: 0; }
-.room li[data-me] .px2 > :first-child { margin-bottom: -54px; translate: 0 34px; }
+.room li[data-me] .px2 > :first-child { margin-bottom: -54px; translate: 0 -18px; }
 .room > ul { position: absolute; left: 100px; top: 84px; display: grid; grid-template: repeat(3, 144px) / repeat(3, 1fr); gap: 16px; width: 1080px; }
 .room li[data-me] { grid-area: 1 / 2 / 3 / 3; }
 .room li[data-me] .px2 { display: grid; align-content: center; justify-items: center; gap: 14px; height: 100%; padding-bottom: 36px; }
@@ -850,7 +850,7 @@ kbd { font: inherit; font-size: 12px; padding: 0 5px; border: 1px solid currentC
 .result li[data-place='2'] { --metal: #c3cfe0; --lit: #f4f8fd; --dim: #8593ad; }
 .result li[data-place='3'] { --metal: #dd9258; --lit: #f7c396; --dim: #a65a2c; }
 .result .record ol > li[data-me='true'] { background: #1f8577; box-shadow: inset 6px 0 var(--accent); }
-/* 그림의 키가 달라도 줄의 높이는 같다. 넘치는 만큼은 위로 나간다. */
+/* 줄의 높이는 46px 이다. 그림이 넘치는 만큼은 위로 나간다. */
 .result li .trainer-art { margin: calc(46px - var(--h)) 0 6px; }
 .result .who { display: grid; gap: 0; }
 .result .who span { color: var(--pale); }

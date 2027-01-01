@@ -221,8 +221,7 @@ function Counter({ user, ware, since, has, using, onUse, onClose }: CounterProps
       <div ref={panel}>
         {ware.aisle === 'trainer' && (
           <div className="stand">
-            {/* 직접 그린 기본 둘은 몸이 칸을 거의 채우고, 나머지는 머리 위가 비어 있어 배율을 달리해 키를 맞춘다. */}
-            <Portrait look={ware.key as TrainerId} scale={ware.id ? 7 : 6} walking />
+            <Portrait look={ware.key as TrainerId} scale={8} walking />
           </div>
         )}
         <p id="counter-note" role="status" tabIndex={-1}>

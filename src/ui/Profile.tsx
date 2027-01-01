@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { trainerFace, trainerSize, trainerUrl } from '../board/trainerSheets'
+import { TRAINER, trainerFace, trainerUrl } from '../board/trainerSheets'
 import { STARTERS, TRAINERS, type TrainerId } from '../data/trainers'
 import type { AccountView } from '../account/account'
 import { LobbyDialog } from './LobbyDialog'
@@ -10,8 +10,7 @@ const nameOf = (id: TrainerId) => TRAINERS.find((t) => t.id === id)!.name
 
 /** 앞을 보고 선 트레이너. walking 이면 제자리에서 걷는다. */
 export function Portrait({ look, scale, walking = false }: { look: TrainerId; scale: number; walking?: boolean }) {
-  const size = trainerSize(look)
-  const [w, h] = [size.w * scale, size.h * scale]
+  const [w, h] = [TRAINER.w * scale, TRAINER.h * scale]
   return (
     <span
       className="trainer-art"
@@ -81,7 +80,7 @@ export function PickTrainer({ onPick }: { onPick: (id: TrainerId) => void }) {
               {STARTERS.map((id) => (
                 <label key={id}>
                   <input type="radio" name="trainer" checked={look === id} onChange={() => setLook(id)} />
-                  <Portrait look={id} scale={6} walking={look === id} />
+                  <Portrait look={id} scale={7} walking={look === id} />
                   <b>{nameOf(id)}</b>
                 </label>
               ))}

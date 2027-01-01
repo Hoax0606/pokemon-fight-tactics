@@ -1,6 +1,6 @@
 import { hash } from '../board/plants'
 import { formOf, frameAt } from '../board/sheets'
-import { trainerSize, trainerUrl } from '../board/trainerSheets'
+import { TRAINER, trainerUrl } from '../board/trainerSheets'
 import type { TrainerId } from '../data/trainers'
 import { unitDef } from '../data/units'
 import type { Unit } from '../game/types'
@@ -26,7 +26,7 @@ export function victoryScene(canvas: HTMLCanvasElement, units: Unit[], trainer: 
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
   const load = (src: string) => Object.assign(new Image(), { src })
   const coach = load(trainerUrl(trainer))
-  const size = trainerSize(trainer)
+  const size = TRAINER
   // 비싼 포켓몬일수록 트레이너 가까이에 선다.
   const team = units
     .filter((u) => u.pos.zone === 'board')

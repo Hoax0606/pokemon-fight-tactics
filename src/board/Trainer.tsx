@@ -5,7 +5,7 @@ import type { TrainerId } from '../data/trainers'
 import type { Point } from './coords'
 import { inside, standAt, walk } from './stroll'
 import { CAMERA_TILT, calm } from './UnitSprite'
-import { FACINGS, POSES, trainerSize, trainerUrl } from './trainerSheets'
+import { FACINGS, POSES, TRAINER, trainerUrl } from './trainerSheets'
 
 /** 도트 하나의 크기. 유닛의 도트와 맞춘다. */
 const DOT = 0.0494
@@ -33,7 +33,7 @@ const above = new THREE.Vector3()
 /** 보드 옆에 선 사람. 누를 수 없고, 전투에 영향을 주지 않는다. onMove 로 머리 위의 화면 자리를 알린다. */
 export function Trainer({ look, home, onMove, ref }: { look: TrainerId; home: Point; onMove?: (x: number, y: number) => void; ref?: Ref<TrainerApi> }) {
   const { camera, gl, size } = useThree()
-  const { w, h, head } = trainerSize(look)
+  const { w, h, head } = TRAINER
   const root = useRef<THREE.Group>(null)
   const body = useRef<THREE.Mesh>(null)
   const at = useRef(standAt(home))

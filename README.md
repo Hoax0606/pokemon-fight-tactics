@@ -63,7 +63,7 @@ TypeScript, React, Three.js(React Three Fiber), Vite, Vitest로 만듭니다.
 - **포켓몬 그림:** [PMDCollab SpriteCollab](https://sprites.pmdcollab.org/)에서 가져와 게임에 맞게 자르고 모았습니다. 팬이 그린 그림은 제작자마다 CC BY-NC 4.0 또는 PMDCollab 조건을 따릅니다.
 - **원작 게임 그림:** 일부는 원작 게임(CHUNSOFT)의 그림이며, 위 조건으로 허락받은 것이 아닙니다.
 - **타입 아이콘:** [partywhale/pokemon-type-icons](https://github.com/partywhale/pokemon-type-icons) (MIT)
-- **트레이너 그림:** 일곱은 [Tuxemon](https://github.com/Tuxemon/Tuxemon)에서 가져왔습니다 (CC BY-SA 4.0). 그중 셋은 [Catch Challenger](https://github.com/alphaonex86/CatchChallenger-datapack)의 그림(CC BY)을 고친 것입니다. 만든 사람은 게임 안의 "제작자" 화면에 있습니다.
+- **트레이너 그림:** 일곱은 [Tuxemon](https://github.com/Tuxemon/Tuxemon)의 그림을 보고 새로 그렸습니다 (CC BY-SA 4.0). 그중 셋의 원본은 [Catch Challenger](https://github.com/alphaonex86/CatchChallenger-datapack)의 그림(CC BY)을 고친 것입니다. 만든 사람은 게임 안의 "제작자" 화면에 있습니다.
 - **아이템 아이콘과 구체:** [PokéSprite](https://github.com/msikma/pokesprite)에서, 파란 구체만 [PokeAPI](https://github.com/PokeAPI/sprites)에서 가져왔습니다. 그림의 권리는 Nintendo, Creatures Inc., GAME FREAK Inc.에 있습니다.
 - **글꼴:** [Galmuri](https://github.com/quiple/galmuri) (OFL 1.1)
 
