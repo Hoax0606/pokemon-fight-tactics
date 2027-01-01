@@ -68,6 +68,7 @@ async function visitor(db = { row: null, taken: [], saves: 0, down: false, cance
 }
 const step = async (name, f) => { try { await f() } catch (e) { ok(`${name}: ${e.message.split('\n')[0]}`, false) } }
 const button = (p, name) => p.getByRole('button', { name, exact: true })
+const age = (p) => p.getByLabel('만 14세 이상입니다')
 const profile = (p) => p.getByRole('button', { name: /^프로필/ }).click()
 const rebind = async (p, label, key) => { await p.locator('.settings').getByRole('button', { name: new RegExp(label) }).click(); await p.keyboard.press(key) }
 
@@ -96,6 +97,7 @@ await step('처음 로그인', async () => {
   await rebind(p, '상점 새로고침', 'z'); await p.keyboard.press('Escape')
   await button(p, '로그인').click(); await button(p, 'Google로 시작').click(); await p.getByLabel(/다른 사람에게/).waitFor(); await p.locator('.boot').waitFor({ state: 'detached' })
   ok('주소에 로그인 값이 남지 않음', p.url() === process.env.URL); await shot(p, 'login-name')
+  await p.getByLabel(/다른 사람에게/).fill('초록모자'); await button(p, '이 이름으로 시작').click(); ok('Google로 처음 오면 만 14세 이상에 체크해야 가입됨', !db.row && (await age(p).evaluate((e) => e.validity.valueMissing && e === document.activeElement))); await age(p).check()
   await p.getByLabel(/다른 사람에게/).fill('a!'); await button(p, '이 이름으로 시작').click(); await p.getByText('2~12자로 정해').waitFor()
   db.taken = ['밤톨이']; await p.getByLabel(/다른 사람에게/).fill('밤톨이'); await button(p, '이 이름으로 시작').click(); await p.getByText('이미 다른 사람이').waitFor()
   ok('겹치면 쓴 이름을 남겨 둠', (await p.getByLabel(/다른 사람에게/).inputValue()) === '밤톨이')
@@ -146,10 +148,11 @@ await step('아이디로 가입', async () => {
   await type(p, 'bamtol', 'wrong'); await says('맞지 않습니다'); await shot(p, 'login-wrong')
   ok('틀려도 쓴 아이디는 남음', (await p.locator('.login input').first().inputValue()) === 'bamtol')
   await button(p, '회원가입').click(); ok('가입으로 바꾸면 앞의 오류를 지움', !(await p.locator('.login-error').textContent()))
-  await type(p, 'bamtol', 'dotori1234', 'dotori1234'); await says('이미'); await shot(p, 'login-join')
+  await type(p, 'bamtol', 'dotori1234', 'dotori1234'); ok('만 14세 이상에 체크하지 않으면 가입을 보내지 않음', await age(p).evaluate((e) => e.validity.valueMissing && e === document.activeElement) && !(await p.locator('.login-error').textContent()))
+  await p.keyboard.press('Space'); await p.keyboard.press('Enter'); await says('이미'); await shot(p, 'login-join')
   const box = await p.locator('.login > .px').boundingBox(); ok(`가입 창이 720p 화면 안에 있음 ${Math.round(box.y + box.height)}`, box.y >= 0 && box.y + box.height <= 692)
   await p.setViewportSize({ width: 1920, height: 1080 }); await shot(p, 'login-join-1080'); await p.setViewportSize({ width: 1280, height: 720 })
-  await type(p, 'Chorok_1', 'dotori1234', 'dotori1234'); await p.getByLabel(/다른 사람에게/).waitFor()
+  await type(p, 'Chorok_1', 'dotori1234', 'dotori1234'); await p.getByLabel(/다른 사람에게/).waitFor(); ok('아이디로 가입하면 닉네임에서 또 묻지 않음', !(await age(p).count()))
   ok('아이디는 소문자로, 이메일이 아닌 주소로 가입', db.users['chorok_1@id.pft.invalid'] === 'dotori1234')
   await p.getByLabel(/다른 사람에게/).fill('초록모자'); await p.keyboard.press('Enter'); await lobby(p)
   await profile(p); await shot(p, 'login-link')

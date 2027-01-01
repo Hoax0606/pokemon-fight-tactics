@@ -3,6 +3,14 @@ import type { AccountView } from '../account/account'
 import { account } from '../account/useAccount'
 import logo from './logo-wide.png'
 
+/** 가입할 때 한 번 묻는다. 만 14세 미만은 보호자의 동의 없이 개인정보를 받을 수 없어 가입을 받지 않는다 (docs/DECISIONS.md 2027-01-02). */
+const Age = () => (
+  <label className="age">
+    <input type="checkbox" required />
+    만 14세 이상입니다
+  </label>
+)
+
 /** 시작 화면. 로그인 방법을 고르고, 처음 로그인했으면 닉네임을 정한다. */
 export function Login({ view, onSkip }: { view: AccountView; onSkip: () => void }) {
   const [name, setName] = useState('')
@@ -54,6 +62,8 @@ export function Login({ view, onSkip }: { view: AccountView; onSkip: () => void 
                 aria-invalid={!!view.error}
                 aria-describedby="login-error"
               />
+              {/* 아이디로 가입한 사람은 앞 화면에서 이미 체크했다. */}
+              {view.google && <Age />}
               {error}
               <button className="wide main" disabled={busy}>
                 이 이름으로 시작
@@ -86,6 +96,7 @@ export function Login({ view, onSkip }: { view: AccountView; onSkip: () => void 
                   <input name="again" type="password" autoComplete="new-password" required aria-describedby="login-error" />
                 </label>
               )}
+              {join && <Age />}
               {error}
               {join && <p>비밀번호를 잊으면 찾을 수 없습니다. 가입한 뒤 프로필에서 Google을 연결해 두면 Google로 들어올 수 있습니다.</p>}
               {join ? (
