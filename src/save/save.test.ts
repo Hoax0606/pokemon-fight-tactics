@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import { UNITS } from '../data/units'
 import { apply } from '../game/match'
+import { newTally } from '../game/tally'
 import type { MatchState } from '../game/types'
 import { proceed, startMatch } from '../session'
 import { DEFAULT_KEYS } from '../ui/keys'
@@ -57,6 +58,35 @@ test('싸우는 중에 준 아이템도 저장된다', () => {
   expect(loaded.fights[0].result).toEqual(given.state.fights[0].result)
 })
 
+test('이 판에서 한 일도 저장되고, 옛 판은 0부터 센다', () => {
+  const store = memory()
+  const first = startMatch(7)
+  const rolled = apply({ ...first, players: first.players.map((p) => ({ ...p, gold: 9 })) }, 0, { t: 'reroll' })
+  if (!rolled.ok) throw new Error(rolled.reason)
+  saveMatch(rolled.state, store)
+  expect((loadMatch(store) as MatchState).players[0].did).toEqual({ ...newTally(), rerolls: 1 })
+
+  for (const version of [1, 2]) {
+    const old = { ...first, version, players: first.players.map(({ did: _, ...p }) => p) }
+    let s = loadMatch(memory({ 'pft:match': JSON.stringify(old) })) as MatchState
+    expect(s.players.map((p) => p.did)).toEqual([newTally(), ...Array(7).fill(undefined)])
+    s = proceed(proceed(s))
+    expect(s.round).toBe(2)
+    expect(s.players[0].did!.fought.length).toBeGreaterThan(0)
+    expect(saveMatch(s, store)).toBe(true)
+    expect(loadMatch(store)).toEqual(s)
+  }
+})
+
+test('한 일의 기록이 망가져도 판은 버리지 않는다', () => {
+  const good = startMatch(7)
+  for (const did of [null, 'x', 3, [], { rerolls: -1, orbs: 'x', wonWith: [null, ['없음', 'fire']], fought: ['없음', UNITS[0].id, UNITS[0].id], types: 5, top: 1 }]) {
+    const s = loadMatch(memory({ 'pft:match': JSON.stringify({ ...good, players: good.players.map((p) => (p.id ? p : { ...p, did })) }) })) as MatchState
+    const some = did && typeof did === 'object' && !Array.isArray(did)
+    expect(s.players[0].did).toEqual(some ? { ...newTally(), wonWith: [[], ['fire']], fought: [UNITS[0].id] } : newTally())
+  }
+})
+
 test('끝난 판은 저장하지 않고, 망가진 전투는 broken이다', () => {
   const store = memory()
   const s = proceed(startMatch(7))
@@ -91,7 +121,7 @@ test('깨졌거나 버전이 다른 저장은 broken이다', () => {
   expect(loadMatch(memory({ 'pft:match': JSON.stringify(patched({ orbs: [orb] })) }))).not.toBe('broken')
   for (const raw of [
     '{', 'null', '3', '[]', '{"version":1}',
-    JSON.stringify({ ...good, version: 3 }),
+    JSON.stringify({ ...good, version: 4 }),
     JSON.stringify({ ...good, loot: [['없는 구체']] }),
     JSON.stringify({ ...good, players: undefined }),
     JSON.stringify({ ...good, players: good.players.slice(1) }),

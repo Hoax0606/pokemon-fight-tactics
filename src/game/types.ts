@@ -189,6 +189,37 @@ export interface Orb {
   removers: number
 }
 
+/** 시즌 패스의 임무에 쓰는, 한 판에서 한 일 */
+export interface Tally {
+  /** 연 구체. 거기서 나온 골드 더미는 넣지 않는다. */
+  orbs: number
+  goldOrbs: number
+  /** 합쳐서 만든 완성품 */
+  items: number
+  xpBuys: number
+  rerolls: number
+  /** 산 5코스트 */
+  cost5: number
+  /** 만든 2성과 3성. c4, c5 는 그 가운데 4코스트와 5코스트 */
+  star2: number
+  star3: number
+  star3c4: number
+  star3c5: number
+  /** 한 번에 가장 많았던 연승, 켜진 시너지, 보드의 포켓몬 */
+  streak: number
+  spread: number
+  board: number
+  /** 이긴 대전마다, 둘째 단계 이상이던 타입 */
+  wonWith: TypeId[][]
+  /** 싸운 포켓몬과 켜 본 타입 */
+  fought: string[]
+  types: TypeId[]
+  /** 어느 타입이든 최고 단계를 켰다. */
+  top: boolean
+  /** 체력이 1~10이 된 적이 있다. */
+  low: boolean
+}
+
 export interface Player {
   id: number
   human: boolean
@@ -213,6 +244,8 @@ export interface Player {
   history?: { round: number; foe: number | null; won: boolean }[]
   /** 싸운 상대. 마지막이 가장 최근이다. */
   met?: number[]
+  /** 이 판에서 한 일. 사람만 센다. */
+  did?: Tally
   place: number | null
   /** 탈락한 라운드와 그때의 유닛. 유닛은 풀로 돌아가므로 순위표에 보여 줄 것을 따로 남긴다. */
   last?: { round: number; units: Unit[] }
@@ -296,7 +329,7 @@ export interface Fight {
 }
 
 export interface MatchState {
-  version: 1 | 2
+  version: 1 | 2 | 3
   rng: number
   nextUid: number
   round: number

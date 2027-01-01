@@ -1,9 +1,12 @@
 import { expect, test } from 'vitest'
 import { CONFIG } from '../data/config'
 import { UNITS } from '../data/units'
+import { newTally } from '../game/tally'
+import { EVERY_WEEK, ONCE, PASS, WEEKLY } from '../data/pass'
+import { SYNERGIES } from '../data/synergies'
 import { startMatch } from '../session'
 import type { Unit } from '../game/types'
-import { type Game, KEPT, NO_CAREER, addGames, checkCareer, gameOf, givenUp, totals } from './career'
+import { type Done, type Game, KEPT, NO_CAREER, addGames, checkCareer, checkDone, gameOf, givenUp, totals } from './career'
 
 const game = (at: number, place = 1): Game => ({ at, place, team: [[UNITS[0].id, 2]] })
 
@@ -17,6 +20,14 @@ test('순위를 더하고 최근 20판만 새것부터 남긴다', () => {
 test('같은 판을 두 번 더하지 않는다', () => {
   const c = addGames(NO_CAREER, [game(1, 3)])
   expect(addGames(c, [game(1, 3), game(2, 1)]).places).toEqual([1, 0, 1, 0, 0, 0, 0, 0])
+})
+
+test('한 일은 보낼 때까지만 지니고 최근 판에는 남기지 않는다', () => {
+  const done: Done = { ...game(1), did: { ...newTally(), orbs: 3 } }
+  expect(addGames(NO_CAREER, [done]).recent).toEqual([game(1)])
+  expect(checkDone(JSON.parse(JSON.stringify([done, game(2)])))).toEqual([done, game(2)])
+  expect(checkDone([{ ...done, did: 'x' }, { at: 1 }])).toEqual([{ ...game(1), did: newTally() }])
+  expect(givenUp(startMatch(7))).not.toHaveProperty('did')
 })
 
 test('판 수, 평균 순위, 1위, 4위 안 비율을 센다', () => {
@@ -46,10 +57,12 @@ test('기권하면 그때 남은 사람 가운데 꼴찌다', () => {
   expect(givenUp({ ...s, players: s.players.map((p) => (p.id > 5 ? { ...p, place: p.id + 1 } : p)) }).place).toBe(6)
 })
 
-test('가득 찬 기록과 팀 셋이 계정 한 칸(16KB)에 들어간다', () => {
+test('가득 찬 기록과 팀 셋과 패스가 계정 한 칸(16KB)에 들어간다', () => {
   const long = [...UNITS].sort((a, b) => b.id.length - a.id.length).slice(0, CONFIG.maxLevel).map((u) => u.id)
   const career = addGames({ ...NO_CAREER, places: Array(8).fill(9999) }, Array.from({ length: KEPT }, (_, i) => ({ at: 1.8e12 + i, place: 8, team: long.map((id): [string, 3] => [id, 3]) })))
+  const counts = Object.fromEntries([EVERY_WEEK, ...WEEKLY.flat(), ...ONCE].map((m) => [m.id, 9999]))
+  const pass = { season: PASS.season, xp: 999_999, counts, units: UNITS.map((u) => u.id), types: Object.keys(SYNERGIES) }
   // 데이터베이스는 쉼표와 쌍점 뒤에 빈칸을 하나씩 넣어 잰다.
-  const text = JSON.stringify({ career, plans: { active: 2, teams: [long, long, long] } }).replace(/[,:]/g, '$& ')
+  const text = JSON.stringify({ career, plans: { active: 2, teams: [long, long, long] }, pass }).replace(/[,:]/g, '$& ')
   expect(new TextEncoder().encode(text).length).toBeLessThan(16384 - 2000)
 })

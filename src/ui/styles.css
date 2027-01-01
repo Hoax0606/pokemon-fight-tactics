@@ -667,18 +667,13 @@ kbd { font: inherit; font-size: 12px; padding: 0 5px; border: 1px solid currentC
 .pass-xp b { color: var(--accent); }
 .bar { display: block; height: 20px; padding: 4px; background: var(--edge); }
 .bar i { display: block; height: 12px; background: repeating-linear-gradient(90deg, #46f0dd 0 14px, #052320 14px 16px); box-shadow: inset 0 4px 0 #fff6; }
-.gift { position: relative; height: 48px; }
-.gift svg { filter: grayscale(1); opacity: 0.7; }
 :is(.pass-card, .page > header) .soon { padding: 4px 10px 6px; font-size: 20px; line-height: 20px; }
-/* 아직 없는 패스는 모양만 흐리게 보이고, 제목 옆에 개발 중이라고 적는다. */
-.pass-preview { opacity: 0.4; }
 
 /* 게임 선택과 패스. 내용은 1280×720 자리 그대로 화면 가운데에 둔다. */
 .page { position: absolute; inset: 0 0 28px; background: #041e1bd1; }
 .page:has(.rewards) { background: #041e1bdb; }
 .page > header { position: absolute; z-index: 1; inset: 14px 16px auto; display: flex; gap: 18px; align-items: center; }
 .page > header h1 { font-size: 36px; line-height: 44px; color: var(--accent); text-shadow: 4px 4px 0 var(--edge); }
-.page > header .claim { margin-left: auto; }
 .page > div { position: absolute; left: calc(50% - 640px); top: calc(50% - 346px); width: 1280px; height: 692px; }
 .modes { position: absolute; left: 196px; top: 148px; display: flex; gap: 24px; }
 .modes li { filter: drop-shadow(0 10px 0 #02100e99); }
@@ -723,33 +718,46 @@ kbd { font: inherit; font-size: 12px; padding: 0 5px; border: 1px solid currentC
 .title .start-match:active { translate: 0 4px; box-shadow: inset 0 6px 0 #e59d00; }
 .title .start-match:focus-visible { box-shadow: inset 0 -8px 0 #e59d00; }
 
-.title .claim { min-width: 112px; height: 48px; padding: 0 14px; font: 700 24px/24px Galmuri11, sans-serif; color: var(--on-yellow); background: var(--accent); border: 4px solid var(--edge); box-shadow: inset 0 -6px 0 #e59d00; }
 .pass-level { position: absolute; left: 40px; top: 84px; display: flex; align-items: center; gap: 18px; width: 1200px; }
 .pass-level .pass-lv { width: 76px; height: 84px; }
 .rewards { position: absolute; left: 40px; top: 200px; display: flex; gap: 12px; width: 1200px; }
-.rewards::before { content: ''; position: absolute; left: 4px; top: -21px; width: 1192px; height: 4px; background: linear-gradient(90deg, var(--accent) 526px, var(--line) 526px); }
-.rewards li { flex: 1; height: 196px; }
+.rewards::before { content: ''; position: absolute; left: 4px; top: -21px; width: var(--rail); height: 4px; background: linear-gradient(90deg, var(--accent) var(--reached), var(--line) var(--reached)); }
+.rewards li { flex: none; width: 140px; height: 196px; }
 .rewards .px2 { display: flex; flex-direction: column; align-items: center; justify-content: space-between; height: 100%; padding: 8px 4px; background: var(--row); }
+.rewards span { text-align: center; word-break: keep-all; }
 .rewards small { line-height: 44px; color: var(--pale); }
-.rewards .claim { height: 44px; }
 .rewards [data-state='locked'] span { color: #d2efe9; }
-.rewards [data-state='done'] .px2 { background: #0b3a35; }
-.rewards [data-state='done'] :is(b, span, small) { color: #9cc8bf; }
-.rewards [data-state='done'] svg { opacity: 0.45; }
-.rewards [data-state='now'] { background: var(--accent); }
-.rewards [data-state='now'] .px2 { background: #1a756a; }
+.rewards [data-state='done'] { background: var(--accent); }
+.rewards [data-state='done'] small { color: var(--accent); }
+.rewards [data-state='locked'] :is(svg, img) { opacity: 0.6; }
+.rewards img { object-fit: cover; image-rendering: pixelated; }
+.pass-turn { display: flex; align-items: center; gap: 8px; }
+.pass-turn > span { width: 92px; text-align: center; }
+.pass-turn button { width: 52px; height: 52px; color: #fff; background: #146a60; border: 4px solid var(--edge); box-shadow: inset 0 2px 0 #35b3a0; }
+.pass-turn button:hover { background: #1f8577; }
+.pass-turn button[aria-disabled='true'] { color: #5d9a90; background: var(--deep); box-shadow: none; cursor: default; }
 .missions { position: absolute; left: 40px; top: 416px; width: 1200px; }
-.missions header { height: 42px; padding: 0 22px; }
-.missions ul { padding: 0 6px 6px; }
-.missions li { display: grid; grid-template-columns: 1fr 220px 64px 112px; align-items: center; gap: 16px; height: 56px; margin-top: 6px; padding: 0 16px; background: var(--row); }
+.missions header { display: flex; align-items: center; gap: 4px; height: 42px; padding: 0 22px 0 6px; }
+.missions header button { height: 34px; padding: 0 16px; font: inherit; color: var(--on-yellow); background: none; border: 0; }
+.missions header button:focus-visible { outline: 3px solid var(--on-yellow); outline-offset: 1px; box-shadow: none; }
+.missions li small { margin-left: 12px; color: var(--pale); }
+.missions header button:hover { background: #ffe066; }
+.missions header button[aria-pressed='true'] { color: #fff; background: var(--deep); }
+.missions header small { margin-left: auto; }
+.missions ul { height: 206px; padding: 0 6px 6px; overflow-y: auto; }
+.missions ul:focus-visible { outline-offset: -4px; }
+.missions li { display: grid; grid-template-columns: 1fr 160px 96px 124px; align-items: center; gap: 16px; height: 52px; margin-top: 6px; padding: 0 16px; background: var(--row); }
+.missions li > span { word-break: keep-all; }
 .missions li > span:nth-child(n + 3) { text-align: right; }
 .missions li > span:last-child { color: var(--accent); }
 .missions li[data-done='true'] > span:last-child { color: #6df08a; }
 
 .result { position: fixed; inset: 0; display: grid; grid-template-rows: 1fr auto auto auto 1fr; justify-items: center; align-items: center; row-gap: 12px; overflow: auto; background: #041e1bb8; zoom: var(--zoom, 1); }
-.result h1 { grid-row: 2; display: flex; align-items: center; gap: 16px; width: 1000px; max-width: calc(100% - 24px); font: 700 48px/1 Galmuri11, sans-serif; color: #fffaea; text-shadow: 2px 0 #14161f, -2px 0 #14161f, 0 2px #14161f, 0 -2px #14161f, 0 4px #14161f; outline: none; }
+.result h1 { grid-area: 2 / 1; display: flex; align-items: center; gap: 16px; width: 1000px; max-width: calc(100% - 24px); font: 700 48px/1 Galmuri11, sans-serif; color: #fffaea; text-shadow: 2px 0 #14161f, -2px 0 #14161f, 0 2px #14161f, 0 -2px #14161f, 0 4px #14161f; outline: none; }
 .result h1 :is(small, em) { font: 700 24px/1 Galmuri11, sans-serif; }
 .result h1 svg { width: 42px; height: 42px; }
+.result .gain { grid-area: 2 / 1; display: grid; justify-items: end; gap: 6px; width: 1000px; max-width: calc(100% - 24px); padding-left: 430px; font-size: 20px; line-height: 24px; text-align: right; color: #fffaea; pointer-events: none; }
+.result .gain b { margin-left: 8px; color: #ffd83b; }
 .result:is([data-place='1'], [data-place='2'], [data-place='3'], [data-place='4']) h1 { color: #ffd83b; }
 .result .px { grid-row: 3; width: 1000px; max-width: calc(100% - 24px); }
 .result .record header > :first-child { text-align: center; }
@@ -966,7 +974,6 @@ kbd { font: inherit; font-size: 12px; padding: 0 5px; border: 1px solid currentC
   .lobby > nav { animation: drop-in 0.4s 0.08s var(--out) backwards; }
   .profile:hover .trainer-face, .friends li:hover .trainer-face { animation: hop 0.5s ease-out infinite; }
   .friends li:hover { background: #1c6d64; }
-  .pass-card:hover .gift { animation: wiggle 0.5s ease-in-out infinite; }
   .page { animation: appear 0.18s ease-out; }
   .page > header { animation: drop-in 0.25s var(--out) backwards; }
   .modes li, .room > ul > li, .room > nav { animation: lift 0.3s var(--out) backwards; }

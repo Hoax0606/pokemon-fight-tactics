@@ -1,11 +1,16 @@
 import { UNITS, unitDef } from '../data/units'
-import type { MatchState, Star, Unit } from '../game/types'
+import { checkTally } from '../game/tally'
+import type { MatchState, Star, Tally, Unit } from '../game/types'
 
 /** 끝낸 판 하나. at 은 끝난 시각(ms)이고 판을 구별하는 번호로도 쓴다. */
 export interface Game {
   at: number
   place: number
   team: [defId: string, star: Star][]
+}
+/** 방금 끝났거나 아직 계정에 보내지 못한 판. did 가 없으면 기권한 판이다. */
+export interface Done extends Game {
+  did?: Tally
 }
 /** 전적. places 는 1위부터 8위까지 몇 번인지다. */
 export interface Career {
@@ -20,9 +25,12 @@ export const NO_CAREER: Career = { places: Array<number>(8).fill(0), recent: [] 
 export function addGames(c: Career, games: Game[]): Career {
   const fresh = games.filter((g) => !c.recent.some((old) => old.at === g.at))
   if (!fresh.length) return c
+  const late = (a: Game, b: Game) => b.at - a.at
+  const added = fresh.map(({ at, place, team }) => ({ at, place, team })).sort(late)
   return {
     places: c.places.map((n, i) => n + fresh.filter((g) => g.place === i + 1).length),
-    recent: [...fresh, ...c.recent].sort((a, b) => b.at - a.at).slice(0, KEPT),
+    // 방금 더한 판이 목록의 판보다 오래됐어도 남긴다. 답을 못 받고 다시 보낼 때 이미 더한 판인지 여기서 본다.
+    recent: [...added, ...c.recent].slice(0, KEPT).sort(late),
   }
 }
 
@@ -57,6 +65,9 @@ export function checkGames(raw: unknown): Game[] {
       : [],
   )
 }
+
+export const checkDone = (raw: unknown): Done[] =>
+  (Array.isArray(raw) ? raw : []).flatMap((r: Partial<Done> | null) => checkGames([r]).map((g) => (r!.did === undefined ? g : { ...g, did: checkTally(r!.did) })))
 
 export function checkCareer(raw: unknown): Career {
   const c = raw as Partial<Career> | null | undefined

@@ -92,6 +92,8 @@ test('판이 끝나면 순위와 마지막 팀을 남긴다', () => {
   expect(me.units).toEqual([])
   expect(s.ended!.place).toBe(me.place)
   expect(s.ended!.team.length).toBeGreaterThan(0)
+  expect(s.ended!.did).toBe(me.did)
+  expect(s.ended!.did!.fought.length).toBeGreaterThan(0)
 })
 
 test('탈락하면 그때 전적에 한 번 남고, 판은 이어진다', () => {

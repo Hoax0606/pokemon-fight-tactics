@@ -2,6 +2,7 @@ import { CONFIG } from '../data/config'
 import { type TrainerId, checkTrainer } from '../data/trainers'
 import { UNITS, unitDef } from '../data/units'
 import { reviveFight } from '../game/match'
+import { checkTally } from '../game/tally'
 import type { Fight, MatchState } from '../game/types'
 import { type Keys, loadKeys } from '../ui/keys'
 
@@ -18,8 +19,8 @@ type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
 const MATCH = 'pft:match'
 const SETTINGS = 'pft:settings'
-/** 1 은 준비 단계만 저장하던 형식이다. 그대로 읽을 수 있다. */
-const VERSIONS = [1, 2]
+/** 1 은 준비 단계만 저장하던 형식, 2 는 한 일을 세지 않던 형식이다. 그대로 읽을 수 있다. */
+const VERSIONS = [1, 2, 3]
 
 /** localStorage는 접근만 해도 예외가 날 수 있어 모든 사용을 이 함수로 감싼다. */
 function guard<T>(fallback: T, use: () => T): T {
@@ -78,8 +79,9 @@ export function loadMatch(store?: Store): MatchState | 'none' | 'broken' {
   const raw = guard(null, () => (store ?? localStorage).getItem(MATCH))
   if (raw === null) return 'none'
   return guard<MatchState | 'broken'>('broken', () => {
-    const s = JSON.parse(raw) as MatchState
-    if (!isMatch(s)) return 'broken'
+    const saved = JSON.parse(raw) as MatchState
+    if (!isMatch(saved)) return 'broken'
+    const s: MatchState = { ...saved, version: 3, players: saved.players.map((p) => (p.human ? { ...p, did: checkTally(p.did) } : p)) }
     if (s.phase === 'prep') return s
     return {
       ...s,

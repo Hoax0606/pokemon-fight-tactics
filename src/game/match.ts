@@ -7,6 +7,7 @@ import { combine, equip } from './items'
 import { drawOrbs, fillOrbs, landOrbs, noRoom, openOrb, pickUp, settled } from './orbs'
 import { Rng } from './rng'
 import { type Pool, newPool, rollShop } from './shop'
+import { afterCommand, afterFight, afterMerge, newTally } from './tally'
 import type { Command, Fight, Gift, MatchState, Outcome, Player, Side, Unit, VitaminId } from './types'
 import { addUnit, buyCount, copies, freeSpot, maxed, mergeAll, moveUnit, samePos, sellPrice } from './units'
 
@@ -25,19 +26,21 @@ export function createMatch(seed: number, aiNames: string[]): MatchState {
       id, human: ai === null, ai, hp: CONFIG.startHp, gold: income(1, 0, 0), level: 1, xp: 0, streak: 0,
       units: [{ uid: id + 1, defId: first, star: 1, items: [], pos: { zone: 'bench', slot: 0 } }],
       items: [], shop: rolled.shop, locked: false, met: [], place: null,
+      ...(ai === null && { did: newTally() }),
     }
   })
-  return { version: 2, rng: rng.seed, nextUid: names.length + 1, round: 1, phase: 'prep', players, pool, fights: [] }
+  return { version: 3, rng: rng.seed, nextUid: names.length + 1, round: 1, phase: 'prep', players, pool, fights: [] }
 }
 
 /** 플레이어의 명령을 처리한다. 입력 상태는 바꾸지 않는다. */
 export function apply(state: MatchState, playerId: number, cmd: Command): Outcome {
   const me = state.players[playerId]
   if (state.phase === 'over' || !me || me.place !== null) return reject('이미 끝난 판입니다')
-  const done = (patch: Partial<Player>, rest: Partial<MatchState> = {}): Outcome => ({
-    ok: true,
-    state: { ...state, ...rest, players: state.players.map((p) => (p === me ? { ...p, ...patch } : p)) },
-  })
+  const done = (patch: Partial<Player>, rest: Partial<MatchState> = {}): Outcome => {
+    const next = { ...me, ...patch }
+    if (me.did) next.did = afterCommand(me.did, me, next, cmd)
+    return { ok: true, state: { ...state, ...rest, players: state.players.map((p) => (p === me ? next : p)) } }
+  }
   const fighting = state.phase === 'battle'
   const LOCKED = '전투 중에는 보드를 바꿀 수 없습니다'
 
@@ -302,6 +305,7 @@ function settle(before: MatchState): MatchState {
         p.streak = nextStreak(p.streak, won)
         if (foe !== null) p.met = [...(p.met ?? []), foe]
       } else beaten.set(id, wildTeam(state.round).length - result.survivors.b)
+      if (p.did) p.did = afterFight(p.did, fight.teams[side], p, won, pvp)
     }
   }
 
@@ -370,6 +374,7 @@ function nextRound(state: MatchState): MatchState {
     const items = [...p.items, ...spareItems, ...(p.offer?.slice(0, 1) ?? [])]
     const next: Player = { ...p, level, xp, units, items, shop, locked: false, gold: p.gold + income(round, p.gold, p.streak) }
     delete next.offer
+    if (p.did) next.did = afterMerge(p.did, p, { units, items: [...p.items, ...spareItems] })
     if (roundKind(round) === 'item') {
       next.offer = offerItems(rng)
       next.removers = (p.removers ?? 0) + 1

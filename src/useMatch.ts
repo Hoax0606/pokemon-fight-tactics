@@ -2,7 +2,7 @@ import { useEffect, useReducer, useState } from 'react'
 import { roundKind } from './data/config'
 import { apply, payWins } from './game/match'
 import type { Command, MatchState } from './game/types'
-import { type Game, gameOf } from './save/career'
+import { type Done, gameOf } from './save/career'
 import { clearMatch, saveMatch } from './save/save'
 import { proceed, startMatch } from './session'
 
@@ -14,7 +14,7 @@ export interface MatchView {
   /** 방금 끝난 라운드의 결과 */
   notice: string | null
   /** 내가 방금 우승하거나 탈락한 판 */
-  ended?: Omit<Game, 'at'>
+  ended?: Omit<Done, 'at'>
 }
 export type Action =
   | { t: 'new'; seed: number }
@@ -66,7 +66,7 @@ export function matchReducer(s: MatchView, a: Action): MatchView {
   const next = proceed(paid)
   const view = show(next, summarize(paid, next))
   // 탈락하면 유닛이 풀로 돌아가므로 마지막 팀은 끝나기 전 상태에서 본다.
-  return paid.players[HUMAN].place === null && next.players[HUMAN].place !== null ? { ...view, ended: gameOf(paid.players[HUMAN].units, next.players[HUMAN].place!) } : view
+  return paid.players[HUMAN].place === null && next.players[HUMAN].place !== null ? { ...view, ended: { ...gameOf(paid.players[HUMAN].units, next.players[HUMAN].place!), did: next.players[HUMAN].did } } : view
 }
 
 export function useMatch() {

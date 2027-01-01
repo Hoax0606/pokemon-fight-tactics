@@ -15,6 +15,7 @@ import type { Player, Fight, Command, ItemId, MatchState, Orb, Side, Star, TypeI
 import { account, useAccount } from './account/useAccount'
 import type { AccountView } from './account/account'
 import { givenUp } from './save/career'
+import type { Gain } from './save/pass'
 import { type Plans, type Settings, clearMatch, loadClock, loadMatch, loadPlans, loadSettings, saveClock, savePlans, saveSettings } from './save/save'
 import { Kbd, KeysContext } from './ui/Kbd'
 import { actionOf } from './ui/keys'
@@ -104,8 +105,10 @@ export function App() {
     enter()
   }
   const { ended } = view
+  /** 이번 판으로 패스에서 얻은 것 */
+  const [gain, setGain] = useState<Gain | null>(null)
   useEffect(() => {
-    if (ended) account.finish(ended)
+    if (ended) setGain(account.finish(ended))
   }, [ended])
   /** 로비로 나갔다. 아니면 메인 화면이다. */
   const [inRoom, setInRoom] = useState(false)
@@ -124,6 +127,7 @@ export function App() {
   }
   const start = () => {
     setRejoined(false)
+    setGain(null)
     dispatch({ t: 'new', seed: newSeed() })
   }
 
@@ -141,7 +145,7 @@ export function App() {
     screen = (
       <>
         <Backdrop quality={settings.quality} units={lastTeam(match.players.find((p) => p.human)!)} />
-        <ResultScreen players={match.players} trainer={settings.trainer} onAgain={() => quit(true)} onHome={() => quit()} />
+        <ResultScreen players={match.players} trainer={settings.trainer} gain={gain} onAgain={() => quit(true)} onHome={() => quit()} />
       </>
     )
   else

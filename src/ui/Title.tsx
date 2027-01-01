@@ -89,7 +89,7 @@ export function Title({ user, trainer, onTrainer, message, inRoom, plans, plan, 
           </Page>
         ) : page === 'pass' ? (
           <Page {...passHead} onBack={back} autoFocus>
-            <Pass />
+            <Pass pass={user.pass} />
           </Page>
         ) : (
           <div className="lobby">
@@ -130,7 +130,7 @@ export function Title({ user, trainer, onTrainer, message, inRoom, plans, plan, 
             </nav>
             <Profile user={user} trainer={trainerOf(0, trainer)} />
             <Friends />
-            <PassCard onOpen={() => go('pass')} autoFocus={last === 'pass'} />
+            <PassCard pass={user.pass} onOpen={() => go('pass')} autoFocus={last === 'pass'} />
             {notice && <p role="status">{notice}</p>}
           </div>
         )}

@@ -151,6 +151,8 @@ await step('탈락하고 관전하다가 순위표까지', async () => {
   await p.locator('.knocked').waitFor({ timeout: 240000 }); ok('관전하던 판이 끝나면 등수와 나가기만 뜸', !(await p.locator('.result').count()) && (await p.locator('.knocked button').allInnerTexts()).join() === '나가기')
   await p.locator('.knocked button').click(); await p.locator('.result').waitFor(); await p.waitForTimeout(600); await shot(p, 'fb-final')
   const places = await p.locator('.result .place').allInnerTexts(); ok('끝까지 보면 1위부터 8위까지 순위표', places.join('') === '12345678' && (await p.locator('.result nav button').count()) === 2)
+  const gained = await p.locator('.gain').innerText(); const spot = await p.evaluate(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(), g = r('.gain'), t = r('.result .px'); return g.right <= innerWidth && g.bottom <= t.top + 1 && Math.abs(t.left + t.right - innerWidth) <= 2 }); ok('경험치가 화면 안에, 순위표는 가운데에', spot); ok(`순위표에 이번 판의 경험치 ${gained.replaceAll('\n', ' ')}`, /\+[\d,]+ XP/.test(gained))
+  const counted = await p.evaluate(() => JSON.parse(localStorage.getItem('pft:pass'))); ok('이번 판이 패스에 한 번 남음', counted.counts.games >= 1 && counted.xp >= 100 && counted.units.length > 0)
   await p.locator('.result .again').click(); await p.locator('.room').waitFor(); ok('한 판 더는 로비로', true); await shot(p, 'fb-room')
   await p.locator('.room .shut').click(); await p.locator('.lobby').waitFor(); await p.locator('.profile').click(); ok('전적에는 한 번만 남음', (await p.locator('.record ol > li').count()) === 1); await p.keyboard.press('Escape')
 })

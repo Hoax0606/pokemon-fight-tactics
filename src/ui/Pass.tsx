@@ -1,22 +1,25 @@
+import { useState } from 'react'
+import heartScale from '../assets/heart-scale.png'
+import mimikyu from '../assets/shiny-mimikyu.png'
+import { PASS, type Reward, rewardAt } from '../data/pass'
+import { type Gain, type Pass as Saved, daysLeft, levelOf, onceRows, passXp, weeklyRows } from '../save/pass'
 import { LobbyIcon, type LobbyIconName } from './LobbyIcon'
 
-// shortcut: 규칙이 정해지지 않아 모두 예시 값이고 개발 중으로 덮어 둔다. 규칙이 생기면 저장된 값으로 바꾸고 연다.
-const PASS = { season: '시즌 1 패스', level: 7, xp: 1200, need: 2000, newMissions: 4 }
-const REWARDS: { level: number; icon: LobbyIconName; name: string }[] = [
-  { level: 4, icon: 'coin', name: '코인 100' },
-  { level: 5, icon: 'emote', name: '감정 표현' },
-  { level: 6, icon: 'shard', name: '조각 50' },
-  { level: 7, icon: 'chest', name: '상자' },
-  { level: 8, icon: 'shard', name: '조각 50' },
-  { level: 9, icon: 'coin', name: '코인 100' },
-  { level: 10, icon: 'deco', name: '전장 꾸미기' },
-  { level: 11, icon: 'badge', name: '칭호' },
-]
-const MISSIONS = [
-  { text: 'AI 대전 3판 하기', done: 3, goal: 3, xp: 400 },
-  { text: '3성 유닛 2번 만들기', done: 1, goal: 2, xp: 400 },
-  { text: '시너지 6단계 1번 켜기', done: 0, goal: 1, xp: 600 },
-]
+const SEASON = `시즌 ${PASS.season} 패스`
+/** 한 쪽에 보이는 보상 */
+const SHOWN = 8
+// shortcut: 보상은 보여 주기만 한다. 패스 상점을 만들어 하트비늘을 쓸 곳이 생기면 받기를 넣는다.
+const REWARDS: Record<Reward, { icon: LobbyIconName; name: string } | { img: string; width: number; height: number; name: string }> = {
+  scale: { img: heartScale, width: 64, height: 64, name: `하트비늘 ${PASS.scales}` },
+  face: { icon: 'face', name: '프로필 얼굴' },
+  title: { icon: 'badge', name: '칭호' },
+  statue: { icon: 'statue', name: '이자 조각상' },
+  shiny: { icon: 'shiny', name: '이로치' },
+  trainer: { icon: 'trainer', name: '시즌 트레이너' },
+  map: { icon: 'map', name: '시즌 맵' },
+  last: { img: mimikyu, width: 80, height: 56, name: '따라큐 이로치' },
+}
+const num = (n: number) => n.toLocaleString('ko-KR')
 
 function Bar({ value, max, label }: { value: number; max: number; label: string }) {
   return (
@@ -26,90 +29,143 @@ function Bar({ value, max, label }: { value: number; max: number; label: string 
   )
 }
 
-const Level = () => (
+const Level = ({ level }: { level: number }) => (
   <span className="pass-lv">
     <span>
       <small>Lv</small>
-      {PASS.level}
+      {level}
     </span>
   </span>
 )
 
+/** 마지막 단계 뒤로는 보너스까지 남은 경험치다. */
+const leftText = ({ level, into }: ReturnType<typeof levelOf>) => `${level < PASS.levels ? '다음 레벨' : '보너스'}까지 ${num(PASS.levelXp - into)} XP`
+
 /** 로비 왼쪽 아래의 패스 카드 */
-export function PassCard({ onOpen, autoFocus }: { onOpen: () => void; autoFocus: boolean }) {
+export function PassCard({ pass, onOpen, autoFocus }: { pass: Saved; onOpen: () => void; autoFocus: boolean }) {
+  const now = levelOf(passXp(pass))
   return (
-    <button className="pass-card" onClick={onOpen} autoFocus={autoFocus} aria-label={`${PASS.season} (개발 중) 열기`}>
+    <button className="pass-card" onClick={onOpen} autoFocus={autoFocus} aria-label={`${SEASON}, 레벨 ${now.level}, ${leftText(now)}`}>
       <span className="px">
         <span className="px2">
-          <span className="gift">
-            <LobbyIcon name="chest" width={48} />
-          </span>
+          <Level level={now.level} />
           <span className="pass-xp">
-            <b>{PASS.season}</b>
+            <span>
+              <b>{SEASON}</b>
+            </span>
+            <span>{leftText(now)}</span>
+            <Bar value={now.into} max={PASS.levelXp} label="경험치" />
           </span>
-          <span className="soon">개발 중</span>
         </span>
       </span>
     </button>
   )
 }
 
-/** 패스 화면의 내용. 뒤로 단추와 바탕은 Title 의 Page 가 그린다. */
-export const passHead = { title: PASS.season, action: <span className="soon">개발 중</span> }
+/** 패스 화면의 머리. 뒤로 단추와 바탕은 Title 의 Page 가 그린다. */
+export const passHead = { title: SEASON, action: <span className="soon">보상 받기는 상점과 함께 열립니다</span> }
 
-export function Pass() {
+export function Pass({ pass }: { pass: Saved }) {
+  const now = levelOf(passXp(pass))
+  const [page, setPage] = useState(Math.floor(Math.max(0, Math.min(now.level, PASS.levels) - 1) / SHOWN))
+  const [once, setOnce] = useState(false)
+  const [opened] = useState(() => Date.now())
+  const first = page * SHOWN + 1
+  const last = Math.min(PASS.levels, first + SHOWN - 1)
+  const rows = once ? onceRows(pass) : weeklyRows(pass, opened)
+  const turn = (by: number) => setPage((p) => Math.max(0, Math.min(Math.ceil(PASS.levels / SHOWN) - 1, p + by)))
+  // 보상 한 칸은 사이까지 152px 이고, 선은 칸의 가운데까지 찬다.
+  const rail = (last - first + 1) * 152 - 24
+  const reached = now.level < first ? 0 : now.level >= last ? rail : (now.level - first) * 152 + 70
   return (
     <>
-      <div className="pass-preview" inert>
-        <div className="pass-level">
-          <Level />
-          <span className="pass-xp">
-            <span>다음 레벨까지 {PASS.need - PASS.xp} XP</span>
-            <Bar value={PASS.xp} max={PASS.need} label="경험치" />
+      <div className="pass-level">
+        <Level level={now.level} />
+        <span className="pass-xp">
+          <span>
+            {leftText(now)}
+            {now.extra > 0 && <b>보너스 {now.extra}번 달성</b>}
           </span>
-        </div>
-        <ol className="rewards">
-          {REWARDS.map((r) => {
-            const state = r.level < PASS.level ? 'done' : r.level === PASS.level ? 'now' : 'locked'
-            return (
-              <li key={r.level} className="px" data-state={state}>
-                <div className="px2">
-                  <b>Lv.{r.level}</b>
-                  <LobbyIcon name={r.icon} width={64} />
-                  <span>{r.name}</span>
-                  {state === 'now' ? (
-                    <button className="claim" disabled>
-                      받기
-                    </button>
-                  ) : (
-                    <small>{state === 'done' ? '받음' : '잠김'}</small>
-                  )}
-                </div>
-              </li>
-            )
-          })}
-        </ol>
-        <section className="missions px" aria-labelledby="missions-title">
-          <div className="px2">
-            <header>
-              <h2 id="missions-title">주간 임무</h2>
-              <small>{PASS.newMissions}일 뒤 새 임무</small>
-            </header>
-            <ul>
-              {MISSIONS.map((m) => (
-                <li key={m.text} data-done={m.done >= m.goal}>
-                  <span>{m.text}</span>
-                  <Bar value={m.done} max={m.goal} label={m.text} />
-                  <span>
-                    {m.done} / {m.goal}
-                  </span>
-                  <span>{m.done >= m.goal ? '완료' : `+${m.xp} XP`}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
+          <Bar value={now.into} max={PASS.levelXp} label="경험치" />
+        </span>
+        <span className="pass-turn">
+          {/* 끝에서 disabled 로 바꾸면 초점이 사라지므로 aria-disabled 로 둔다. */}
+          <button onClick={() => turn(-1)} aria-disabled={page === 0} aria-label="이전 보상">
+            ◀
+          </button>
+          <span aria-live="polite">
+            <span className="unseen">레벨 </span>
+            {first}~{last}
+          </span>
+          <button onClick={() => turn(1)} aria-disabled={last === PASS.levels} aria-label="다음 보상">
+            ▶
+          </button>
+        </span>
       </div>
+      <ol className="rewards" start={first} style={{ '--rail': `${rail}px`, '--reached': `${reached}px` } as React.CSSProperties}>
+        {Array.from({ length: last - first + 1 }, (_, i) => first + i).map((level) => {
+          const reward = REWARDS[rewardAt(level)]
+          const got = level <= now.level
+          return (
+            <li key={level} className="px" data-state={got ? 'done' : 'locked'}>
+              <div className="px2">
+                <b>Lv.{level}</b>
+                {'icon' in reward ? <LobbyIcon name={reward.icon} width={64} /> : <img src={reward.img} alt="" width={reward.width} height={reward.height} />}
+                <span>{reward.name}</span>
+                <small>{got ? '달성' : '잠김'}</small>
+              </div>
+            </li>
+          )
+        })}
+      </ol>
+      <section className="missions px" aria-label="임무">
+        <div className="px2">
+          <header>
+            <button aria-pressed={!once} onClick={() => setOnce(false)}>
+              주간 임무
+            </button>
+            <button aria-pressed={once} onClick={() => setOnce(true)}>
+              한 번 임무
+            </button>
+            <small>{once ? '시즌에 한 번씩' : `${daysLeft(opened)}일 뒤 새 임무`}</small>
+          </header>
+          <ul key={String(once)} tabIndex={0} aria-label={once ? '한 번 임무' : '주간 임무'}>
+            {[...rows.filter((r) => r.left), ...rows.filter((r) => !r.left)].map((r) => (
+              <li key={r.id} data-done={!r.left}>
+                <span>
+                  {r.text}
+                  {r.left > 1 && <small>{r.left}번 남음</small>}
+                </span>
+                <span aria-hidden="true">
+                  <Bar value={r.done} max={r.goal} label={r.text} />
+                </span>
+                <span>
+                  {r.done} / {r.goal}
+                </span>
+                <span>{r.left ? `+${num(r.xp)} XP` : '완료'}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
     </>
+  )
+}
+
+/** 순위표에 보이는, 이번 판으로 얻은 경험치 */
+export function PassGain({ gain: { xp, missions, from, to } }: { gain: Gain }) {
+  return (
+    <p className="gain">
+      <span>
+        {SEASON} <b>+{num(xp)} XP</b>
+        {to > from && <b>Lv.{to} 달성</b>}
+      </span>
+      {missions.length > 0 && (
+        <span>
+          임무 완료: {missions.slice(0, 2).join(' · ')}
+          {missions.length > 2 && ` 외 ${missions.length - 2}개`}
+        </span>
+      )}
+    </p>
   )
 }

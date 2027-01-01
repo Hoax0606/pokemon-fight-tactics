@@ -6,8 +6,10 @@ import { type TrainerId, trainerOf } from '../data/trainers'
 import { unitDef } from '../data/units'
 import type { Player } from '../game/types'
 import { boardOf } from '../save/career'
+import type { Gain } from '../save/pass'
 import { Portrait, Stars } from './bits'
 import { LobbyIcon } from './LobbyIcon'
+import { PassGain } from './Pass'
 import { PixelIcon } from './PixelIcon'
 import { nameOf, ranked } from './Players'
 import { Portrait as Trainer } from './Profile'
@@ -52,7 +54,7 @@ function Row({ p, place, trainer }: { p: Player; place: number; trainer: Trainer
 }
 
 /** 승리나 탈락을 확인하고 판에서 나온 화면. 아직 싸우는 사람은 등수가 없다. */
-export function ResultScreen({ players, trainer, onAgain, onHome }: { players: Player[]; trainer: TrainerId | null; onAgain: () => void; onHome: () => void }) {
+export function ResultScreen({ players, trainer, gain, onAgain, onHome }: { players: Player[]; trainer: TrainerId | null; gain: Gain | null; onAgain: () => void; onHome: () => void }) {
   const me = players.find((p) => p.human)!
   const title = useRef<HTMLHeadingElement>(null)
   useEffect(() => title.current?.focus(), [])
@@ -68,6 +70,7 @@ export function ResultScreen({ players, trainer, onAgain, onHome }: { players: P
         </span>
         <em>{`AI 대전${mine === 1 ? ' · 우승!' : end ? ` · ${end.stage}-${end.step} 탈락` : ''}`}</em>
       </h1>
+      {gain && <PassGain gain={gain} />}
       <section className="px" aria-label="순위표">
         <div className="px2 record">
           <header aria-hidden="true">

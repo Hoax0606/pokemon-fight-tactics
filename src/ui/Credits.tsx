@@ -29,6 +29,7 @@ export function CreditsText() {
         </a>
         입니다. CHUNSOFT라고 적힌 것은 원작 게임의 그림이며, 위 조건으로 허락받은 것이 아닙니다.
         이자 받침대의 나옹 조각상도 CHUNSOFT 그림의 색을 금빛으로 바꾼 것입니다.
+        시즌 패스의 따라큐 이로치 초상화는 Emmuffin이 그렸습니다(PMDCollab 2).
       </p>
       <p>
         타입 아이콘은{' '}

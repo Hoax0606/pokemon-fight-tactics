@@ -1,11 +1,15 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { DEFAULT_KEYS } from '../ui/keys'
+import { PASS } from '../data/pass'
+import { newTally } from '../game/tally'
+import type { Tally } from '../game/types'
 import { type Game, NO_CAREER } from '../save/career'
+import { NO_PASS, addPass, passXp } from '../save/pass'
 import { type Api, type Data, SESSION, type Saved, cleanId, cleanNickname, createAccount } from './account'
 
 const saved = (reroll: string, team: string[] = []): Saved => ({ keys: { ...DEFAULT_KEYS, reroll }, plans: { active: 0, teams: [team, [], []] }, trainer: 'girl' })
 /** 서버에 보내는 것. 판을 하지 않았으면 전적은 비어 있다. */
-const sent = (reroll: string, games: Game[] = []): Data => ({ ...saved(reroll), career: games.length ? expect.objectContaining({ recent: games }) : NO_CAREER })
+const sent = (reroll: string, games: Game[] = []): Data => ({ ...saved(reroll), career: games.length ? expect.objectContaining({ recent: games }) : NO_CAREER, pass: NO_PASS })
 const flush = () => vi.advanceTimersByTimeAsync(0)
 
 /** 서버와 브라우저를 흉내 낸다. */
@@ -67,7 +71,7 @@ test('처음 로그인하면 닉네임을 묻고 브라우저의 설정을 옮�
   await flush()
   expect(t.view().state).toBe('new')
   await t.account.create('새벽산책')
-  expect(t.server.row).toEqual({ nickname: '새벽산책', data: { ...saved('KeyZ'), trainer: null, career: NO_CAREER } })
+  expect(t.server.row).toEqual({ nickname: '새벽산책', data: { ...saved('KeyZ'), trainer: null, career: NO_CAREER, pass: NO_PASS } })
   // 손님으로 고른 트레이너는 물려받지 않고 가입할 때 새로 고른다.
   expect(t.browser.now.trainer).toBeNull()
   expect(t.view()).toMatchObject({ state: 'in', nickname: '새벽산책', error: null })
@@ -716,4 +720,176 @@ test('다른 탭에서 마친 판이 못 보낸 단축키의 표시를 지우지
   await vi.advanceTimersByTimeAsync(2000)
   expect((t.server.row!.data as Data).keys.reroll).toBe('KeyB')
   expect(t.cached().unsent).toBe(false)
+})
+
+/** 기권하지 않고 마친 판 */
+const played = (place: number, did: Partial<Tally> = {}) => ({ ...end(place), did: { ...newTally(), ...did } })
+const inSeason = () => vi.setSystemTime(PASS.opened + 1000)
+const passOn = (t: ReturnType<typeof setup>) => (t.server.row!.data as Data).pass
+
+test('마친 판의 경험치가 계정에 더해지고, 다른 컴퓨터에서 얻은 것을 덮지 않는다', async () => {
+  inSeason()
+  const t = setup({ row: row() })
+  await t.account.start()
+  expect(t.view().pass).toEqual(NO_PASS)
+  const there = { at: Date.now() - 500, place: 1, team: [] }
+  t.server.row = { nickname: '밤톨이', data: { ...withGames(there).data, pass: addPass(NO_PASS, [{ ...there, did: newTally() }]) } }
+  expect(t.account.finish(played(8, { orbs: 2 }))).toEqual({ xp: 100, missions: [], from: 0, to: 0 })
+  expect(t.view().pass.xp).toBe(100)
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(passOn(t)).toMatchObject({ xp: 400, counts: { games: 2, orbs: 2 } })
+  expect(t.view().pass).toEqual(passOn(t))
+  expect((t.server.row!.data as Data).career.recent.every((g) => !('did' in g))).toBe(true)
+})
+
+test('기권한 판은 전적에만 남는다', async () => {
+  inSeason()
+  const t = setup({ row: row() })
+  await t.account.start()
+  expect(t.account.finish(end(8))).toBeNull()
+  await vi.advanceTimersByTimeAsync(1000)
+  expect((t.server.row!.data as Data).career.places).toEqual(counts(8))
+  expect(passOn(t)).toEqual(NO_PASS)
+})
+
+test('끊긴 동안 얻은 경험치는 다시 켜도 보이고, 답을 못 받고 다시 보내도 한 번만 더해진다', async () => {
+  inSeason()
+  const t = setup({ row: row(), cache: { ...mine, unsent: false } })
+  t.server.down = true
+  await t.account.start()
+  t.account.finish(played(1, { fought: ['palkia'] }))
+  const once = t.view().pass
+  expect(once).toMatchObject({ xp: 300, units: ['palkia'] })
+  const again = setup({ row: row(), cache: t.cached() })
+  expect(again.view().pass).toEqual(once)
+  const save = again.api.save
+  let lost = true
+  again.api.save = async (u, d) => { const r = await save(u, d); if (lost) { lost = false; throw new Error('lost') } return r }
+  await again.account.start()
+  await flush()
+  expect(again.view()).toMatchObject({ unsent: true, pass: once })
+  // 서버에는 이미 들어갔다. 다시 켜서 읽어도 두 번 더해 보이지 않는다.
+  const third = again.tab(true)
+  await third.start()
+  expect(third.view().pass).toEqual(once)
+  await flush()
+  expect(third.view()).toMatchObject({ unsent: false, pass: once })
+  expect(passOn(again)).toEqual(once)
+})
+
+test('손님의 경험치는 두 탭에서 해도 모두 남고, 가입하면 계정으로 옮긴다', async () => {
+  inSeason()
+  const t = setup({ uid: null, session: false })
+  const other = t.tab(false)
+  other.finish(played(2))
+  vi.advanceTimersByTime(1)
+  expect(t.account.finish(played(1))!.xp).toBe(300)
+  // 4위 안에 드는 임무는 둘째 주에 열린다.
+  expect(t.view().pass).toMatchObject({ xp: 570, counts: { games: 2, firsts: 1 } })
+  expect(t.view().pass.counts).not.toHaveProperty('top4')
+  const again = setup()
+  for (const k of ['pft:career', 'pft:pass']) again.items.set(k, t.items.get(k)!)
+  await again.account.start()
+  expect(again.view()).toMatchObject({ state: 'new', pass: { xp: 570 } })
+  await again.account.create('새벽산책')
+  expect(passOn(again)).toEqual(t.view().pass)
+  expect(again.view().pass).toEqual(t.view().pass)
+  expect(again.items.has('pft:pass')).toBe(false)
+})
+
+test('이미 있는 계정으로 로그인하면 손님의 경험치가 섞이지 않고, 나가면 손님의 것이 보인다', async () => {
+  inSeason()
+  const guest = setup({ uid: null, session: false })
+  guest.account.finish(played(3))
+  const t = setup({ row: row() })
+  for (const k of ['pft:career', 'pft:pass']) t.items.set(k, guest.items.get(k)!)
+  await t.account.start()
+  expect(t.view().pass).toEqual(NO_PASS)
+  t.account.finish(played(1))
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(passOn(t).xp).toBe(300)
+  await t.account.signOut()
+  expect(t.view().pass.xp).toBe(240)
+})
+
+test('가입한 답을 받지 못했어도 옮긴 경험치를 남겨 두지 않는다', async () => {
+  inSeason()
+  const guest = setup({ uid: null, session: false })
+  guest.account.finish(played(3))
+  const t = setup()
+  for (const k of ['pft:career', 'pft:pass']) t.items.set(k, guest.items.get(k)!)
+  await t.account.start()
+  const create = t.api.create
+  t.api.create = async (...a) => { await create(...a); throw new Error('lost') }
+  await t.account.create('새벽산책')
+  t.api.create = create
+  await t.account.create('새벽산책')
+  await flush()
+  expect(t.view()).toMatchObject({ state: 'in', pass: { xp: 240 } })
+  expect(t.items.has('pft:pass')).toBe(false)
+})
+
+test('끊긴 동안 많이 한 판의 경험치도 한 번씩만 더해진다', async () => {
+  inSeason()
+  const t = setup({ row: row() })
+  await t.account.start()
+  t.server.down = true
+  for (let i = 0; i < 25; i++) {
+    t.account.finish(played(8))
+    vi.advanceTimersByTime(1)
+  }
+  t.server.down = false
+  t.account.online()
+  await vi.advanceTimersByTimeAsync(3000)
+  t.account.changed()
+  await vi.advanceTimersByTimeAsync(3000)
+  expect(passOn(t).xp).toBe(2500)
+  expect(passXp(t.view().pass)).toBe(4500)
+})
+
+test('지난주에 끊긴 채 한 판을 다른 컴퓨터보다 늦게 보내도 임무에 센다', async () => {
+  inSeason()
+  const t = setup({ row: row() })
+  await t.account.start()
+  t.server.down = true
+  for (let i = 0; i < 4; i++) {
+    t.account.finish(played(8))
+    vi.advanceTimersByTime(1)
+  }
+  vi.setSystemTime(PASS.opened + 8 * 86_400_000)
+  const there = Array.from({ length: 4 }, (_, i) => ({ at: Date.now() - 9 + i, place: 8, team: [] }))
+  t.server.row = { nickname: '밤톨이', data: { ...withGames(...there).data, pass: addPass(NO_PASS, there.map((g) => ({ ...g, did: newTally() }))) } }
+  t.server.down = false
+  t.account.online()
+  await vi.advanceTimersByTimeAsync(3000)
+  expect(passOn(t)).toMatchObject({ xp: 800, counts: { games: 8 } })
+})
+
+test('다른 탭에서 끝낸 판의 경험치를 이번 판의 것으로 보이지 않는다', async () => {
+  inSeason()
+  const t = setup({ row: row(), cache: { ...mine, unsent: false } })
+  const other = t.tab(true)
+  await t.account.start()
+  await other.start()
+  t.server.down = true
+  other.finish(played(1))
+  vi.advanceTimersByTime(1)
+  expect(t.account.finish(played(8))!.xp).toBe(100)
+  expect(t.view().pass.xp).toBe(400)
+})
+
+test('시계가 늦은 컴퓨터에서 답을 못 받고 다시 보내도 한 번만 더해진다', async () => {
+  inSeason()
+  const old = Array.from({ length: 20 }, (_, i) => ({ at: PASS.opened + 5 * 86_400_000 + i, place: 8, team: [] }))
+  const t = setup({ row: { nickname: '밤톨이', data: withGames(...old).data } })
+  await t.account.start()
+  const save = t.api.save
+  let lost = true
+  t.api.save = async (u, d) => { const r = await save(u, d); if (lost) { lost = false; throw new Error('lost') } return r }
+  t.account.finish(played(1))
+  await vi.advanceTimersByTimeAsync(2000)
+  t.account.online()
+  await vi.advanceTimersByTimeAsync(2000)
+  expect(passOn(t)).toMatchObject({ xp: 300, counts: { games: 1 } })
+  expect((t.server.row!.data as Data).career.places[0]).toBe(1)
 })
