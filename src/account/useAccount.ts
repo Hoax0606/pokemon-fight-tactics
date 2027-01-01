@@ -23,11 +23,11 @@ export const account = createAccount({
   store: { getItem: (k) => localStorage.getItem(k), setItem: (k, v) => localStorage.setItem(k, v), removeItem: (k) => localStorage.removeItem(k) },
   local: {
     read() {
-      const { keys, trainer } = loadSettings()
-      return { keys, trainer, plans: loadPlans() }
+      const { keys, trainer, wear } = loadSettings()
+      return { keys, trainer, wear, plans: loadPlans() }
     },
     write(s) {
-      saveSettings({ ...loadSettings(), keys: s.keys, trainer: s.trainer })
+      saveSettings({ ...loadSettings(), keys: s.keys, trainer: s.trainer, wear: s.wear })
       savePlans(s.plans)
       apply(s)
     },

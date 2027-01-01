@@ -1,255 +1,12 @@
-// 맵 네 개. 기본은 1번 도로(road)다. 나머지는 나중에 게임 머니로 사는 맵이고, 지금은 개발 화면에서 ?map=stadium | sea | ruins 로만 본다.
-import { CONFIG } from '../data/config'
-import { COLS, ROWS } from '../game/hex'
-import { HEX_WIDTH, hexToWorld, posToWorld } from './coords'
+// 맵들. 기본은 1번 도로(road)이고 나머지는 상점에서 판다. 이름은 src/data/shop.ts, 타입별로 나중에 더한 맵은 typeMaps.ts 에 있다. 그림을 바꾸면 node tools/maps.mjs 로 상점의 사진도 다시 찍는다.
+import fireIcon from '../assets/types/fire.svg?raw'
+import grassIcon from '../assets/types/grass.svg?raw'
+import normalIcon from '../assets/types/normal.svg?raw'
+import waterIcon from '../assets/types/water.svg?raw'
 import { type Sprite, sprite, stamp } from './canvas'
+import { CORNERS, DECK, type GameMap, MAP, type Place, type RGB, type Solid, benchOn, blob, blossom, brand, branded, brazier, clamp, crag, crew, deck, fromDeck, hash, hexLines, mushrooms, noise, paint, pal, parasol, ramp, rgb, shadowed, shelf, slab, terrain, times, tint } from './mapKit'
 import { PX, fenceSprite, signSprite, tallGrassSprite, treeSprite } from './pixels'
-
-/** 땅 그림이 덮는 자리. 월드 1 이 도트 16개다. */
-export const MAP = { x0: -26, z0: -32, w: 52, h: 46 }
-/** 육각 칸 그림이 덮는 자리. 땅 그림과 도트가 맞게 칸 단위로 잡는다. */
-export const COURT = { x0: -8, z0: -7, w: 16, h: 14 }
-export interface Place {
-  x: number
-  z: number
-}
-
-type RGB = [number, number, number]
-const rgb = (h: string): RGB => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)) as RGB
-const pal = (...hs: string[]) => hs.map(rgb)
-const hash = (x: number, y: number) => {
-  const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453
-  return s - Math.floor(s)
-}
-/** 격자점 값은 여러 도트가 함께 쓴다. 한 번만 구해 두면 땅을 그리는 시간이 크게 준다. */
-const lattice = new Float64Array(512 * 512).fill(-1)
-const knot = (i: number, j: number) => {
-  const k = (j & 511) * 512 + (i & 511)
-  return lattice[k] < 0 ? (lattice[k] = hash(i, j)) : lattice[k]
-}
-const noise = (x: number, y: number) => {
-  const [i, j] = [Math.floor(x), Math.floor(y)]
-  const f = (t: number) => t * t * (3 - 2 * t)
-  const [u, v] = [f(x - i), f(y - j)]
-  const row = (k: number) => knot(i, j + k) * (1 - u) + knot(i + 1, j + k) * u
-  return row(0) * (1 - v) + row(1) * v
-}
-const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v))
-const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
-/** 어두운 색에서 밝은 색까지 단계로 고른다. 경계는 도트를 섞어 잇는다. */
-const ramp = (cs: RGB[], v: number, x: number, y: number, mix = 0.5) =>
-  cs[clamp(Math.floor(clamp(v) * (cs.length - 1) + 0.5 + ((BAYER[(y & 3) * 4 + (x & 3)] + 0.5) / 16 - 0.5) * mix), 0, cs.length - 1)]
-const times = (c: RGB, k: number): RGB => [c[0] * k, c[1] * k, c[2] * k]
-
-/** 네 번째 값은 투명도(0~1). 없으면 불투명하다. */
-type Pixel = (x: number, y: number, wx: number, wz: number) => RGB | [...RGB, number] | null
-type Solid = (x: number, y: number, wx: number, wz: number) => RGB
-function paint(w: number, h: number, x0: number, z0: number, at: Pixel): Sprite {
-  const s = sprite(w * PX, h * PX)
-  const img = s.ctx.createImageData(w * PX, h * PX)
-  for (let y = 0; y < h * PX; y++)
-    for (let x = 0; x < w * PX; x++) {
-      const c = at(x, y, x0 + (x + 0.5) / PX, z0 + (y + 0.5) / PX)
-      if (!c) continue
-      const k = (y * w * PX + x) * 4
-      img.data[k] = c[0]
-      img.data[k + 1] = c[1]
-      img.data[k + 2] = c[2]
-      img.data[k + 3] = (c[3] ?? 1) * 255
-    }
-  s.ctx.putImageData(img, 0, 0)
-  return s
-}
-/** 벽돌처럼 어긋나게 놓은 돌판. 줄눈, 밝은 모서리, 어두운 모서리를 알려 준다. */
-function slab(x: number, y: number, w: number, h: number) {
-  const row = Math.floor(y / h)
-  const sx = x + (row % 2 ? w / 2 : 0)
-  const col = Math.floor(sx / w)
-  const [ex, ey] = [sx - col * w, y - row * h]
-  return { id: hash(col, row), seam: ex === 0 || ey === 0, lit: ex === 1 || ey === 1, low: ex === w - 1 || ey === h - 1 }
-}
-
-// ── 경기장 단 ─────────────────────────────────────────
-
-/** 돌담 안쪽 바닥의 반너비와 반깊이 */
-const FIELD = { x: 6.78, z: 6.55 }
-const DECK = { x: 8.3, z0: -8.4, z1: 8.6, wall: 1.3, cut: 0.9 }
-/** 단 가장자리까지의 거리. 안쪽이 음수다. */
-const fromDeck = (x: number, z: number, drop = 0) => {
-  const [mid, half] = [(DECK.z0 + DECK.z1 + drop) / 2, (DECK.z1 + drop - DECK.z0) / 2]
-  const [ax, az] = [Math.abs(x) - DECK.x, Math.abs(z - mid) - half]
-  return Math.max(ax, az, (ax + az + DECK.cut) * 0.72)
-}
-interface DeckStyle {
-  top: RGB[]
-  trim: RGB[]
-  wall: RGB[]
-  seam: RGB
-  size: [number, number]
-  /** 돌담 안쪽 바닥. 칸과 상관없이 이어진 그림 한 장이다. */
-  field: Solid
-  /** 이끼처럼 돌 위에 덮이는 것 */
-  over?: (x: number, y: number, wx: number, wz: number, d: number) => RGB | null
-}
-function deck(s: DeckStyle): (...at: Parameters<Solid>) => RGB | null {
-  return (x, y, wx, wz) => {
-    const d = fromDeck(wx, wz)
-    if (d > 0) {
-      if (wz < 0 || fromDeck(wx, wz, DECK.wall) > 0) return null
-      // 앞쪽 옆면
-      const t = (wz - DECK.z1) / DECK.wall
-      const b = slab(x, y, 14, 7)
-      return b.seam ? s.wall[0] : b.lit ? s.wall[3] : s.wall[t > 0.6 ? 1 : 2]
-    }
-    const [ix, iz] = [FIELD.x - Math.abs(wx), FIELD.z - Math.abs(wz)]
-    const inner = Math.min(ix, iz)
-    if (inner > 0) {
-      // 바닥은 돌담보다 낮다. 위쪽 담의 앞면과 왼쪽 위에서 드는 그림자가 보인다.
-      const depth = wz + FIELD.z
-      if (depth < 0.42) return depth < 0.07 ? s.wall[0] : slab(x, y, 14, 7).seam ? s.wall[0] : s.wall[depth > 0.3 ? 1 : 2]
-      const c = s.field(x, y, wx, wz)
-      const dark = depth < 0.95 || wx + FIELD.x < 0.32
-      return dark ? times(c, 0.66) : c
-    }
-    const over = s.over?.(x, y, wx, wz, d)
-    if (over) return over
-    if (d > -0.07) return s.trim[3]
-    if (d > -0.4) return (x + y) % 16 === 0 ? s.trim[0] : s.trim[d > -0.32 ? 2 : 1]
-    if (d > -0.47) return s.trim[0]
-    if (inner > -0.07) return s.trim[0]
-    if (inner > -0.2) return s.trim[wz > 0 && iz < 0 ? 3 : 2]
-    // 이자 조각상이 놓이는 홈
-    const [nx, nz] = [Math.abs(Math.abs(wx) - 7.3), Math.abs(((wz + 4) % 1.6) - 0.8)]
-    if (Math.abs(wz) < 4 && nx < 0.5 && nz < 0.66) return nx > 0.43 || nz > 0.59 ? s.trim[0] : s.wall[nz > 0.5 && (wz + 4) % 1.6 < 0.8 ? 0 : 1]
-    const b = slab(x, y, ...s.size)
-    if (b.seam) return s.seam
-    return s.top[clamp(Math.floor(b.id * 3) + (b.lit ? 1 : 0) - (b.low ? 1 : 0), 0, s.top.length - 1)]
-  }
-}
-
-/** 배치할 때 내 쪽에만 뜨는 얇은 육각 테두리. 바닥 그림이 그대로 비친다. */
-function hexLines(line: RGB): Sprite {
-  const centers = Array.from({ length: ROWS * COLS }, (_, i) => ({ r: Math.floor(i / COLS), c: i % COLS })).filter((h) => h.r >= ROWS / 2).map(hexToWorld)
-  const half = HEX_WIDTH / 2
-  return paint(COURT.w, COURT.h, COURT.x0, COURT.z0, (_x, _y, wx, wz) => {
-    const d = Math.min(...centers.map((c) => Math.max(Math.abs(wx - c.x), Math.abs(wx - c.x) / 2 + (Math.abs(wz - c.z) * Math.sqrt(3)) / 2)))
-    if (d > half - 0.03) return null
-    if (d > half - 0.13) return [...line, 0.85]
-    if (d > half - 0.2) return [16, 28, 40, 0.28]
-    return [...line, 0.07]
-  })
-}
-
-interface Ground {
-  inner: RGB[]
-  outer: RGB[]
-  /** 0 이면 바깥 색이 없고, 커질수록 안으로 들어온다. */
-  spread: number
-  rock: RGB[]
-  /** 가운데 x, z, 반지름 x, z */
-  rocks: number[][]
-}
-/** 가운데는 닳은 흙, 가장자리는 풀이나 젖은 모래, 군데군데 넓적한 바위가 드러난 바닥 */
-function terrain(g: Ground): Solid {
-  return (x, y, wx, wz) => {
-    const rough = (noise(wx * 1.1 + 5, wz * 1.1) - 0.5) * 0.55 + (noise(wx * 3.4, wz * 3.4) - 0.5) * 0.16
-    const flat = Math.min(...g.rocks.map(([a, b, rx, rz]) => Math.hypot((wx - a) / rx, (wz - b) / rz))) + rough
-    const fine = noise(wx * 2.6 + 30, wz * 2.6) * 0.5 + noise(wx * 0.7, wz * 0.7 + 9) * 0.5
-    if (flat < 1) {
-      const crack = Math.abs(noise(wx * 0.75 + 11, wz * 0.75) - 0.5) < 0.014 || Math.abs(noise(wx * 0.6, wz * 0.6 + 31) - 0.5) < 0.011
-      if (flat > 0.95 || crack) return g.rock[0]
-      if (flat > 0.88) return g.rock[3]
-      return ramp(g.rock.slice(1), 0.12 + fine * 0.75, x, y, 0.5)
-    }
-    const out = Math.hypot(wx / 7.4, wz / 7) + rough * 0.8 + g.spread
-    if (out > 1) {
-      const [gx, gy] = [Math.floor(x / 7), Math.floor(y / 7)]
-      const [bx, by] = [x - gx * 7 - Math.floor(hash(gx, gy) * 4), y - gy * 7 - Math.floor(hash(gy, gx) * 4)]
-      const blade = hash(gx + 5, gy) > 0.5 && by >= 0 && by < 3 && (bx === 0 || bx === 2)
-      return ramp(g.outer, fine * 0.75 + (blade ? 0.3 : 0), x, y, 0.6)
-    }
-    if (out > 0.955) return g.outer[0]
-    if (hash(x >> 1, y >> 1) > 0.992) return g.rock[2]
-    return ramp(g.inner, 0.1 + fine * 0.85, x, y, 0.7)
-  }
-}
-
-function benchOn(s: Sprite, tones: string[]) {
-  const [line, low, mid, high, inner] = tones.map(s.ink)
-  // 상대 쪽에도 같은 대기석이 있다.
-  for (const side of [1, -1]) for (let slot = 0; slot < CONFIG.benchSize; slot++) {
-    const p = posToWorld({ zone: 'bench', slot })
-    const [px, py] = [Math.round((p.x - MAP.x0) * PX) - 11, Math.round((p.z * side - MAP.z0) * PX) - 11]
-    line(px + 1, py, 20, 23)
-    line(px, py + 1, 22, 21)
-    low(px + 1, py + 1, 20, 21)
-    mid(px + 1, py + 1, 20, 18)
-    high(px + 1, py + 1, 20, 1)
-    high(px + 1, py + 1, 1, 18)
-    inner(px + 4, py + 4, 14, 12)
-  }
-}
-
-export interface Standee {
-  art: () => Sprite
-  at: Place[]
-}
-export interface GameMap {
-  sky: string
-  ground: () => Sprite
-  /** 육각 테두리 색 */
-  line: string
-  props: Standee[]
-}
-
-/** 그림 전체에 색을 곱한다. */
-function tint(s: Sprite, color: string): Sprite {
-  const copy = sprite(s.canvas.width, s.canvas.height)
-  copy.ctx.drawImage(s.canvas, 0, 0)
-  copy.ctx.globalCompositeOperation = 'multiply'
-  copy.ctx.fillStyle = color
-  copy.ctx.fillRect(0, 0, s.canvas.width, s.canvas.height)
-  copy.ctx.globalCompositeOperation = 'destination-in'
-  copy.ctx.drawImage(s.canvas, 0, 0)
-  copy.ctx.globalCompositeOperation = 'source-over'
-  return copy
-}
-/** 둥근 덩어리. 왼쪽 위에서 빛을 받는다. 색은 어두운 것부터 다섯. */
-function blob(s: Sprite, cx: number, cy: number, rx: number, ry: number, tones: string[]) {
-  const inks = tones.map(s.ink)
-  for (let y = Math.floor(cy - ry); y <= cy + ry; y++)
-    for (let x = Math.floor(cx - rx); x <= cx + rx; x++) {
-      const [u, v] = [(x + 0.5 - cx) / rx, (y + 0.5 - cy) / ry]
-      const d = Math.hypot(u, v)
-      if (d > 1) continue
-      const light = -u * 0.55 - v * 0.85
-      inks[d > 0.82 && light < 0.3 ? 0 : light > 0.6 ? 4 : light > 0.2 ? 3 : light > -0.35 ? 2 : 1](x, y)
-    }
-}
-/** 돌담 네 귀퉁이의 화로 */
-const brazier = (stone: string[], fire: string[]) => () => {
-  const s = sprite(24, 36)
-  const [line, low, mid, high] = stone.map(s.ink)
-  line(2, 24, 20, 12)
-  mid(3, 25, 18, 10)
-  high(3, 25, 18, 2)
-  low(16, 27, 5, 8)
-  line(5, 15, 14, 9)
-  mid(6, 16, 12, 8)
-  high(6, 16, 3, 8)
-  line(2, 12, 20, 5)
-  high(3, 13, 18, 1)
-  low(3, 14, 18, 2)
-  ;['.....a......', '....aa......', '....aba..a..', '...abba.aa..', '..aabbaaba..', '..abbcbbba..', '.aabccbbbaa.', '.abbccccbba.', '.abccddccba.', '.abcddddcba.', '..abcddcba..'].forEach((row, y) =>
-    [...row].forEach((ch, x) => ch !== '.' && s.ink(fire['abcd'.indexOf(ch)])(6 + x, 2 + y)))
-  return s
-}
-const CORNERS: Place[] = [-7.5, 7.5].flatMap((x) => [{ x, z: -7.1 }, { x, z: 7.95 }])
-const shadowed = (c: RGB, d: number, wx: number, wz: number): RGB => {
-  // 단이 오른쪽 아래로 떨구는 그림자
-  const s = fromDeck(wx - 0.7, wz - 0.5, DECK.wall)
-  return d > 0 && s < 0 ? times(c, 0.62) : c
-}
+import { TYPE_MAPS } from './typeMaps'
 
 // ── 1. 리그 경기장 ────────────────────────────────────
 
@@ -344,10 +101,10 @@ const stadium: GameMap = {
 // ── 2. 바다 위 경기장 ──────────────────────────────────
 
 const seaDeck = deck({
-  field: terrain({
+  field: branded(terrain({
     inner: pal('#d2b07c', '#dfc08c', '#e8cc9a', '#f0d8aa'), outer: pal('#4c9a94', '#62b0a4', '#7cc4b2', '#9cd8c2'), spread: -0.02,
     rock: pal('#94866e', '#b4a88e', '#c2b69a', '#d2c8ae'), rocks: [[-4.2, -3.2, 2.6, 1.7], [4.4, -1.8, 1.9, 1.5], [-3.6, 3.2, 2.3, 1.8], [3.9, 3.8, 2.7, 1.6], [0.6, 0.6, 1.4, 1]],
-  }),
+  }), waterIcon, pal('#2f7f9c', '#4c9ab0', '#5eaabc', '#74bac8')),
   top: pal('#b9a78c', '#c9b799', '#d6c6a8', '#e6d8bc'), seam: rgb('#9c8a72'), size: [24, 12],
   trim: pal('#7c8c94', '#c4ced0', '#e4e9e4', '#ffffff'), wall: pal('#4c5a68', '#74838c', '#97a4a6', '#c4ccc6'),
 })
@@ -409,50 +166,13 @@ function palm(): Sprite {
   blob(s, 34, 26, 3.5, 3.5, ['#4a3230', '#6b4434', '#8a5a40', '#b37c52', '#dcaa72'])
   return s
 }
-const ROCK = ['#3c4a5a', '#5a6a78', '#7c8c94', '#a4b0ae', '#d4dad0']
-function seaRock(): Sprite {
-  const s = sprite(44, 32)
-  const tones = ROCK.map(s.ink)
-  // 꼭대기에서 아래로 넓어지는 각진 바위. 능선 왼쪽은 밝고 오른쪽은 어둡다.
-  const peak = (cx: number, y0: number, y1: number, left: number, right: number, seed: number) => {
-    for (let y = y0; y < y1; y++) {
-      const t = ((y - y0 + 1) / (y1 - y0)) ** 0.62
-      const step = Math.floor(y / 4)
-      const [a, b] = [Math.round(cx - left * t - hash(step, seed) * 2), Math.round(cx + right * t + hash(seed, step) * 2)]
-      const ridge = Math.round(cx + Math.sin(y * 0.45 + seed) * 2 + t * 2)
-      for (let x = a; x <= b; x++) {
-        const crack = hash(Math.floor((x + y) / 5) + seed, Math.floor(y / 5))
-        const tone = x === a || x === b || y === y0 ? 0 : x < ridge ? (y < y0 + 4 || crack > 0.7 ? 4 : 3) : crack > 0.62 ? 1 : 2
-        tones[y > y1 - 4 && tone > 1 ? tone - 1 : tone](x, y)
-      }
-    }
-  }
-  peak(31, 12, 28, 9, 8, 5)
-  peak(15, 2, 29, 12, 12, 2)
-  for (let x = 1; x < 43; x++) {
-    const y = 27 + Math.round(hash(x >> 2, 4) * 2)
-    s.ink('#f2fbf6')(x, y, 1, 2)
-    if (hash(x >> 1, 8) > 0.4) s.ink('#a4e6da')(x, y + 2)
-  }
-  return s
-}
-function parasol(): Sprite {
-  const s = sprite(40, 40)
-  s.ink('#5a4a4a')(18, 14, 4, 26)
-  s.ink('#f4efe4')(19, 14, 2, 25)
-  for (let y = 0; y < 18; y++) {
-    const half = Math.round(Math.sqrt(1 - ((17 - y) / 18) ** 2) * 19)
-    for (let x = -half; x < half; x++) {
-      const band = Math.floor((x / Math.max(1, half)) * 2.5 + 2.5) % 2
-      s.ink(x === -half || x === half - 1 || y === 17 ? '#6c2430' : band ? (x > half * 0.4 ? '#d9d5cf' : '#fbf8ef') : x > half * 0.4 ? '#c23a3c' : '#e8604e')(20 + x, y)
-    }
-  }
-  return s
-}
+const seaRock = crag(['#3c4a5a', '#5a6a78', '#7c8c94', '#a4b0ae', '#d4dad0'], ['#f2fbf6', '#a4e6da'])
 const sea: GameMap = {
   sky: '#1f6f9c',
   ground: seaGround,
   line: '#fffbe0',
+  type: 'water',
+  mons: crew('blastoise', 'swampert', 'slowbro', 'starmie', 'golisopod', 'pelipper'),
   props: [
     { art: brazier(['#4c5a68', '#97a4a6', '#c4ced0', '#ffffff'], ['#e0702c', '#f8a83c', '#ffdc70', '#fffbe0']), at: CORNERS },
     { art: palm, at: [{ x: -12.4, z: -9.8 }, { x: -9.2, z: -11.4 }, { x: -13.6, z: 1.2 }, { x: -12.6, z: 6.6 }, { x: 5.5, z: -13 }, { x: -5, z: -13 }, { x: -16, z: -4 }, { x: -17, z: 8 }] },
@@ -465,10 +185,10 @@ const sea: GameMap = {
 
 const MOSS = pal('#2f5a44', '#417450', '#588c56', '#7aa862')
 const ruinDeck = deck({
-  field: terrain({
+  field: branded(terrain({
     inner: pal('#80704c', '#907e56', '#9e8b60', '#ac996c'), outer: pal('#47703f', '#578448', '#699652', '#80aa60'), spread: 0.06,
     rock: pal('#5a6050', '#858a72', '#949880', '#a6a98e'), rocks: [[-4, -3.4, 2.7, 1.6], [4.3, -2.6, 2, 1.8], [-4.1, 2.8, 2.4, 2], [4.2, 3.4, 2.6, 1.7], [0.4, -0.2, 1.5, 1]],
-  }),
+  }), grassIcon, pal('#2f5f38', '#47783f', '#568a48', '#689c54')),
   top: pal('#6a706c', '#787e76', '#868b80', '#9a9e8e'), seam: rgb('#4c5452'), size: [28, 14],
   trim: pal('#4c5452', '#868c80', '#a6aa98', '#c8cab2'), wall: pal('#25332f', '#3c4a44', '#525f56', '#72806c'),
   over: (x, y, wx, wz, d) => {
@@ -548,15 +268,6 @@ function fern(): Sprite {
     }
   return s
 }
-function mushrooms(): Sprite {
-  const s = sprite(20, 16)
-  for (const [x, y, r] of [[6, 5, 5.5], [15, 9, 4]]) {
-    s.ink('#3c4a5a')(x - 2, y, 4, 16 - y)
-    s.ink('#d8ecd8')(x - 1, y, 2, 15 - y)
-    blob(s, x, y, r, r * 0.75, ['#1f5a70', '#2c8c9c', '#4cc0c0', '#8ce8d8', '#e0fff0'])
-  }
-  return s
-}
 const woods: Place[] = []
 for (let z = -21; z <= 14; z += 2)
   for (let x = -24; x <= 24; x += 2.3) {
@@ -568,15 +279,113 @@ const ruins: GameMap = {
   sky: '#122a2c',
   ground: ruinGround,
   line: '#8ff0dc',
+  type: 'grass',
+  mons: crew('venusaur', 'bellossom', 'sawsbuck', 'victreebel', 'cacturne', 'cradily'),
   props: [
     { art: brazier(['#25332f', '#525f56', '#868c80', '#c8cab2'], ['#d8542c', '#f08c34', '#ffcc5c', '#fff6cc']), at: CORNERS },
     { art: () => tint(treeSprite(), '#7ca8a4'), at: woods },
     { art: pillar(58), at: [{ x: -9.6, z: -7.4 }, { x: 9.6, z: -7.4 }, { x: 3.4, z: -10.4 }] },
-    { art: pillar(34), at: [{ x: -10.6, z: 1.2 }, { x: 10.2, z: 8.2 }, { x: -3.4, z: -10.4 }] },
-    { art: pillar(16), at: [{ x: -10.2, z: 7.6 }, { x: 10.4, z: -3.4 }] },
+    { art: pillar(34), at: [{ x: -12.4, z: 1.2 }, { x: 12.6, z: 8.2 }, { x: -3.4, z: -10.4 }] },
+    { art: pillar(16), at: [{ x: -10.2, z: 7.6 }, { x: 11.9, z: -3.4 }] },
     { art: fern, at: [{ x: -11.8, z: 8.6 }, { x: -12.4, z: 3.4 }, { x: 11.8, z: 8.9 }, { x: 11.2, z: 5 }, { x: -11.4, z: -4.6 }, { x: 12.6, z: -5.6 }, { x: -6, z: -9 }, { x: 6.4, z: -9.2 }] },
-    { art: mushrooms, at: [{ x: -11.4, z: 2.2 }, { x: 11.2, z: 6.8 }, { x: -9.8, z: 9.4 }, { x: -8, z: -8.8 }, { x: 11.6, z: -2.6 }] },
+    { art: mushrooms(), at: [{ x: -11.4, z: 2.2 }, { x: 11.2, z: 6.8 }, { x: -9.8, z: 9.4 }, { x: -8, z: -8.8 }, { x: 11.6, z: -2.6 }] },
   ],
+}
+
+// ── 4. 화산 분화구 (불꽃) ─────────────────────────────
+
+const BASALT = pal('#1f1519', '#2f2124', '#422e2f', '#573d3b', '#6e504a')
+const LAVA = pal('#8c2415', '#b93a18', '#dd5a1e', '#f4832a', '#ffb244', '#ffe08a')
+const ash = terrain({
+  inner: pal('#8d6a5a', '#9c7766', '#a98473', '#b89482'), outer: pal('#5d4240', '#6b4d48', '#7a5950', '#8b675a'), spread: 0.04,
+  rock: pal('#4f3836', '#6d504a', '#7c5d55', '#8c6b60'), rocks: [[-5.2, -4.8, 1.5, 1.2], [5.4, 4.6, 1.5, 1.3], [5.2, -5, 1.2, 1], [-5.4, 4.9, 1.2, 1]],
+})
+const volcanoDeck = deck({
+  field: branded(ash, fireIcon, pal('#8a3f2c', '#a8553a', '#b86443', '#c6754f')),
+  top: pal('#3d3034', '#483a3d', '#544448', '#665458'), seam: rgb('#2a1f23'), size: [28, 14],
+  trim: pal('#3a1d1c', '#7c3a28', '#b0583a', '#f0a468'), wall: pal('#170f13', '#2a1d21', '#382a2d', '#4b393b'),
+  // 돌 틈으로 비치는 용암
+  over: (_x, _y, wx, wz) => {
+    const crack = Math.abs(noise(wx * 0.9 + 60, wz * 0.9) - 0.5)
+    return noise(wx * 0.35, wz * 0.35 + 70) < 0.5 ? null : crack < 0.012 ? LAVA[4] : crack < 0.03 ? LAVA[2] : null
+  },
+})
+/** 분화구의 벽. 안쪽이 양수다. */
+const crater = (wx: number, wz: number) => -wz - 10.4 - Math.abs(noise(wx * 0.5 + 3, 8) - 0.5) * 1.6 + clamp((Math.abs(wx) - 9) * 0.22, 0, 2.6)
+/** 벽에서 용암이 떨어지는 곳 */
+const FALLS = [[-7.6, 1.1], [7.9, 1.4], [-14.8, 1.5], [15.5, 1.2]]
+function volcanoGround(): Sprite {
+  const s = paint(MAP.w, MAP.h, MAP.x0, MAP.z0, (x, y, wx, wz) => {
+    const top = volcanoDeck(x, y, wx, wz)
+    if (top) return top
+    const d = fromDeck(wx, wz)
+    const fall = Math.min(...FALLS.map(([a, w]) => (Math.abs(wx - a + (noise(a, wz * 0.9) - 0.5) * 0.5)) / w))
+    const up = crater(wx, wz)
+    if (up > 0) {
+      if (fall < 1) {
+        const streak = noise(wx * 4.5, wz * 0.7 + 40)
+        return fall > 0.86 ? LAVA[1] : ramp(LAVA.slice(2), 0.25 + streak * 0.75 - fall * 0.25, x, y)
+      }
+      // 층층이 갈라진 벽. 아래쪽은 용암 빛을 받는다.
+      const layer = up + noise(wx * 0.8, wz * 0.4) * 0.5
+      const k = layer % 1.1
+      const glow = clamp(1 - up / 1.6)
+      const c = ramp(BASALT, (k < 0.14 ? 0.85 : k > 0.92 ? 0.05 : 0.28) + noise(wx * 2.4, wz * 1.2) * 0.25 - up * 0.05, x, y)
+      return [c[0] + glow * 62, c[1] + glow * 16, c[2]]
+    }
+    // 경기장이 놓인 바위섬. 구경꾼이 설 만큼 넓다. 그 밖은 용암 호수다.
+    const isle = shelf(wx, wz, 3.5)
+    const pool = Math.min(-isle, 30)
+    if (isle < 0) {
+      // 식어서 굳은 검은 껍질이 떠 있다.
+      const plate = noise(wx * 0.62 + 80, wz * 0.9) + (noise(wx * 2.3, wz * 2.3 + 12) - 0.5) * 0.3
+      if (pool > 0.5 && plate > 0.62) return plate < 0.645 ? LAVA[4] : plate < 0.67 ? BASALT[0] : ramp(BASALT.slice(1, 4), (plate - 0.64) * 2.6, x, y)
+      if (pool < 0.1) return LAVA[5]
+      if (pool < 0.24) return LAVA[4]
+      const vein = Math.abs(noise(wx * 0.9, wz * 1.3 + 90) - 0.5)
+      return ramp(LAVA.slice(0, 5), (vein < 0.03 ? 0.95 : vein < 0.06 ? 0.7 : 0.32) + noise(wx * 1.6, wz * 1.6) * 0.28 - clamp(pool / 16) * 0.3, x, y, 0.7)
+    }
+    const glow = clamp(1 - isle / 0.9)
+    const crack = Math.abs(noise(wx * 0.7 + 15, wz * 0.7 + 33) - 0.5)
+    if (crack < 0.01 && noise(wx * 0.4, wz * 0.4) > 0.45) return LAVA[3]
+    if (isle < 0.12) return BASALT[0]
+    const pebble = hash(x >> 1, y >> 1)
+    const c = pebble > 0.985 ? BASALT[4] : ramp(BASALT, 0.3 + noise(wx * 1.5, wz * 1.5) * 0.5 - (crack < 0.02 ? 0.25 : 0), x, y, 0.7)
+    return shadowed([c[0] + glow * 58, c[1] + glow * 14, c[2]], d, wx, wz)
+  })
+  benchOn(s, ['#1f1216', '#5c2a22', '#a04c34', '#f0a468', '#7c3a2a'])
+  return s
+}
+const lavaRock = crag(['#1a1115', '#33252a', '#4d3a3d', '#6c5250', '#96706a'], ['#ffb244', '#dd5a1e'])
+/** 김을 뿜는 작은 분화구 */
+function vent(): Sprite {
+  const s = sprite(34, 40)
+  const puff = ['#5a484c', '#705c5e', '#877173', '#a08a88', '#bca6a0']
+  blob(s, 21, 7, 6, 5, puff)
+  blob(s, 14, 14, 5, 4.4, puff)
+  blob(s, 18, 21, 3.6, 3.2, puff)
+  const [line, low, mid, high] = ['#1a1115', '#33252a', '#4d3a3d', '#7a5c58'].map(s.ink)
+  for (let y = 24; y < 40; y++) {
+    const half = 5 + Math.round((y - 24) * 0.68)
+    for (let x = -half; x <= half; x++) (Math.abs(x) === half || y === 39 ? line : x < -half * 0.35 ? high : x > half * 0.3 ? low : mid)(17 + x, y)
+  }
+  s.ink('#b93a18')(13, 24, 9, 2)
+  s.ink('#ffb244')(14, 24, 7, 1)
+  // 옆으로 흘러내린 용암
+  ;[[19, 26], [19, 27], [20, 28], [20, 29], [20, 30], [21, 31], [21, 32], [21, 33]].forEach(([x, y]) => (s.ink('#dd5a1e')(x, y, 2, 1), s.ink('#ffb244')(x, y)))
+  return s
+}
+const volcano: GameMap = {
+  sky: '#1f1519',
+  ground: volcanoGround,
+  line: '#ffe2b0',
+  props: [
+    { art: brazier(['#170f13', '#382a2d', '#7c3a28', '#f0a468'], ['#d8442c', '#f88434', '#ffcc5c', '#fff6cc']), at: CORNERS },
+    { art: lavaRock, at: [{ x: 14.2, z: 2.2 }, { x: -14.8, z: -1.6 }, { x: 15.8, z: -6.4 }, { x: -15.6, z: 6.2 }, { x: 13.8, z: 9.6 }] },
+    { art: vent, at: [{ x: -11, z: -7 }, { x: 11.2, z: -3.2 }, { x: -10.8, z: 9.6 }] },
+  ],
+  type: 'fire',
+  mons: crew('turtonator', 'charizard', 'volcarona', 'armarouge', 'incineroar', 'infernape'),
 }
 
 // ── 1번 도로 (기본 맵) ─────────────────────────────────
@@ -584,6 +393,7 @@ const ruins: GameMap = {
 const TURF = pal('#2f6144', '#3c7648', '#4c8a50', '#61a05a', '#7ab568', '#98ca7c')
 const DIRT = pal('#a98458', '#bd9766', '#cca674', '#d9b684', '#e6c899')
 const [LAWN, SPROUT, SOIL] = [TURF.slice(1), TURF.slice(2), DIRT.slice(1)]
+const roadMark = brand(normalIcon, pal('#94714a', '#aa8558', '#b48f60', '#bf9a69'))
 /** 뛰어내리는 턱. 왼쪽 끝, 오른쪽 끝, z */
 const LEDGES = [[-15, -9.6, 3.1], [9.4, 17, 7.4], [-17, -3.4, -9.3], [3.4, 19, -9.3]]
 /** 키 큰 풀숲. 왼쪽, 위, 오른쪽, 아래. 풀 한 포기가 한 칸이라 정수로 적는다. */
@@ -639,7 +449,7 @@ function roadGround(): Sprite {
         const [bx, by] = [x - gx * 9 - Math.floor(hash(gx, gy) * 5), y - gy * 9 - Math.floor(hash(gy, gx) * 5)]
         if (bx >= 0 && bx < 3 && by >= 0 && by < 3) return by === 2 ? DIRT[0] : bx + by === 0 ? rgb('#f4e4c4') : rgb('#c8b498')
       }
-      return ramp(SOIL, 0.16 + fine * 0.55 + worn - (rut ? 0.3 : 0), x, y, 0.6)
+      return roadMark(x, y, wx, wz) ?? ramp(SOIL, 0.16 + fine * 0.55 + worn - (rut ? 0.3 : 0), x, y, 0.6)
     }
     if (d > -0.09) return TURF[0]
     if (d > -0.2) return TURF[4]
@@ -677,31 +487,37 @@ PINES.push({ x: -12.4, z: -0.9 }, { x: 11.2, z: -7 }, { x: 13.3, z: -7 })
 const RAILS: Place[] = [
   ...Array.from({ length: 5 }, (_, i) => ({ x: -8.4 + i, z: -9.55 })),
   ...Array.from({ length: 5 }, (_, i) => ({ x: 4.4 + i, z: -9.55 })),
-  ...Array.from({ length: 4 }, (_, i) => ({ x: 10.2 + i, z: 5.6 })),
+  ...Array.from({ length: 3 }, (_, i) => ({ x: 11.6 + i, z: 5.6 })),
 ]
 const BOARDS: Place[] = [{ x: -9.9, z: 2.7 }, { x: 3.6, z: -9.2 }]
 const BLADES: Place[] = WEEDS.flatMap(([a, b, c, e]) =>
   Array.from({ length: (c - a) * (e - b) }, (_, i) => ({ x: a + 0.5 + (i % (c - a)), z: b + 1 + Math.floor(i / (c - a)) })),
 )
-const blossom = (petal: string, low: string) => () => {
-  const s = sprite(20, 14)
-  for (const [x, y] of [[1, 1], [11, 3], [6, 7]]) stamp(s, ['.PP.PP.', '.PPYPP.', '..LYL..', '.PL.LP.', '...G...', '..GG...'], { P: petal, L: low, Y: '#f8d860', G: '#2f6144' }, x, y)
-  return s
-}
 const road: GameMap = {
   sky: '#2f6144',
   ground: roadGround,
   line: '#fffbe6',
+  type: 'normal',
+  mons: crew('wyrdeer', 'lopunny', 'sawsbuck', 'swellow', 'chatot', 'porygon-z'),
   props: [
     { art: treeSprite, at: PINES },
     { art: tallGrassSprite, at: BLADES },
     { art: fenceSprite, at: RAILS },
     { art: signSprite, at: BOARDS },
-    { art: blossom('#f07868', '#c04c50'), at: [{ x: -11.6, z: 9.6 }, { x: 10.4, z: 6.7 }, { x: -10.4, z: -8 }, { x: 12.8, z: 6.8 }] },
-    { art: blossom('#fbf6ea', '#c8c4cc'), at: [{ x: -9.9, z: 9.5 }, { x: 11.8, z: 9.4 }, { x: 10.2, z: -6.9 }, { x: -10.6, z: -0.7 }] },
+    { art: blossom('#f07868', '#c04c50'), at: [{ x: -11.6, z: 9.6 }, { x: 11, z: 6.7 }, { x: -10.4, z: -8 }, { x: 12.8, z: 6.8 }] },
+    { art: blossom('#fbf6ea', '#c8c4cc'), at: [{ x: -9.9, z: 9.5 }, { x: 11.8, z: 9.4 }, { x: 10.2, z: -6.9 }, { x: -11.6, z: -0.7 }] },
   ],
 }
 
-export const MAPS: Record<string, GameMap> = { road, stadium, sea, ruins }
+export const MAPS: Record<string, GameMap> = { road, stadium, sea, ruins, volcano, ...TYPE_MAPS }
+/** 모르는 이름이면 1번 도로 */
+export const mapOf = (id: string): GameMap => (Object.hasOwn(MAPS, id) ? MAPS[id] : road)
+
+/** 땅은 그리는 데 시간이 걸려 맵마다 한 번만 그린다. */
+const painted = new Map<GameMap, HTMLCanvasElement>()
+export function groundOf(m: GameMap): HTMLCanvasElement {
+  if (!painted.has(m)) painted.set(m, m.ground().canvas)
+  return painted.get(m)!
+}
 /** 배치할 때 내 쪽에 뜨는 육각 테두리 */
 export const hexesOf = (m: GameMap) => hexLines(rgb(m.line))

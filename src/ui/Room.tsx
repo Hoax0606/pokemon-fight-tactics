@@ -17,13 +17,15 @@ interface Props {
   plans: Plans
   plan: (p: Plans) => void
   onStart: () => void
+  /** 쓸 트레이너와 맵을 고르는 창 */
+  onLocker: () => void
   /** 로비를 닫고 메인 화면으로 */
   onClose: () => void
   friends?: Friend[]
 }
 
 /** 판을 시작하기 전에 모이는 로비. 가운데가 나이고 둘레가 초대할 자리다. */
-export function Room({ user, trainer, plans, plan, onStart, onClose, friends = FRIENDS }: Props) {
+export function Room({ user, trainer, plans, plan, onStart, onLocker, onClose, friends = FRIENDS }: Props) {
   const [inviting, setInviting] = useState(false)
   const [planning, setPlanning] = useState(false)
   return (
@@ -51,9 +53,14 @@ export function Room({ user, trainer, plans, plan, onStart, onClose, friends = F
         <button className="start-match" onClick={onStart} autoFocus>
           게임 시작
         </button>
-        <button className="plan-team-open" onClick={() => setPlanning(true)}>
-          팀 짜기
-        </button>
+        <div>
+          <button className="plan-team-open" onClick={() => setPlanning(true)}>
+            팀 짜기
+          </button>
+          <button className="plan-team-open" onClick={onLocker}>
+            꾸미기
+          </button>
+        </div>
       </nav>
       {planning && <Planner plans={plans} onChange={plan} onClose={() => setPlanning(false)} />}
       {/* 온라인 서버가 생기기 전까지는 초대를 보낼 수 없다. */}

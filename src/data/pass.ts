@@ -8,8 +8,9 @@ export const PASS = {
   opened: 1_798_383_600_000,
   levels: 60,
   levelXp: 1000,
-  /** 하트비늘 한 칸의 양. 패스 상점의 값을 정할 때 함께 정한다. 지금은 예시다. */
-  scales: 10,
+  /** 하트비늘과 별의모래 한 칸의 양. 60단계까지 360 이면 패스 상점의 물건을 절반 조금 넘게 산다. */
+  scales: 20,
+  dust: 30,
   /** 1위부터 8위까지 */
   placeXp: [300, 270, 240, 215, 185, 160, 130, 100],
 }
@@ -72,8 +73,8 @@ export const ONCE: Mission[] = [
   { id: 'goldOrbs', text: '금색 구체 5개 열기', xp: 1000, goal: 5, by: (d) => d.goldOrbs },
 ]
 
-/** scale 하트비늘(패스 상점에서 쓰는 재화), face 프로필의 포켓몬 얼굴, title 칭호, statue 이자 받침대의 조각상, shiny 이로치, trainer 와 map 은 이 시즌의 것, last 마지막 단계의 이로치 */
-export type Reward = 'scale' | 'face' | 'title' | 'statue' | 'shiny' | 'trainer' | 'map' | 'last'
+/** scale 하트비늘(패스 상점에서 쓰는 재화), dust 별의모래, face 프로필의 포켓몬 얼굴, title 칭호, statue 이자 받침대의 조각상, shiny 이로치, trainer 와 map 은 이 시즌의 것, last 마지막 단계의 이로치 */
+export type Reward = 'scale' | 'dust' | 'face' | 'title' | 'statue' | 'shiny' | 'trainer' | 'map' | 'last'
 export const rewardAt = (level: number): Reward =>
   level === PASS.levels ? 'last'
   : level === 20 ? 'trainer'
@@ -81,4 +82,5 @@ export const rewardAt = (level: number): Reward =>
   : level % 10 === 0 ? 'shiny'
   : level % 5 === 0 ? (level % 20 === 5 ? 'title' : 'statue')
   : level % 5 === 2 ? 'face'
+  : level % 10 === 3 || level % 10 === 6 || level % 10 === 9 ? 'dust'
   : 'scale'

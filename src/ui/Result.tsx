@@ -1,12 +1,12 @@
 import { useEffect, useRef } from 'react'
+import type { Earned } from '../account/account'
 import { ITEM_ART } from '../board/itemArt'
 import { stageOf } from '../data/config'
 import { itemIcon, itemName } from '../data/items'
-import { type TrainerId, trainerOf } from '../data/trainers'
+import type { TrainerId } from '../data/trainers'
 import { unitDef } from '../data/units'
 import type { Player } from '../game/types'
 import { boardOf } from '../save/career'
-import type { Gain } from '../save/pass'
 import { Portrait, Stars } from './bits'
 import { LobbyIcon } from './LobbyIcon'
 import { PassGain } from './Pass'
@@ -19,13 +19,13 @@ import { TypesOf } from './Record'
 export const lastTeam = (p: Player) => boardOf(p.last?.units ?? p.units)
 
 /** place 는 아직 싸우는 사람이면 지금 체력 순서다. */
-function Row({ p, place, trainer }: { p: Player; place: number; trainer: TrainerId | null }) {
+function Row({ p, place, look }: { p: Player; place: number; look: TrainerId }) {
   const team = lastTeam(p)
   const out = p.last && stageOf(p.last.round)
   return (
     <li data-me={p.human} data-place={place}>
       <b className="place">{place}</b>
-      <Trainer look={trainerOf(p.id, trainer)} scale={2} />
+      <Trainer look={look} scale={2} />
       <div className="who">
         <b>{nameOf(p)}</b>
         <span>레벨 {p.level}</span>
@@ -54,7 +54,7 @@ function Row({ p, place, trainer }: { p: Player; place: number; trainer: Trainer
 }
 
 /** 승리나 탈락을 확인하고 판에서 나온 화면. 아직 싸우는 사람은 등수가 없다. */
-export function ResultScreen({ players, trainer, gain, onAgain, onHome }: { players: Player[]; trainer: TrainerId | null; gain: Gain | null; onAgain: () => void; onHome: () => void }) {
+export function ResultScreen({ players, cast, gain, onAgain, onHome }: { players: Player[]; cast: TrainerId[]; gain: Earned | null; onAgain: () => void; onHome: () => void }) {
   const me = players.find((p) => p.human)!
   const title = useRef<HTMLHeadingElement>(null)
   useEffect(() => title.current?.focus(), [])
@@ -63,7 +63,7 @@ export function ResultScreen({ players, trainer, gain, onAgain, onHome }: { play
   return (
     <main className="result" data-place={mine}>
       <h1 ref={title} tabIndex={-1}>
-        {mine === 1 ? <PixelIcon name="trophy" /> : <Trainer look={trainerOf(me.id, trainer)} scale={2} />}
+        {mine === 1 ? <PixelIcon name="trophy" /> : <Trainer look={cast[me.id]} scale={2} />}
         <span>
           {mine}
           <small>위</small>
@@ -82,7 +82,7 @@ export function ResultScreen({ players, trainer, gain, onAgain, onHome }: { play
           </header>
           <ol>
             {ranked(players).map((p, i) => (
-              <Row key={p.id} p={p} place={p.place ?? i + 1} trainer={trainer} />
+              <Row key={p.id} p={p} place={p.place ?? i + 1} look={cast[p.id]} />
             ))}
           </ol>
         </div>

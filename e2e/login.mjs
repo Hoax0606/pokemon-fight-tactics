@@ -53,6 +53,8 @@ async function visitor(db = { row: null, taken: [], saves: 0, down: false, cance
         db.row = { nickname: body.nickname, data: body.data }
         return r.fulfill({ status: 201, headers })
       }
+      const { rev } = db.row.data
+      if (url.searchParams.get('data->>rev') !== (rev ? `eq.${rev}` : 'is.null')) return json([])
       db.saves++; db.row.data = body.data
       return json([{ id: UID }])
     }

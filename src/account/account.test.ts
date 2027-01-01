@@ -5,11 +5,12 @@ import { newTally } from '../game/tally'
 import type { Tally } from '../game/types'
 import { type Game, NO_CAREER } from '../save/career'
 import { NO_PASS, addPass, passXp } from '../save/pass'
+import { NO_SHOP, NO_WEAR, type Shop, balance } from '../save/shop'
 import { type Api, type Data, SESSION, type Saved, cleanId, cleanNickname, createAccount } from './account'
 
-const saved = (reroll: string, team: string[] = []): Saved => ({ keys: { ...DEFAULT_KEYS, reroll }, plans: { active: 0, teams: [team, [], []] }, trainer: 'girl' })
+const saved = (reroll: string, team: string[] = []): Saved => ({ keys: { ...DEFAULT_KEYS, reroll }, plans: { active: 0, teams: [team, [], []] }, trainer: 'girl', wear: NO_WEAR })
 /** 서버에 보내는 것. 판을 하지 않았으면 전적은 비어 있다. */
-const sent = (reroll: string, games: Game[] = []): Data => ({ ...saved(reroll), career: games.length ? expect.objectContaining({ recent: games }) : NO_CAREER, pass: NO_PASS })
+const sent = (reroll: string, games: Game[] = []): Data => ({ ...saved(reroll), career: games.length ? expect.objectContaining({ recent: games }) : NO_CAREER, pass: NO_PASS, shop: NO_SHOP, rev: expect.any(String) })
 const flush = () => vi.advanceTimersByTimeAsync(0)
 
 /** 서버와 브라우저를 흉내 낸다. */
@@ -37,7 +38,7 @@ function setup({ row = null as { nickname: string; data: unknown } | null, uid =
     signOut: async () => void server.out++,
     load: async () => { up(); return server.row },
     create: async (_, nickname, data) => { up(); if (server.row) return 'exists'; if (server.taken.includes(nickname)) return 'taken'; server.row = { nickname, data }; return 'ok' },
-    save: async (_, data) => { up(); if (!server.row) return 'gone'; server.saves.push(data); server.row = { ...server.row, data }; return 'ok' },
+    save: async (_, data, rev) => { up(); if (!server.row) return 'gone'; if (((server.row.data as Partial<Data>).rev ?? null) !== rev) return 'late'; server.saves.push(data); server.row = { ...server.row, data }; return 'ok' },
     remove: async () => { up(); server.removed = true },
   }
   const tab = (session: boolean) => createAccount({ enabled: true, session, returning, failed, api: async () => api, store, local: { read: () => browser.now, write: (s) => (browser.now = s) }, reload: () => void reloads++ })
@@ -71,7 +72,7 @@ test('처음 로그인하면 닉네임을 묻고 브라우저의 설정을 옮�
   await flush()
   expect(t.view().state).toBe('new')
   await t.account.create('새벽산책')
-  expect(t.server.row).toEqual({ nickname: '새벽산책', data: { ...saved('KeyZ'), trainer: null, career: NO_CAREER, pass: NO_PASS } })
+  expect(t.server.row).toEqual({ nickname: '새벽산책', data: { ...saved('KeyZ'), trainer: null, career: NO_CAREER, pass: NO_PASS, shop: NO_SHOP, rev: expect.any(String) } })
   // 손님으로 고른 트레이너는 물려받지 않고 가입할 때 새로 고른다.
   expect(t.browser.now.trainer).toBeNull()
   expect(t.view()).toMatchObject({ state: 'in', nickname: '새벽산책', error: null })
@@ -122,7 +123,7 @@ test('다른 계정이 못 보낸 변경은 무시한다', async () => {
 test('계정의 값이 망가졌으면 기본값으로 읽는다', async () => {
   const t = setup({ row: { nickname: '밤톨이', data: { keys: { reroll: 7 }, plans: 'x', trainer: 'x' } } })
   await t.account.start()
-  expect(t.browser.now).toEqual({ keys: DEFAULT_KEYS, plans: { active: 0, teams: [[], [], []] }, trainer: null })
+  expect(t.browser.now).toEqual({ keys: DEFAULT_KEYS, plans: { active: 0, teams: [[], [], []] }, trainer: null, wear: NO_WEAR })
 })
 
 test('바꾸고 1초 뒤에 한 번만 보낸다', async () => {
@@ -153,7 +154,7 @@ test('보내는 동안 또 바꾸면 나중 것까지 보내야 다 보낸 것�
   await t.account.start()
   let free = () => {}
   const save = t.api.save
-  t.api.save = (u, d) => new Promise((done) => (free = () => done(save(u, d))))
+  t.api.save = (u, d, v) => new Promise((done) => (free = () => done(save(u, d, v))))
   t.browser.now = saved('KeyA'); t.account.changed(); await vi.advanceTimersByTimeAsync(1000)
   t.browser.now = saved('KeyB'); t.account.changed(); free(); await flush()
   expect(t.view().unsent).toBe(true)
@@ -590,7 +591,7 @@ test('끊긴 동안 한 판은 다시 켜도 남아 있다가 한 번만 더해�
   // 저장은 됐는데 답을 받지 못한 경우
   const save = again.api.save
   let lost = true
-  again.api.save = async (u, d) => { const r = await save(u, d); if (lost) { lost = false; throw new Error('lost') } return r }
+  again.api.save = async (u, d, v) => { const r = await save(u, d, v); if (lost) { lost = false; throw new Error('lost') } return r }
   await again.account.start()
   await flush()
   expect(again.view()).toMatchObject({ unsent: true, career: { places: counts(2) } })
@@ -734,7 +735,7 @@ test('마친 판의 경험치가 계정에 더해지고, 다른 컴퓨터에서 
   expect(t.view().pass).toEqual(NO_PASS)
   const there = { at: Date.now() - 500, place: 1, team: [] }
   t.server.row = { nickname: '밤톨이', data: { ...withGames(there).data, pass: addPass(NO_PASS, [{ ...there, did: newTally() }]) } }
-  expect(t.account.finish(played(8, { orbs: 2 }))).toEqual({ xp: 100, missions: [], from: 0, to: 0 })
+  expect(t.account.finish(played(8, { orbs: 2 }))).toEqual({ xp: 100, missions: [], from: 0, to: 0, dust: 20 })
   expect(t.view().pass.xp).toBe(100)
   await vi.advanceTimersByTimeAsync(1000)
   expect(passOn(t)).toMatchObject({ xp: 400, counts: { games: 2, orbs: 2 } })
@@ -764,7 +765,7 @@ test('끊긴 동안 얻은 경험치는 다시 켜도 보이고, 답을 못 받�
   expect(again.view().pass).toEqual(once)
   const save = again.api.save
   let lost = true
-  again.api.save = async (u, d) => { const r = await save(u, d); if (lost) { lost = false; throw new Error('lost') } return r }
+  again.api.save = async (u, d, v) => { const r = await save(u, d, v); if (lost) { lost = false; throw new Error('lost') } return r }
   await again.account.start()
   await flush()
   expect(again.view()).toMatchObject({ unsent: true, pass: once })
@@ -885,11 +886,267 @@ test('시계가 늦은 컴퓨터에서 답을 못 받고 다시 보내도 한 �
   await t.account.start()
   const save = t.api.save
   let lost = true
-  t.api.save = async (u, d) => { const r = await save(u, d); if (lost) { lost = false; throw new Error('lost') } return r }
+  t.api.save = async (u, d, v) => { const r = await save(u, d, v); if (lost) { lost = false; throw new Error('lost') } return r }
   t.account.finish(played(1))
   await vi.advanceTimersByTimeAsync(2000)
   t.account.online()
   await vi.advanceTimersByTimeAsync(2000)
   expect(passOn(t)).toMatchObject({ xp: 300, counts: { games: 1 } })
   expect((t.server.row!.data as Data).career.places[0]).toBe(1)
+})
+
+/** 두 탭이 함께 읽은 뒤에 차례로 저장하게 한다. */
+function together(t: ReturnType<typeof setup>, n = 2) {
+  const { load } = t.api
+  const held: (() => void)[] = []
+  let left = n
+  t.api.load = async (u) => {
+    const row = await load(u)
+    if (left <= 0) return row
+    left--
+    await new Promise<void>((go) => { held.push(go); if (!left) held.forEach((f) => f()) })
+    return row
+  }
+}
+
+test('두 탭이 함께 읽고 차례로 저장해도 두 판이 모두 남는다', async () => {
+  inSeason()
+  const t = setup({ row: row() })
+  const other = t.tab(true)
+  await t.account.start()
+  await other.start()
+  // 서로 다른 컴퓨터처럼 못 보낸 판을 나누지 않는다.
+  t.store.setItem = () => {}
+  together(t)
+  t.account.finish(played(1))
+  vi.advanceTimersByTime(1)
+  other.finish(played(4))
+  await vi.advanceTimersByTimeAsync(3000)
+  expect((t.server.row!.data as Data).career.places).toEqual(counts(1, 4))
+  expect(passOn(t).xp).toBe(300 + 215)
+  expect([t.view().unsent, other.view().unsent]).toEqual([false, false])
+})
+
+test('계속 늦으면 세 번만 하고 못 보낸 것으로 남겼다가 다음에 보낸다', async () => {
+  const t = setup({ row: row() })
+  await t.account.start()
+  const { save } = t.api
+  let tries = 0
+  t.api.save = async () => { tries++; return 'late' }
+  t.account.finish(end(2))
+  await vi.advanceTimersByTimeAsync(10_000)
+  expect(tries).toBe(3)
+  expect(t.view().unsent).toBe(true)
+  t.api.save = save
+  t.account.online()
+  await flush()
+  expect((t.server.row!.data as Data).career.places).toEqual(counts(2))
+  expect(t.view().unsent).toBe(false)
+})
+
+test('이 버전이 모르는 칸과 더 새로운 시즌의 패스는 그대로 둔다', async () => {
+  const next = { season: PASS.season + 1, xp: 500, later: [1] }
+  const t = setup({ row: { nickname: '밤톨이', data: { ...saved('KeyX'), later: { a: 1 }, pass: next } } })
+  await t.account.start()
+  t.browser.now = saved('KeyA'); t.account.changed()
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(t.server.row!.data).toMatchObject({ later: { a: 1 }, pass: next, keys: { reroll: 'KeyA' } })
+})
+
+const shopOn = (t: ReturnType<typeof setup>) => (t.server.row!.data as Data).shop
+const richRow = (dust: number, owned: Shop['owned'] = {}) => ({ nickname: '밤톨이', data: { ...saved('KeyX'), shop: { dust, owned } } })
+
+test('마친 판의 별의모래가 계정에 더해지고, 답을 잃어도 한 번만 더해진다', async () => {
+  const t = setup({ row: richRow(40) })
+  await t.account.start()
+  const { save } = t.api
+  let lost = true
+  t.api.save = async (...a) => { const r = await save(...a); if (lost) { lost = false; throw new Error('lost') } return r }
+  expect(t.account.finish(played(3))).toMatchObject({ dust: 70 })
+  expect(t.view().shop.dust).toBe(110)
+  await vi.advanceTimersByTimeAsync(1000)
+  t.account.online()
+  await flush()
+  expect(shopOn(t)).toEqual({ dust: 110, owned: {} })
+  expect(t.view()).toMatchObject({ unsent: false, shop: { dust: 110 } })
+  t.account.finish(end(8))
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(shopOn(t).dust).toBe(110)
+})
+
+test('손님도 모으고 사며, 가입하면 한 번만 옮긴다', async () => {
+  const guest = setup({ uid: null, session: false })
+  for (let i = 0; i < 6; i++) { guest.account.finish(played(1)); vi.advanceTimersByTime(1) }
+  expect(await guest.account.buy('trainer:florist')).toBe('ok')
+  expect(await guest.account.buy('trainer:florist')).toBe('owned')
+  expect(await guest.account.buy('trainer:heroine')).toBe('poor')
+  expect(balance(guest.tab(false).view().shop)).toBe(100)
+  const t = setup()
+  for (const k of ['pft:career', 'pft:pass', 'pft:shop']) t.items.set(k, guest.items.get(k)!)
+  await t.account.start()
+  await t.account.create('새벽산책')
+  expect(shopOn(t)).toEqual({ dust: 600, owned: { 'trainer:florist': [500, 'dust'] } })
+  expect(t.items.has('pft:shop')).toBe(false)
+  expect(t.tab(false).view().shop).toEqual(NO_SHOP)
+})
+
+test('이미 있는 계정으로 로그인하면 손님이 산 것이 섞이지 않는다', async () => {
+  const t = setup({ row: richRow(10) })
+  t.items.set('pft:shop', JSON.stringify({ dust: 900, owned: { 'trainer:florist': [500, 'dust'] } }))
+  await t.account.start()
+  expect(t.view().shop).toEqual({ dust: 10, owned: {} })
+  await t.account.signOut()
+  expect(t.view().shop.dust).toBe(900)
+})
+
+test('손님이 한 탭에서 산 것을 다른 탭에서 마친 판이 덮지 않는다', async () => {
+  const t = setup({ uid: null, session: false })
+  t.items.set('pft:shop', JSON.stringify({ dust: 500, owned: {} }))
+  const [a, b] = [t.tab(false), t.tab(false)]
+  await a.buy('trainer:florist')
+  b.finish(played(1))
+  expect(b.view().shop).toEqual({ dust: 600, owned: { 'trainer:florist': [500, 'dust'] } })
+})
+
+test('못 보낸 판의 별의모래까지 합쳐 사고, 저장된 뒤에만 가진 것이 된다', async () => {
+  const t = setup({ row: richRow(450) })
+  await t.account.start()
+  t.account.finish(played(5))
+  let free = () => {}
+  const { save } = t.api
+  t.api.save = (...a) => new Promise((done) => (free = () => done(save(...a))))
+  const buying = t.account.buy('trainer:florist')
+  await flush()
+  expect(t.view().shop.owned).toEqual({})
+  free()
+  expect(await buying).toBe('ok')
+  expect(shopOn(t)).toEqual({ dust: 500, owned: { 'trainer:florist': [500, 'dust'] } })
+  expect(t.view()).toMatchObject({ unsent: false, shop: shopOn(t), career: { places: counts(5) } })
+  expect(t.server.saves).toHaveLength(1)
+})
+
+test('다른 컴퓨터에서 먼저 썼으면 사지 못하고 진짜 잔액을 보인다', async () => {
+  const t = setup({ row: richRow(600) })
+  await t.account.start()
+  t.server.row = richRow(600, { 'trainer:heroine': [500, 'dust'] })
+  expect(await t.account.buy('trainer:florist')).toBe('poor')
+  expect(t.server.saves).toEqual([])
+  expect(balance(t.view().shop)).toBe(100)
+  expect(await t.account.buy('trainer:heroine')).toBe('owned')
+})
+
+test('두 탭이 함께 사면 돈만큼만 사진다', async () => {
+  for (const [dust, results] of [[1000, ['ok', 'ok']], [700, ['ok', 'poor']]] as const) {
+    const t = setup({ row: richRow(dust) })
+    const other = t.tab(true)
+    await t.account.start()
+    await other.start()
+    together(t)
+    const got = await Promise.all([t.account.buy('trainer:florist'), other.buy('trainer:heroine')])
+    expect(got.sort()).toEqual(results)
+    expect(Object.keys(shopOn(t).owned)).toHaveLength(results.filter((r) => r === 'ok').length)
+  }
+})
+
+test('저장됐는데 답을 잃으면 산 것으로 알고 값은 한 번만 낸다', async () => {
+  const t = setup({ row: richRow(1200) })
+  await t.account.start()
+  t.account.finish(played(1))
+  const { save } = t.api
+  let lost = true
+  t.api.save = async (...a) => { const r = await save(...a); if (lost) { lost = false; throw new Error('lost') } return r }
+  expect(await t.account.buy('trainer:florist')).toBe('ok')
+  expect(balance(t.view().shop)).toBe(800)
+  await vi.advanceTimersByTimeAsync(3000)
+  expect(shopOn(t)).toEqual({ dust: 1300, owned: { 'trainer:florist': [500, 'dust'] } })
+  expect(t.view().unsent).toBe(false)
+})
+
+test('끊겨 있으면 사지 못하고, 나중에 저절로 사지지 않는다', async () => {
+  const t = setup({ row: richRow(900) })
+  await t.account.start()
+  t.server.down = true
+  expect(await t.account.buy('trainer:florist')).toBe('off')
+  // 저장을 보낸 뒤에 끊기면 샀는지 모른다.
+  t.server.down = false
+  t.api.save = async () => { t.server.down = true; throw new Error('fetch failed') }
+  expect(await t.account.buy('trainer:florist')).toBe('lost')
+  t.server.down = false
+  t.account.online()
+  await vi.advanceTimersByTimeAsync(3000)
+  expect(shopOn(t).owned).toEqual({})
+  const off = setup({ row: richRow(900), cache: { ...mine, unsent: false } })
+  off.server.down = true
+  await off.account.start()
+  expect(await off.account.buy('trainer:florist')).toBe('off')
+})
+
+test('사는 중에 로그아웃하면 다음 사람에게 들어가지 않는다', async () => {
+  const t = setup({ row: richRow(900) })
+  await t.account.start()
+  let free = () => {}
+  const { save } = t.api
+  t.api.save = (...a) => new Promise((done) => (free = () => done(save(...a))))
+  const buying = t.account.buy('trainer:florist')
+  await flush()
+  await t.account.signOut(true)
+  free()
+  expect(await buying).toBe('lost')
+  expect(t.view().shop).toEqual(NO_SHOP)
+  expect(t.items.has('pft:shop')).toBe(false)
+})
+
+test('쓰는 것을 바꾸면 계정에 저장되고, 처음 고른 트레이너는 그대로다', async () => {
+  const t = setup({ row: richRow(0, { 'trainer:florist': [500, 'dust'] }) })
+  await t.account.start()
+  t.browser.now = { ...t.browser.now, wear: { ...NO_WEAR, trainer: 'florist' } }
+  t.account.changed()
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(t.server.row!.data).toMatchObject({ trainer: 'girl', wear: { trainer: 'florist' } })
+  const there = setup({ row: t.server.row })
+  await there.account.start()
+  expect(there.browser.now).toMatchObject({ trainer: 'girl', wear: { trainer: 'florist' } })
+})
+
+const guestShop = (dust: number) => JSON.stringify({ dust, owned: {} })
+
+test('가입하는 동안 다른 탭에서 손님으로 산 것도 계정으로 옮겨진다', async () => {
+  const t = setup()
+  t.items.set('pft:shop', guestShop(600))
+  await t.account.start()
+  expect(t.view().state).toBe('new')
+  const other = t.tab(false)
+  await other.start()
+  expect(await other.buy('trainer:florist')).toBe('ok')
+  await t.account.create('새벽산책')
+  expect((t.server.row!.data as Data).shop.owned).toHaveProperty('trainer:florist')
+  expect(t.view().shop.owned).toHaveProperty('trainer:florist')
+})
+
+test('브라우저에 읽히기만 하고 적히지 않으면 이 탭의 것을 잃지 않는다', async () => {
+  const t = setup({ uid: null, session: false })
+  t.items.set('pft:shop', guestShop(600))
+  await t.account.start()
+  t.store.setItem = () => { throw new Error('QuotaExceededError') }
+  expect(await t.account.buy('trainer:florist')).toBe('ok')
+  t.account.give(100)
+  expect(t.view().shop).toMatchObject({ dust: 700, owned: { 'trainer:florist': [500, 'dust'] } })
+})
+
+test('손님이 다른 탭에서 써서 못 사면 남은 것을 바로 보인다', async () => {
+  const t = setup({ uid: null, session: false })
+  t.items.set('pft:shop', guestShop(600))
+  const other = t.tab(false)
+  await t.account.start()
+  await other.start()
+  await t.account.buy('trainer:florist')
+  expect(await other.buy('trainer:professor')).toBe('poor')
+  expect(other.view().shop.owned).toHaveProperty('trainer:florist')
+})
+
+test('지워진 계정에서 사면 보내지 않았으니 사지 못했다고 알린다', async () => {
+  const t = setup({ row: richRow(600) })
+  await t.account.start()
+  t.server.row = null
+  expect(await t.account.buy('trainer:florist')).toBe('off')
 })

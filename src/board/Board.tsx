@@ -55,6 +55,10 @@ export interface BoardProps {
   lit?: ReadonlySet<string>
   /** 전투에서 lit 이 가리키는 진영. 보고 있는 사람이 위쪽일 수 있다. */
   litSide?: Side
+  /** 이로치로 보일 내 포켓몬 */
+  shinies?: ReadonlySet<string>
+  /** 내 포켓몬이 선 쪽. 내 것이 없으면 null */
+  shinySide?: Side | null
   /** 보고 있는 전투 */
   fight: Fight | null
   /** 내 전투. 다른 전투를 봐도 이 전투가 끝나야 라운드가 끝난다. */
@@ -83,6 +87,8 @@ export interface BoardProps {
   /** 내 전투를 시작하는 모습 */
   entrance?: EntranceKind
   onStage?: (stage: Stage | null) => void
+  /** 내 맵의 이름. 없으면 1번 도로 */
+  map?: string
   /** 다른 사람의 맵. 좌우를 뒤집어 다른 곳임을 알린다. */
   abroad?: boolean
   /** 상대 맵에서 막 돌아왔다. 보드의 유닛이 볼에서 나온다. */
@@ -172,9 +178,9 @@ function inspects(e: ThreeEvent<PointerEvent>): boolean {
   return true
 }
 
-type IdleProps = Omit<BoardProps, 'speed' | 'quality' | 'onDone' | 'onLog' | 'onResult' | 'onStage' | 'entrance' | 'abroad' | 'interest' | 'trainers' | 'round' | 'orbs' | 'onCollect' | 'full' | 'onFull' | 'live' | 'onHurt' | 'side' | 'own' | 'pad'> & { effects: React.RefObject<EffectsApi | null> }
+type IdleProps = Omit<BoardProps, 'speed' | 'quality' | 'onDone' | 'onLog' | 'onResult' | 'onStage' | 'entrance' | 'map' | 'abroad' | 'interest' | 'trainers' | 'round' | 'orbs' | 'onCollect' | 'full' | 'onFull' | 'live' | 'onHurt' | 'side' | 'own' | 'pad'> & { effects: React.RefObject<EffectsApi | null> }
 
-function Idle({ effects, units, foes = NONE, room, level, lit, litSide = 'a', fight, selected, onMove, onSelect, onHover, onItem, onDrag, onDropOut, onInspect, pointed, returned }: IdleProps) {
+function Idle({ effects, units, foes = NONE, room, level, lit, litSide = 'a', shinies, shinySide = 'a', fight, selected, onMove, onSelect, onHover, onItem, onDrag, onDropOut, onInspect, pointed, returned }: IdleProps) {
   const { camera, gl } = useThree()
   const shown = useMemo(() => units.filter((u) => !fight || u.pos.zone === 'bench'), [units, fight])
   const views = useMemo(() => {
@@ -313,6 +319,7 @@ function Idle({ effects, units, foes = NONE, room, level, lit, litSide = 'a', fi
           key={u.uid}
           view={views.get(u.uid)!}
           selected={u.pos.zone === 'board'}
+          shiny={shinySide === 'b' && shinies?.has(u.defId)}
           lit={(litSide === 'b' && lit?.has(u.defId)) || (pointed?.on === 'unit' && pointed.id === u.uid)}
           onPointerDown={(e) => {
             if (inspects(e)) return onInspect?.({ on: 'unit', id: u.uid }, e.timeStamp)
@@ -329,6 +336,7 @@ function Idle({ effects, units, foes = NONE, room, level, lit, litSide = 'a', fi
           key={u.uid}
           view={views.get(u.uid)!}
           selected={selected?.on === 'unit' && selected.id === u.uid}
+          shiny={shinySide === 'a' && shinies?.has(u.defId)}
           lit={(litSide === 'a' && lit?.has(u.defId)) || (pointed?.on === 'unit' && pointed.id === u.uid)}
           onPointerDown={grab(u.uid)}
           onHover={(on) => onHover?.({ on: 'unit', id: u.uid }, on)}
@@ -345,7 +353,7 @@ type People = React.RefObject<(TrainerApi | null)[]>
 const ORB_FX = { grey: 'steel', blue: 'water', gold: 'electric', loose: 'electric' } as const
 const body = ({ x, z }: Point) => ({ x, y: 0.55, z })
 
-interface BattleProps extends Pick<BoardProps, 'onHover' | 'onItem' | 'onSelect' | 'onInspect' | 'onLog' | 'pointed' | 'lit' | 'litSide'> {
+interface BattleProps extends Pick<BoardProps, 'onHover' | 'onItem' | 'onSelect' | 'onInspect' | 'onLog' | 'pointed' | 'lit' | 'litSide' | 'shinies' | 'shinySide'> {
   fight: Fight
   own: Fight
   live: Fight
@@ -365,7 +373,7 @@ interface BattleProps extends Pick<BoardProps, 'onHover' | 'onItem' | 'onSelect'
   onStage?: (stage: Stage | null) => void
 }
 
-function Battle({ from, hold, fight, own, live, speed, paused, effects, people, clock, round, onDone, onHurt, onResult, entrance, onStage, onHover, onItem, onSelect, onInspect, onLog, pointed, lit, litSide = 'a' }: BattleProps) {
+function Battle({ from, hold, fight, own, live, speed, paused, effects, people, clock, round, onDone, onHurt, onResult, entrance, onStage, onHover, onItem, onSelect, onInspect, onLog, pointed, lit, litSide = 'a', shinies, shinySide = 'a' }: BattleProps) {
   const home = useMemo(() => {
     const player = new BattlePlayer(own.result.events, entrance)
     return from ? player.resume(from.tick, (Date.now() - from.at) / 1000) : player
@@ -465,6 +473,7 @@ function Battle({ from, hold, fight, own, live, speed, paused, effects, people, 
       key={v.id}
       view={v}
       now={now}
+      shiny={v.side === shinySide && shinies?.has(v.defId)}
       lit={(v.side === litSide && lit?.has(v.defId)) || (pointed?.on === 'fighter' && pointed.id === v.id)}
       onPointerDown={(e) => {
         if (!v.alive || v.out < 1) return
@@ -500,7 +509,7 @@ function Resolution({ quality, onChange }: { quality: Settings['quality']; onCha
   return null
 }
 
-export default function Board({ fight, own = fight, speed, quality, hold = false, from = null, onDone, onDrawn, onResult, entrance, onStage, abroad = false, interest, trainers = [], round = 1, orbs, onCollect, full, onFull, live, onHurt, side = 236, pad = NO_PAD, onLog, ...rest }: BoardProps) {
+export default function Board({ fight, own = fight, speed, quality, hold = false, from = null, onDone, onDrawn, onResult, entrance, onStage, map = 'road', abroad = false, interest, trainers = [], round = 1, orbs, onCollect, full, onFull, live, onHurt, side = 236, pad = NO_PAD, onLog, ...rest }: BoardProps) {
   const [dpr, setDpr] = useState(1)
   const world = useRef<THREE.Group>(null)
   const effects = useRef<EffectsApi>(null)
@@ -536,7 +545,7 @@ export default function Board({ fight, own = fight, speed, quality, hold = false
         <FitCamera side={side} pad={pad} />
         <Resolution quality={quality} onChange={setDpr} />
         <group ref={world}>
-          <Field fighting={!!fight} abroad={abroad} />
+          <Field map={map} fighting={!!fight} abroad={abroad} />
           {interest && <Interest {...interest} onGround={(x, y) => me()?.go(x, y)} />}
           {trainers.map(({ key, look }, i) => (
             <Trainer key={`${key}:${i}`} ref={(t) => void (people.current[i] = t)} look={look} home={i ? across(HOME) : HOME} onMove={(x, y) => tags.current[i]?.move(x, y)} />
@@ -556,7 +565,7 @@ export default function Board({ fight, own = fight, speed, quality, hold = false
             />
           )}
           <Idle effects={effects} fight={fight} {...rest} />
-          {fight && own && <Battle people={people} clock={clock} onHurt={onHurt} round={round} fight={fight} own={own} live={live ?? own} speed={speed} paused={lost} hold={hold} from={from} effects={effects} onDone={onDone} onResult={onResult} entrance={entrance} onStage={onStage} onLog={onLog} onHover={rest.onHover} onItem={rest.onItem} onSelect={rest.onSelect} onInspect={rest.onInspect} pointed={rest.pointed} lit={rest.lit} litSide={rest.litSide} />}
+          {fight && own && <Battle people={people} clock={clock} onHurt={onHurt} round={round} fight={fight} own={own} live={live ?? own} speed={speed} paused={lost} hold={hold} from={from} effects={effects} onDone={onDone} onResult={onResult} entrance={entrance} onStage={onStage} onLog={onLog} onHover={rest.onHover} onItem={rest.onItem} onSelect={rest.onSelect} onInspect={rest.onInspect} pointed={rest.pointed} lit={rest.lit} litSide={rest.litSide} shinies={rest.shinies} shinySide={rest.shinySide} />}
           <Effects key={quality} ref={effects} world={world} max={calm.matches ? QUALITY.low.particles : QUALITY[quality].particles} />
         </group>
       </Canvas>

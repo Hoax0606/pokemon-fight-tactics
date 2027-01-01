@@ -1,3 +1,4 @@
+import { TRAINERS } from '../data/trainers'
 import { expect, test } from 'vitest'
 import { CONFIG } from '../data/config'
 import { UNITS } from '../data/units'
@@ -57,12 +58,14 @@ test('기권하면 그때 남은 사람 가운데 꼴찌다', () => {
   expect(givenUp({ ...s, players: s.players.map((p) => (p.id > 5 ? { ...p, place: p.id + 1 } : p)) }).place).toBe(6)
 })
 
-test('가득 찬 기록과 팀 셋과 패스가 계정 한 칸(16KB)에 들어간다', () => {
+test('가득 찬 기록과 팀 셋과 패스와 모두 산 상점이 계정 한 칸(16KB)에 들어간다', () => {
   const long = [...UNITS].sort((a, b) => b.id.length - a.id.length).slice(0, CONFIG.maxLevel).map((u) => u.id)
   const career = addGames({ ...NO_CAREER, places: Array(8).fill(9999) }, Array.from({ length: KEPT }, (_, i) => ({ at: 1.8e12 + i, place: 8, team: long.map((id): [string, 3] => [id, 3]) })))
   const counts = Object.fromEntries([EVERY_WEEK, ...WEEKLY.flat(), ...ONCE].map((m) => [m.id, 9999]))
   const pass = { season: PASS.season, xp: 999_999, counts, units: UNITS.map((u) => u.id), types: Object.keys(SYNERGIES) }
   // 데이터베이스는 쉼표와 쌍점 뒤에 빈칸을 하나씩 넣어 잰다.
-  const text = JSON.stringify({ career, plans: { active: 2, teams: [long, long, long] }, pass }).replace(/[,:]/g, '$& ')
+  const owned = Object.fromEntries([...TRAINERS.map((t) => `trainer:${t.id}`), ...['stadium', 'ruins', 'sea'].map((m) => `map:${m}`), ...UNITS.map((u) => `shiny:${u.id}`)].map((id) => [id, [500, 'dust']]))
+  const wear = { trainer: 'beachcomber', map: 'stadium', shinies: UNITS.map((u) => u.id) }
+  const text = JSON.stringify({ career, plans: { active: 2, teams: [long, long, long] }, pass, shop: { dust: 9_999_999, owned }, wear, rev: 'abcdefghijkl' }).replace(/[,:]/g, '$& ')
   expect(new TextEncoder().encode(text).length).toBeLessThan(16384 - 2000)
 })

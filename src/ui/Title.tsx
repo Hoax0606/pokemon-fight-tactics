@@ -1,17 +1,20 @@
 import { type ReactNode, Suspense, lazy, useEffect, useState } from 'react'
 import { Credits } from './Credits'
 import type { AccountView } from '../account/account'
-import { type TrainerId, trainerOf } from '../data/trainers'
+import type { TrainerId } from '../data/trainers'
 import { account } from '../account/useAccount'
 import { Friends } from './Friends'
 import { LobbyIcon, type LobbyIconName } from './LobbyIcon'
 import { Login } from './Login'
 import logo from './logo-wide.png'
+import { Locker } from './Locker'
+import { Market, marketHead } from './Market'
 import { Pass, PassCard, passHead } from './Pass'
 import { PickTrainer, Profile } from './Profile'
 import { Recover } from './Recover'
 import { Room } from './Room'
 import type { Plans } from '../save/save'
+import { type Wear, worn } from '../save/shop'
 
 // 배경을 받지 못해도 메뉴는 그대로 쓸 수 있어야 한다.
 const StartTown = lazy(() => import('../board/StartTown').catch(() => ({ default: () => <></> })))
@@ -21,6 +24,9 @@ interface TitleProps {
   /** 아직 고르지 않았으면 null */
   trainer: TrainerId | null
   onTrainer: (id: TrainerId) => void
+  /** 상점에서 산 것 가운데 쓰는 것 */
+  wear: Wear
+  onWear: (w: Wear) => void
   message: string | null
   /** 판을 마치고 로비로 돌아왔다. */
   inRoom: boolean
@@ -44,16 +50,20 @@ const MODES: Mode[] = [
   { name: '랭크전', text: '다른 사람들과 등급을 걸고 겨룹니다.', icon: 'trophy', locked: true },
 ]
 
-export function Title({ user, trainer, onTrainer, message, inRoom, plans, plan, onNew, onSettings }: TitleProps) {
-  const [page, setPage] = useState<'pick' | 'room' | 'pass' | null>(inRoom ? 'room' : null)
+export function Title({ user, trainer, onTrainer, wear, onWear, message, inRoom, plans, plan, onNew, onSettings }: TitleProps) {
+  const [page, setPage] = useState<'pick' | 'room' | 'pass' | 'shop' | null>(inRoom ? 'room' : null)
   // 메인 화면으로 돌아오면 들어갈 때 누른 단추에 초점을 돌려준다.
-  const [last, setLast] = useState<'pick' | 'pass' | null>(inRoom ? 'pick' : null)
+  const [last, setLast] = useState<'pick' | 'pass' | 'shop' | null>(inRoom ? 'pick' : null)
   const [credits, setCredits] = useState(false)
-  const go = (to: 'pick' | 'pass') => {
+  const [locker, setLocker] = useState(false)
+  const go = (to: 'pick' | 'pass' | 'shop') => {
     setPage(to)
     setLast(to)
   }
   const back = () => setPage(null)
+  /** 게임 로비의 꾸미기에서 상점에 갔으면 게임 로비로 돌아온다. */
+  const [fromRoom, setFromRoom] = useState(false)
+  const look = worn(user.shop, wear, trainer).trainer
   const notice = message ?? (user.state === 'in' ? user.error : null)
   const login = user.state === 'new' || user.ask
   // 계정을 아직 읽지 못했으면 이미 골랐는지 모르므로 묻지 않는다.
@@ -85,11 +95,15 @@ export function Title({ user, trainer, onTrainer, message, inRoom, plans, plan, 
           </Page>
         ) : page === 'room' ? (
           <Page key="room" title="AI 대전 로비" onBack={() => go('pick')}>
-            <Room user={user} trainer={trainerOf(0, trainer)} plans={plans} plan={plan} onStart={onNew} onClose={back} />
+            <Room user={user} trainer={look} plans={plans} plan={plan} onStart={onNew} onLocker={() => setLocker(true)} onClose={back} />
           </Page>
         ) : page === 'pass' ? (
           <Page {...passHead} onBack={back} autoFocus>
             <Pass pass={user.pass} />
+          </Page>
+        ) : page === 'shop' ? (
+          <Page {...marketHead(user)} onBack={() => setPage(fromRoom ? 'room' : null)} autoFocus>
+            <Market user={user} first={trainer} wear={wear} onWear={onWear} />
           </Page>
         ) : (
           <div className="lobby">
@@ -112,7 +126,12 @@ export function Title({ user, trainer, onTrainer, message, inRoom, plans, plan, 
                   </span>
                 </button>
               )}
-              <button className="tag" disabled aria-label="상점 (개발 중)" title="개발 중">
+              <button className="tag" onClick={() => setLocker(true)}>
+                <span>
+                  <b>꾸미기</b>
+                </span>
+              </button>
+              <button className="tag" onClick={() => (setFromRoom(false), go('shop'))} autoFocus={last === 'shop'}>
                 <span>
                   <b>상점</b>
                 </span>
@@ -128,7 +147,7 @@ export function Title({ user, trainer, onTrainer, message, inRoom, plans, plan, 
                 </span>
               </button>
             </nav>
-            <Profile user={user} trainer={trainerOf(0, trainer)} />
+            <Profile user={user} trainer={look} />
             <Friends />
             <PassCard pass={user.pass} onOpen={() => go('pass')} autoFocus={last === 'pass'} />
             {notice && <p role="status">{notice}</p>}
@@ -139,6 +158,20 @@ export function Title({ user, trainer, onTrainer, message, inRoom, plans, plan, 
           않았습니다.
         </footer>
       </div>
+      {locker && (
+        <Locker
+          user={user}
+          first={trainer}
+          wear={wear}
+          onWear={onWear}
+          onShop={() => {
+            setLocker(false)
+            setFromRoom(page === 'room')
+            go('shop')
+          }}
+          onClose={() => setLocker(false)}
+        />
+      )}
       {credits && <Credits onClose={() => setCredits(false)} />}
     </main>
   )

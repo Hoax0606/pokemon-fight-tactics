@@ -1,3 +1,4 @@
+import { GOODS } from './data/shop'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { PERSONALITIES } from './ai/personalities'
 import Board from './board/Board'
@@ -16,6 +17,10 @@ const INTEREST: InterestProps = { who: [0, 1], mine: 5, foe: 3, onHover: () => {
 
 const FIELDS = ['firestorm', 'tree', 'freeze', 'tidal'] as const
 
+/** ?shiny 면 내 편을 파는 이로치로 채운다. */
+const SHINY = location.search.includes('shiny') ? GOODS.filter((g) => g.kind === 'shiny').map((g) => g.id.slice(6)) : null
+const SHINIES = new Set(SHINY)
+
 /** 30마리가 쉬지 않고 공격하고 적 5마리씩 맞히는 기술을 쓰며 2초마다 전장 시너지(불비, 나무, 얼음, 해일)가 차례로 터지는 전투. 아무도 쓰러지지 않는다. */
 function stressFight(): Fight {
   const events: BattleEvent[] = Array.from({ length: PER_SIDE * 2 }, (_, id) => {
@@ -23,7 +28,7 @@ function stressFight(): Fight {
     const n = id % PER_SIDE
     const row = Math.floor(n / 7)
     return {
-      t: 0, k: 'spawn', id, side: a ? 'a' : 'b', defId: UNITS[id * 2].id, star: ((id % 3) + 1) as Star,
+      t: 0, k: 'spawn', id, side: a ? 'a' : 'b', defId: a && SHINY ? SHINY[n % SHINY.length] : UNITS[id * 2].id, star: ((id % 3) + 1) as Star,
       at: { r: a ? 4 + row : 3 - row, c: n % 7 }, hp: 1000, scale: 1, clone: false, items: [],
     }
   })
@@ -115,7 +120,7 @@ export default function PerfTest() {
 
   return (
     <div className="perf">
-      <Board units={[]} fight={fight} speed={1} quality={quality} selected={null} onSelect={() => {}} interest={INTEREST} trainers={TRAINERS} onDone={() => {}} onDrawn={() => { drawn.current = true }} />
+      <Board map={new URLSearchParams(location.search).get('map') ?? undefined} shinies={SHINIES} units={[]} fight={fight} speed={1} quality={quality} selected={null} onSelect={() => {}} interest={INTEREST} trainers={TRAINERS} onDone={() => {}} onDrawn={() => { drawn.current = true }} />
       <dl id="perf-result" data-done={!!result}>
         {result ? (
           Object.entries(result).map(([name, value]) => (

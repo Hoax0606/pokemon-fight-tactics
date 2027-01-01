@@ -5,6 +5,7 @@ import { reviveFight } from '../game/match'
 import { checkTally } from '../game/tally'
 import type { Fight, MatchState } from '../game/types'
 import { type Keys, loadKeys } from '../ui/keys'
+import { type Wear, checkWear } from './shop'
 
 export interface Settings {
   quality: 'auto' | 'high' | 'low'
@@ -14,11 +15,13 @@ export interface Settings {
   shortcuts: boolean
   /** 보드 옆에 설 내 트레이너. 아직 고르지 않았으면 null */
   trainer: TrainerId | null
+  /** 상점에서 산 것 가운데 쓰는 것 */
+  wear: Wear
 }
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
 const MATCH = 'pft:match'
-const SETTINGS = 'pft:settings'
+export const SETTINGS = 'pft:settings'
 /** 1 은 준비 단계만 저장하던 형식, 2 는 한 일을 세지 않던 형식이다. 그대로 읽을 수 있다. */
 const VERSIONS = [1, 2, 3]
 
@@ -158,5 +161,6 @@ export function loadSettings(store?: Store): Settings {
     keys: loadKeys(s?.keys),
     shortcuts: s?.shortcuts !== false,
     trainer: checkTrainer(s?.trainer),
+    wear: checkWear(s?.wear),
   }
 }

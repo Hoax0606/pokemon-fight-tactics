@@ -1,7 +1,8 @@
 // 받아 둔 그림(sprites/)에서 게임이 쓰는 그림판을 만든다: node tools/roster/sheets.mjs
 // 얼굴 초상화는 폴더마다 portrait.png 와 portrait-credits.txt 로 둔다 (SpriteCollab 의 portrait/<폴더>/Normal.png, credits.txt).
+// 이로치는 폴더 안의 shiny/ 에 같은 이름으로 둔다 (SpriteCollab 의 <폴더>/0000/0001/). 있는 것만 src/assets/shiny/ 에 묶는다.
 // 포켓몬마다 한 장. 왼쪽 방향은 게임에서 뒤집어 쓰므로 앞, 오른앞, 오른쪽, 오른뒤, 뒤 다섯 줄만 담는다.
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { access, copyFile, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { chromium } from 'playwright-core'
 
 const at = (path) => new URL(path, import.meta.url)
@@ -33,8 +34,11 @@ async function wildLine([name, folder]) {
   const xml = await readFile(at(`sprites/${folder}/AnimData.xml`), 'utf8')
   const size = (block, tag) => Number(block.match(new RegExp(`<${tag}>(\\d+)<`))[1])
   const anims = Object.fromEntries(ANIMS.map((anim) => {
-    const block = xml.match(/<Anim>[\s\S]*?<\/Anim>/g).find((b) => b.includes(`<Name>${anim}</Name>`))
-    return [anim, { file: `${anim}-Anim.png`, w: size(block, 'FrameWidth'), h: size(block, 'FrameHeight'), frames: ends(xml, anim).length }]
+    const find = (name) => xml.match(/<Anim>[\s\S]*?<\/Anim>/g).find((b) => b.includes(`<Name>${name}</Name>`))
+    // 복사본은 그림 파일이 따로 없다.
+    const from = find(anim).match(/<CopyOf>(\w+)</)?.[1] ?? anim
+    const block = find(from)
+    return [anim, { file: `${from}-Anim.png`, w: size(block, 'FrameWidth'), h: size(block, 'FrameHeight'), frames: ends(xml, anim).length }]
   }))
   return { names: [name], mons: [{ name, folder, anims, by: await drawnBy(`${folder}/credits.txt`, ANIMS) }] }
 }
@@ -144,31 +148,41 @@ async function statue(src) {
 
 const browser = await chromium.launch({ channel: 'chrome' })
 const page = await browser.newPage()
-const sheets = {}
-await mkdir(at('../../src/assets/sprites/'), { recursive: true })
-for (const mon of lines.flatMap((l) => l.mons)) {
+/** 네 가지 움직임을 한 장으로 묶어 into 에 적고, 장면의 자리를 돌려준다. */
+async function sheet(mon, id, into) {
   const dir = `sprites/${mon.folder}/`
   const xml = await readFile(at(`${dir}AnimData.xml`), 'utf8')
   const anims = await Promise.all(
     ANIMS.map(async (name) => {
       const { file, w, h, frames } = mon.anims[name]
-      const still = name === 'Attack' && far.has(mon.folder.replace('/', '-'))
+      const still = name === 'Attack' && far.has(id)
       const e = ends(xml, name)
       if (e.length !== frames) throw new Error(`${mon.name} ${name}: 그림 ${frames}장, 시간 ${e.length}개`)
       return { name, w, h, frames, still, ends: e, src: `data:image/png;base64,${await readFile(at(dir + file), 'base64')}` }
     }),
   )
   const { meta, png } = await page.evaluate(pack, anims)
-  const id = mon.folder.replace('/', '-')
-  sheets[id] = meta
-  await writeFile(at(`../../src/assets/sprites/${id}.png`), Buffer.from(png, 'base64'))
+  await mkdir(at(into), { recursive: true })
+  await writeFile(at(`${into}${id}.png`), Buffer.from(png, 'base64'))
+  return meta
 }
 const mons = lines.flatMap((l) => l.mons)
+const [sheets, shinies] = [{}, {}]
+for (const mon of mons) {
+  const id = mon.folder.replace('/', '-')
+  sheets[id] = await sheet(mon, id, '../../src/assets/sprites/')
+  const folder = `${mon.folder}/shiny`
+  if (!(await access(at(`sprites/${folder}`)).then(() => true, () => false))) continue
+  const shiny = (await wildLine([mon.name, folder])).mons[0]
+  shinies[id] = await sheet(shiny, id, '../../src/assets/shiny/')
+  await copyFile(at(`sprites/${folder}/portrait.png`), at(`../../src/assets/shiny/${id}-face.png`))
+  mon.shinyBy = [...shiny.by, ...(await drawnBy(`${folder}/portrait-credits.txt`, ['Normal']))]
+}
 const folders = Object.fromEntries(mons.map((m) => [m.folder.replace('/', '-'), m.folder]))
 const faces = await Promise.all(Object.keys(folders).sort().map(async (id) => `data:image/png;base64,${await readFile(at(`sprites/${folders[id]}/portrait.png`), 'base64')}`))
 await writeFile(at('../../src/assets/sprites/faces.png'), Buffer.from(await page.evaluate(packFaces, { list: faces, cols: 12, side: 40 }), 'base64'))
 await writeFile(at('../../src/assets/sprites/statue.png'), Buffer.from(await page.evaluate(statue, `data:image/png;base64,${await readFile(at('sprites/0052/Idle-Anim.png'), 'base64')}`), 'base64'))
-for (const m of mons) m.by = [...m.by, ...(await drawnBy(`${m.folder}/portrait-credits.txt`, ['Normal']))]
+for (const m of mons) m.by = [...m.by, ...(await drawnBy(`${m.folder}/portrait-credits.txt`, ['Normal'])), ...(m.shinyBy ?? [])]
 await browser.close()
 // 게임 안 제작자 화면에 쓰는 자료
 const names = [...new Set(lines.map((l) => l.names.at(-1)))]
@@ -177,5 +191,6 @@ await writeFile(
   at('../../src/data/credits.json'),
   `{\n${lines.map((l) => `"${l.names.at(-1)}": ${JSON.stringify([...new Map(l.mons.flatMap((m) => m.by).map((c) => [c.join(), c])).values()])}`).join(',\n')}\n}\n`,
 )
-await writeFile(at('../../src/board/sheets.json'), `{\n${Object.entries(sheets).map(([k, v]) => `"${k}": ${JSON.stringify(v)}`).join(',\n')}\n}\n`)
-console.log(`${Object.keys(sheets).length}마리`)
+for (const [name, all] of Object.entries({ sheets, shinySheets: shinies }))
+  await writeFile(at(`../../src/board/${name}.json`), `{\n${Object.entries(all).map(([k, v]) => `"${k}": ${JSON.stringify(v)}`).join(',\n')}\n}\n`)
+console.log(`${Object.keys(sheets).length}마리, 이로치 ${Object.keys(shinies).length}마리`)

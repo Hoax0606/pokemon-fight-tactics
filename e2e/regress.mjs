@@ -251,7 +251,7 @@ await step('로비 크기', async () => {
   const dot = async (width, height) => { await q.setViewportSize({ width, height }); await q.waitForTimeout(250); return q.evaluate(() => { const c = document.querySelector('.town canvas'); return (c.getBoundingClientRect().width / c.width) * c.getContext('2d').getTransform().a }) }
   const box = (sel) => still(q).then(() => q.evaluate((sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round) }, sel))
   const at = async (name, sel, want) => { const got = await box(sel); ok(`시안 자리: ${name} ${got}`, got.every((v, i) => Math.abs(v - want[i]) <= 1)) }
-  await at('로고', '.lobby h1 img', [14, 10, 348, 84]); await at('플레이', '.play', [888, 550, 372, 124]); await at('친구 창', '.friends', [1008, 74, 256, 236]); await at('상점', '.lobby nav button', [938, 14, 94, 48])
+  await at('로고', '.lobby h1 img', [14, 10, 348, 84]); await at('플레이', '.play', [888, 550, 372, 124]); await at('친구 창', '.friends', [1008, 74, 256, 236]); await at('상점', '.lobby nav button:nth-last-child(3)', [938, 14, 94, 48])
   await q.locator('.play').click(); await at('첫 카드', '.modes li', [196, 148, 280, 404]); await at('선택', '.start-match', [212, 468, 248, 64]); await q.keyboard.press('Escape')
   await q.locator('.pass-card').click(); await at('첫 보상', '.rewards li', [40, 200, 140, 196]); await at('주간 임무', '.missions', [40, 416, 1200, 256]); await q.keyboard.press('Escape')
   await q.getByRole('button', { name: '설정' }).click(); await at('설정 창', '.settings', [320, 111, 640, 498]); await at('닫기', '.settings .close', [906, 121, 44, 44]); await q.keyboard.press('Escape')
@@ -386,6 +386,36 @@ await step('시즌 패스', async () => {
   await r.locator('.missions ul').focus(); await r.keyboard.press('End'); await r.waitForTimeout(400)
   ok('키보드로 임무 목록을 내림', await r.locator('.missions ul').evaluate((e) => e.scrollTop > 0))
   await r.context().close()
+})
+await step('로비 상점', async () => {
+  const q = await lobby({ viewport: { width: 1280, height: 720 } }, (q) => q.addInitScript(() => { localStorage['pft:shop'] ??= '{"dust":620,"owned":{}}' }))
+  const panel = q.locator('.counter'), cell = (name) => q.locator('.wares button', { hasText: name }), purse = () => q.locator('.purse .dust').innerText(), focused = () => q.evaluate(() => document.activeElement.textContent)
+  const shut = async () => { await q.keyboard.press('Escape'); await panel.waitFor({ state: 'detached' }) }
+  const face = () => q.locator('.profile img').getAttribute('src')
+  const before = await face()
+  await q.locator('.lobby nav').getByRole('button', { name: '상점' }).focus(); await q.keyboard.press('Enter'); await q.locator('.market').waitFor(); await still(q)
+  ok('파는 일곱과 처음 고른 트레이너', (await q.locator('.wares li').count()) === 8 && (await cell('땋은 머리 소녀').innerText()).includes('쓰는 중') && (await q.locator('.wares .dust').count()) === 7)
+  ok('가진 별의모래가 보임', (await purse()).includes('620')); await shot(q, 'regress-market')
+  ok('상점의 글자가 안 잘림', await q.locator('.wares :is(b, small, .dust)').evaluateAll((all) => all.every((e) => e.scrollWidth <= e.clientWidth)))
+  ok('아래에 상품이 더 있는 것이 보임', await q.locator('.wares li').last().evaluate((e) => { const t = e.getBoundingClientRect().top, end = e.parentElement.getBoundingClientRect().bottom; return t < end - 10 && e.getBoundingClientRect().bottom > end }))
+  // 칸을 빠르게 두 번 눌러도 창만 열린다. 두 번째가 사기 단추에 닿는 자리를 누른다.
+  await cell('파란 머리핀').click(); await still(q); const at = await panel.locator('.main').boundingBox(); await shut()
+  await q.mouse.dblclick(at.x + at.width / 2, at.y + at.height / 2); await q.waitForTimeout(300)
+  ok('두 번 눌러도 사지 않음', (await panel.count()) === 1 && (await purse()).includes('620'))
+  await shut(); ok('Esc 는 창만 닫음', (await q.locator('.market').count()) === 1)
+  // 키보드로 고르고, 사고, 쓴다.
+  await cell('꽃집 주인').focus(); await q.keyboard.press('Enter'); await still(q); await shot(q, 'regress-market-buy')
+  ok('사는 창의 글자가 안 잘림', await panel.locator('.dialog-body > div').last().evaluate((e) => e.scrollHeight <= e.clientHeight && e.scrollWidth <= e.clientWidth))
+  await q.keyboard.press('Tab'); ok('값이 적힌 사기 단추', (await focused()) === '별의모래 500으로 사기'); await q.keyboard.press('Enter'); await panel.getByText('샀습니다').waitFor()
+  ok('값만큼 줄고 보유 중이 됨', (await purse()).includes('120') && (await cell('꽃집 주인').innerText()).includes('보유 중') && (await focused()) === '쓰기')
+  await q.keyboard.press('Enter'); ok('쓰면 쓰는 중이 됨', (await cell('꽃집 주인').innerText()).includes('쓰는 중') && !(await cell('땋은 머리 소녀').innerText()).includes('쓰는 중') && !(await panel.getByText('샀습니다').count())); await shot(q, 'regress-market-own')
+  await shut(); ok('닫으면 누른 칸으로 초점이 돌아옴', (await focused()).includes('꽃집 주인'))
+  await cell('선글라스').click(); ok('모자라면 얼마가 더 필요한지 알리고 살 수 없음', (await panel.getByRole('status').innerText()).includes('380이 더 필요') && !(await panel.locator('.main').count()))
+  await q.reload(); await q.waitForSelector('.boot', { state: 'detached' }); const worn = await face(); ok('새로고침해도 산 트레이너', worn !== before)
+  await menu(q, /AI 대전/)
+  await q.locator('.trainer-tag').first().waitFor({ state: 'attached' }); await q.waitForTimeout(600); await shot(q, 'regress-market-game')
+  await q.reload(); await q.locator('.versus .trainer-face').nth(7).waitFor(); const faces = await q.locator('.versus .trainer-face').evaluateAll((all) => all.map((e) => e.getAttribute('src')))
+  ok('판에 다시 들어와도 산 트레이너가 나오고 여덟 명이 모두 다름', faces.length === 8 && new Set(faces).size === 8 && (await q.locator('.versus li[data-me="true"] img').getAttribute('src')) === worn); await q.context().close()
 })
 await step('로비 안내', async () => {
   const q = await lobby({}, (q) => q.addInitScript(() => localStorage.setItem('pft:match', 'x')))

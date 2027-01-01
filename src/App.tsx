@@ -1,9 +1,10 @@
+import { shinyUrls } from './board/sheets'
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { type Stage, entranceOf } from './board/entrance'
 import { TOOLS } from './dev/tools'
 import type { Owner } from './board/Interest'
 import { CONFIG, roundKind } from './data/config'
-import { type TrainerId, trainerOf } from './data/trainers'
+import { type TrainerId, castOf } from './data/trainers'
 import { UNITS, unitDef, wildTeam } from './data/units'
 import { startStats } from './game/battle/sim'
 import type { BattleLog } from './game/battleLog'
@@ -15,8 +16,9 @@ import type { Player, Fight, Command, ItemId, MatchState, Orb, Side, Star, TypeI
 import { account, useAccount } from './account/useAccount'
 import type { AccountView } from './account/account'
 import { givenUp } from './save/career'
-import type { Gain } from './save/pass'
-import { type Plans, type Settings, clearMatch, loadClock, loadMatch, loadPlans, loadSettings, saveClock, savePlans, saveSettings } from './save/save'
+import type { Earned } from './account/account'
+import { type Wear, worn } from './save/shop'
+import { type Plans, SETTINGS, type Settings, clearMatch, loadClock, loadMatch, loadPlans, loadSettings, saveClock, savePlans, saveSettings } from './save/save'
 import { Kbd, KeysContext } from './ui/Kbd'
 import { actionOf } from './ui/keys'
 import { About, Items, Offer, REMOVER } from './ui/Items'
@@ -77,20 +79,34 @@ export function App() {
   const [settings, setSettings] = useState(() => loadSettings())
   const [plans, setPlans] = useState(() => loadPlans())
   const user = useAccount((s) => {
-    setSettings((now) => ({ ...now, keys: s.keys, trainer: s.trainer }))
+    setSettings((now) => ({ ...now, keys: s.keys, trainer: s.trainer, wear: s.wear }))
     setPlans(s.plans)
   })
+  // 다른 탭에서 바꾼 꾸미기와 단축키를 이 탭의 옛것으로 덮어쓰지 않는다.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => e.key === SETTINGS && setSettings(loadSettings())
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
   const [open, setOpen] = useState(false)
   const [boot, enter] = useCurtain(hasWebGL)
   const change = (s: Settings) => {
     setSettings(s)
     saveSettings(s)
-    if (s.keys !== settings.keys || s.trainer !== settings.trainer) account.changed()
+    if (s.keys !== settings.keys || s.trainer !== settings.trainer || s.wear !== settings.wear) account.changed()
   }
   const plan = (p: Plans) => {
     setPlans(p)
     savePlans(p)
     account.changed()
+  }
+  /** 이번 판에 나오는 트레이너 여덟, 내 맵과 이로치. 판 중에 계정을 다시 읽어도 바뀌지 않는다. */
+  const [{ cast, map, shinies }, setLooks] = useState<Looks>({ cast: [], map: 'road', shinies: new Set() })
+  const dress = ({ trainer, wear }: Settings) => {
+    const w = worn(account.view().shop, wear, trainer)
+    setLooks({ cast: castOf(w.trainer, trainer), map: w.map, shinies: new Set(w.shinies) })
+    // 처음 나올 때 비어 보이지 않게 미리 받는다. 못 받으면 쓸 때 다시 받는다.
+    for (const url of shinyUrls(w.shinies)) void fetch(url).catch(() => {})
   }
   // 튕기거나 새로고침했으면 로비를 거치지 않고 하던 판으로 돌아간다.
   const [rejoined, setRejoined] = useState(false)
@@ -100,13 +116,15 @@ export function App() {
     const saved = loadMatch()
     if (typeof saved === 'object') {
       setRejoined(true)
+      // 기다리는 동안 계정을 읽어 바뀌었을 수 있다.
+      dress(loadSettings())
       dispatch({ t: 'load', match: saved })
     }
     enter()
   }
   const { ended } = view
   /** 이번 판으로 패스에서 얻은 것 */
-  const [gain, setGain] = useState<Gain | null>(null)
+  const [gain, setGain] = useState<Earned | null>(null)
   useEffect(() => {
     if (ended) setGain(account.finish(ended))
   }, [ended])
@@ -128,6 +146,7 @@ export function App() {
   const start = () => {
     setRejoined(false)
     setGain(null)
+    dress(settings)
     dispatch({ t: 'new', seed: newSeed() })
   }
 
@@ -140,17 +159,20 @@ export function App() {
       </main>
     )
   else if (boot === 'closed') screen = null
-  else if (!match) screen = <Start user={user} trainer={settings.trainer} onTrainer={(trainer) => change({ ...settings, trainer })} inRoom={inRoom} plans={plans} plan={plan} start={start} settings={() => setOpen(true)} />
+  else if (!match) screen = <Start user={user} trainer={settings.trainer} onTrainer={(trainer) => change({ ...settings, trainer })} wear={settings.wear} onWear={(wear) => change({ ...settings, wear })} inRoom={inRoom} plans={plans} plan={plan} start={start} settings={() => setOpen(true)} />
   else if (left)
     screen = (
       <>
-        <Backdrop quality={settings.quality} units={lastTeam(match.players.find((p) => p.human)!)} />
-        <ResultScreen players={match.players} trainer={settings.trainer} gain={gain} onAgain={() => quit(true)} onHome={() => quit()} />
+        <Backdrop map={map} shinies={shinies} quality={settings.quality} units={lastTeam(match.players.find((p) => p.human)!)} />
+        <ResultScreen players={match.players} cast={cast} gain={gain} onAgain={() => quit(true)} onHome={() => quit()} />
       </>
     )
   else
     screen = (
       <Game
+        cast={cast}
+        map={map}
+        shinies={shinies}
         rejoined={rejoined}
         match={match}
         view={view}
@@ -196,24 +218,32 @@ const sidesOf = ({ a, b }: Fight, players: Player[]): Record<Side, string> => ({
 /** 싸우는 유닛 수. 쓰러지거나 되살아나면 바뀐다. */
 const aliveIn = (log: BattleLog) => [...log.units.values()].filter((u) => u.alive).length
 
+interface Looks {
+  cast: TrainerId[]
+  map: string
+  shinies: ReadonlySet<string>
+}
+
 /** 결과 화면 뒤에 보이는 경기장. 내 마지막 팀이 서 있다. */
-function Backdrop({ quality, units }: { quality: Settings['quality']; units: Unit[] }) {
+function Backdrop({ map, shinies, quality, units }: { map: string; shinies: ReadonlySet<string>; quality: Settings['quality']; units: Unit[] }) {
   return (
     <div className="backdrop" aria-hidden="true">
       <Suspense fallback={null}>
-        <Board side={60} units={units} fight={null} speed={1} quality={quality} selected={null} onSelect={nothing} onDone={nothing} />
+        <Board map={map} shinies={shinies} side={60} units={units} fight={null} speed={1} quality={quality} selected={null} onSelect={nothing} onDone={nothing} />
       </Suspense>
     </div>
   )
 }
 
-function Start({ user, trainer, onTrainer, inRoom, plans, plan, start, settings }: { plans: Plans; plan: (p: Plans) => void; user: AccountView; trainer: TrainerId | null; onTrainer: (id: TrainerId) => void; inRoom: boolean; start: () => void; settings: () => void }) {
+function Start({ user, trainer, onTrainer, wear, onWear, inRoom, plans, plan, start, settings }: { plans: Plans; plan: (p: Plans) => void; user: AccountView; trainer: TrainerId | null; onTrainer: (id: TrainerId) => void; wear: Wear; onWear: (w: Wear) => void; inRoom: boolean; start: () => void; settings: () => void }) {
   const [saved] = useState(() => loadMatch())
   return (
     <Title
       user={user}
       trainer={trainer}
       onTrainer={onTrainer}
+      wear={wear}
+      onWear={onWear}
       message={saved === 'broken' ? '저장된 판을 불러올 수 없습니다. 새 판을 시작해 주세요.' : null}
       inRoom={inRoom}
       plans={plans}
@@ -254,6 +284,12 @@ function Toast({ view }: { view: MatchView }) {
 
 interface GameProps {
   match: MatchState
+  /** 자리마다의 트레이너 */
+  cast: TrainerId[]
+  /** 내 맵의 이름 */
+  map: string
+  /** 이로치로 보일 내 계열 */
+  shinies: ReadonlySet<string>
   view: MatchView
   saveFailed: boolean
   dispatch: (a: Action) => void
@@ -268,7 +304,7 @@ interface GameProps {
   rejoined: boolean
 }
 
-function Game({ rejoined, match, view, saveFailed, dispatch, settings, onSettings, plans, plan, openSettings, onLeave }: GameProps) {
+function Game({ rejoined, match, cast, map, shinies, view, saveFailed, dispatch, settings, onSettings, plans, plan, openSettings, onLeave }: GameProps) {
   const [curtain, lift] = useCurtain()
   const waiting = curtain === 'closed'
   const [drawn, setDrawn] = useState(false)
@@ -581,7 +617,7 @@ function Game({ rejoined, match, view, saveFailed, dispatch, settings, onSetting
   const versus = fight && (fight.b === null ? '야생 포켓몬' : `${nameOf(match.players[fight.b])}${fight.ghost ? '의 복제' : ''}`)
   return (
     <>
-    {curtain !== 'gone' && <MatchLoading rejoined={rejoined} match={match} trainer={settings.trainer} ready={drawn} leaving={curtain === 'leaving'} />}
+    {curtain !== 'gone' && <MatchLoading rejoined={rejoined} match={match} cast={cast} ready={drawn} leaving={curtain === 'leaving'} />}
     <div className="game" inert={waiting || won} data-out={out} data-fallen={fallen}>
       <TopBar
         waiting={waiting || !drawn || fallen || over}
@@ -604,6 +640,8 @@ function Game({ rejoined, match, view, saveFailed, dispatch, settings, onSetting
             level={mine ? me.level : undefined}
             lit={lit}
             litSide={fight && fight.a !== viewing && fight.b === viewing ? 'b' : 'a'}
+            shinies={shinies}
+            shinySide={below === me ? 'a' : above === me && !seen?.ghost ? 'b' : null}
             fight={fight}
             own={own}
             live={live}
@@ -628,6 +666,7 @@ function Game({ rejoined, match, view, saveFailed, dispatch, settings, onSetting
             pad={low ? LOW : BARS}
             entrance={entrance}
             onStage={setStage}
+            map={map}
             abroad={own && seen === own && !out ? visiting : !mine && !fallen}
             returned={returned && mine}
             interest={{
@@ -636,7 +675,7 @@ function Game({ rejoined, match, view, saveFailed, dispatch, settings, onSetting
               foe: above && interest(above.gold),
               onHover: (owner, x, y) => setSaving(owner && { owner, x, y }),
             }}
-            trainers={(fallen ? [] : [below, ...(above ? [above] : [])]).map((p, i) => ({ key: p.id, look: trainerOf(p.id, settings.trainer), hp: i && seen?.ghost ? p.hp : hpOf(p), mine: p.id === 0 }))}
+            trainers={(fallen ? [] : [below, ...(above ? [above] : [])]).map((p, i) => ({ key: p.id, look: cast[p.id], hp: i && seen?.ghost ? p.hp : hpOf(p), mine: p.id === 0 }))}
             round={match.round}
             orbs={home ? me.orbs : undefined}
             full={full}
@@ -765,7 +804,7 @@ function Game({ rejoined, match, view, saveFailed, dispatch, settings, onSetting
         </button>
       ) : <Shop me={me} send={send} selling={held && held.uid >= 0 ? held : null} round={match.round} fighting={match.phase === 'battle'} plan={plans.teams[plans.active]} onPoint={setCard} />}
     </div>
-    {won && <Victory units={lastTeam(me)} trainer={trainerOf(0, settings.trainer)} onDone={onLeave} />}
+    {won && <Victory units={lastTeam(me)} trainer={cast[0]} shinies={shinies} onDone={onLeave} />}
     </>
   )
 }

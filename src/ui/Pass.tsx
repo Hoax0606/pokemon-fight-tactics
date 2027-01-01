@@ -1,9 +1,12 @@
 import { useState } from 'react'
 import heartScale from '../assets/heart-scale.png'
 import mimikyu from '../assets/shiny-mimikyu.png'
+import stardust from '../assets/stardust.png'
 import { PASS, type Reward, rewardAt } from '../data/pass'
-import { type Gain, type Pass as Saved, daysLeft, levelOf, onceRows, passXp, weeklyRows } from '../save/pass'
+import { type Pass as Saved, daysLeft, levelOf, onceRows, passXp, weeklyRows } from '../save/pass'
+import type { Earned } from '../account/account'
 import { LobbyIcon, type LobbyIconName } from './LobbyIcon'
+import { Dust } from './Market'
 
 const SEASON = `시즌 ${PASS.season} 패스`
 /** 한 쪽에 보이는 보상 */
@@ -11,6 +14,7 @@ const SHOWN = 8
 // shortcut: 보상은 보여 주기만 한다. 패스 상점을 만들어 하트비늘을 쓸 곳이 생기면 받기를 넣는다.
 const REWARDS: Record<Reward, { icon: LobbyIconName; name: string } | { img: string; width: number; height: number; name: string }> = {
   scale: { img: heartScale, width: 64, height: 64, name: `하트비늘 ${PASS.scales}` },
+  dust: { img: stardust, width: 64, height: 64, name: `별의모래 ${PASS.dust}` },
   face: { icon: 'face', name: '프로필 얼굴' },
   title: { icon: 'badge', name: '칭호' },
   statue: { icon: 'statue', name: '이자 조각상' },
@@ -63,7 +67,7 @@ export function PassCard({ pass, onOpen, autoFocus }: { pass: Saved; onOpen: () 
 }
 
 /** 패스 화면의 머리. 뒤로 단추와 바탕은 Title 의 Page 가 그린다. */
-export const passHead = { title: SEASON, action: <span className="soon">보상 받기는 상점과 함께 열립니다</span> }
+export const passHead = { title: SEASON, action: <span className="soon">보상 받기는 준비 중입니다</span> }
 
 export function Pass({ pass }: { pass: Saved }) {
   const now = levelOf(passXp(pass))
@@ -152,13 +156,16 @@ export function Pass({ pass }: { pass: Saved }) {
   )
 }
 
-/** 순위표에 보이는, 이번 판으로 얻은 경험치 */
-export function PassGain({ gain: { xp, missions, from, to } }: { gain: Gain }) {
+/** 순위표에 보이는, 이번 판으로 얻은 경험치와 별의모래 */
+export function PassGain({ gain: { xp, missions, from, to, dust } }: { gain: Earned }) {
   return (
     <p className="gain">
       <span>
         {SEASON} <b>+{num(xp)} XP</b>
         {to > from && <b>Lv.{to} 달성</b>}
+        <b>
+          <Dust n={dust} plus />
+        </b>
       </span>
       {missions.length > 0 && (
         <span>

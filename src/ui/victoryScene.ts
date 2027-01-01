@@ -1,5 +1,5 @@
 import { hash } from '../board/plants'
-import { SHEET_URLS, frameAt, sheetOf } from '../board/sheets'
+import { formOf, frameAt } from '../board/sheets'
 import { trainerSize, trainerUrl } from '../board/trainerSheets'
 import type { TrainerId } from '../data/trainers'
 import { unitDef } from '../data/units'
@@ -21,7 +21,7 @@ function hop(t: number, i: number): number {
 }
 
 /** 우승한 팀이 둥근 풀밭 위에 모이고 색종이가 내린다. 돌려주는 함수를 부르면 멈춘다. */
-export function victoryScene(canvas: HTMLCanvasElement, units: Unit[], trainer: TrainerId): () => void {
+export function victoryScene(canvas: HTMLCanvasElement, units: Unit[], trainer: TrainerId, shinies: ReadonlySet<string>): () => void {
   const ctx = canvas.getContext('2d')!
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
   const load = (src: string) => Object.assign(new Image(), { src })
@@ -31,7 +31,8 @@ export function victoryScene(canvas: HTMLCanvasElement, units: Unit[], trainer: 
   const team = units
     .filter((u) => u.pos.zone === 'board')
     .sort((a, b) => b.star * unitDef(b.defId).cost - a.star * unitDef(a.defId).cost)
-    .map((u, i) => ({ sheet: sheetOf(u.defId, u.star), image: load(SHEET_URLS[unitDef(u.defId).dex[u.star - 1]] ?? ''), side: (i % 2 ? 1 : -1) * (Math.floor(i / 2) + 1) }))
+    .map((u) => formOf(u.defId, u.star, shinies.has(u.defId)))
+    .map(({ sheet, url }, i) => ({ sheet, image: load(url), side: (i % 2 ? 1 : -1) * (Math.floor(i / 2) + 1) }))
   const wide = Math.ceil(team.length / 2)
   let frame = 0
   let wait = 0

@@ -1,17 +1,22 @@
 import { expect, test } from 'vitest'
-import { STARTERS, TRAINERS, checkTrainer, trainerOf } from './trainers'
+import { STARTERS, TRAINERS, castOf, checkTrainer } from './trainers'
 
 test('없는 트레이너가 저장돼 있으면 아직 고르지 않은 것으로 본다', () => {
   expect(checkTrainer('girl')).toBe('girl')
   for (const bad of [undefined, null, 3, 'cap', '__proto__']) expect(checkTrainer(bad)).toBeNull()
 })
 
-test('내 자리에는 고른 트레이너가, 상대 일곱 자리에는 서로 다른 트레이너가 선다', () => {
-  expect(trainerOf(0, 'girl')).toBe('girl')
-  expect(trainerOf(0, null)).toBe(STARTERS[0])
-  const foes = [1, 2, 3, 4, 5, 6, 7].map((id) => trainerOf(id, 'girl'))
-  expect(new Set(foes).size).toBe(7)
-  for (const id of STARTERS) expect(foes).not.toContain(id)
+test('내 자리에는 쓰는 트레이너가, 상대 일곱 자리에는 서로 다른 트레이너가 선다', () => {
+  for (const first of STARTERS)
+    for (const mine of [first, ...TRAINERS.map((t) => t.id).filter((id) => !STARTERS.includes(id))]) {
+      const cast = castOf(mine, first)
+      expect(cast[0]).toBe(mine)
+      expect(new Set(cast).size, mine).toBe(8)
+      // 처음 고른 트레이너를 쉬게 해도 상대로 나오지 않는다.
+      expect(cast.slice(1)).not.toContain(first)
+    }
+  expect(castOf('girl', 'girl')).not.toContain('boy')
+  expect(new Set(castOf('boy', null)).size).toBe(8)
 })
 
 test('트레이너마다 그림과 초상화가 있다', () => {

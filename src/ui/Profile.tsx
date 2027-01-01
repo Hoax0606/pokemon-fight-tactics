@@ -76,7 +76,7 @@ export function PickTrainer({ onPick }: { onPick: (id: TrainerId) => void }) {
               if (look) onPick(look)
             }}
           >
-            <p>보드 옆에서 함께할 트레이너입니다.<br />한 번 고르면 바꿀 수 없습니다.</p>
+            <p>보드 옆에서 함께할 트레이너입니다.<br />처음 한 번만 고릅니다.</p>
             <fieldset aria-labelledby="pick-title">
               {STARTERS.map((id) => (
                 <label key={id}>

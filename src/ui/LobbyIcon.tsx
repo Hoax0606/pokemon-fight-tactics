@@ -63,6 +63,7 @@ const ICONS = {
     ['#f3dc9a', 'M2 10h4V9h3V7h3V5h2v1h-1v2h-3v2H7v1H2z'],
     ['#ff6a5a', 'M3 4h3v3H5v1H4V7H3z'],
   ] },
+  check: { size: 10, paths: [['currentColor', 'M8 1h2v2H9v1H8v1H7v1H6v1H5v1H3V7H2V6H1V5H0V3h2v1h1v1h1V4h1V3h1V2h1V1z']] },
   close: { size: 10, paths: [
     ['#fff', 'M0 0h2v2h2v2h2V2h2V0h2v2H8v2H6v2h2v2h2v2H8V8H6V6H4v2H2v2H0V8h2V6h2V4H2V2H0z'],
   ] },

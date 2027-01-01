@@ -1,10 +1,15 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { CAMERA_TILT, calm } from './UnitSprite'
+import { unitDef } from '../data/units'
+import { CAMERA_TILT, calm, shadow, shadowMaterial } from './UnitSprite'
 import type { Sprite } from './canvas'
+import { sizeOf } from './player'
+import { type Cell, formOf, frameAt, unitSize } from './sheets'
+import { cellGeometry, setCell, textureOf } from './sprites'
 import { PX, pixelTexture } from './pixels'
-import { COURT, MAP, MAPS, type Place, hexesOf } from './maps'
+import { COURT, type GameMap, MAP, type Mon, type Place } from './mapKit'
+import { MAPS, groundOf, hexesOf, mapOf } from './maps'
 
 /** 도트 그림을 세워 놓는다. 캐릭터와 같은 각도로 눕혀 정면을 보게 한다. */
 function Standing({ art, at }: { art: () => Sprite; at: Place[] }) {
@@ -28,17 +33,34 @@ function Standing({ art, at }: { art: () => Sprite; at: Place[] }) {
   return <instancedMesh key={geometry.uuid} ref={ref} args={[geometry, material, at.length]} raycast={() => null} />
 }
 
-/** 상점에서 맵을 살 수 있을 때까지 개발 화면에서만 주소로 고른다. */
-const asked = import.meta.env.DEV ? new URLSearchParams(location.search).get('map') : null
-const map = asked && Object.hasOwn(MAPS, asked) ? MAPS[asked] : MAPS.road
-
-/** 땅은 그리는 데 시간이 걸려 한 번만 그린다. */
-let painted: HTMLCanvasElement | undefined
+/** 경기장 밖에서 구경하는 포켓몬. 누를 수 없고 싸우지도 않는다. */
+function Onlooker({ mon: { defId, star, x, z, dir } }: { mon: Mon }) {
+  const ref = useRef<THREE.Mesh>(null)
+  const { url, sheet } = formOf(defId, star)
+  const dot = unitSize(sheet, sizeOf(unitDef(defId), star))
+  const cell = useRef({} as Cell)
+  const [geometry, material] = useMemo(() => [cellGeometry(), new THREE.MeshBasicMaterial({ map: textureOf(url), alphaTest: 0.5 })], [url])
+  useEffect(() => () => [geometry, material].forEach((x) => x.dispose()), [geometry, material])
+  useFrame(({ clock }) => {
+    const c = cell.current
+    const before = c.x
+    frameAt(sheet, 'idle', dir, calm.matches ? 0 : clock.elapsedTime + 60 + x, c)
+    if (c.x !== before) setCell(geometry, c, sheet, dot, 0)
+    // 그림을 받기 전에는 그리지 않는다.
+    ref.current!.visible = !!material.map!.image
+  })
+  return (
+    <group position={[x, 0, z]}>
+      <mesh geometry={shadow} material={shadowMaterial} position-y={0.015} raycast={() => null} />
+      <mesh ref={ref} geometry={geometry} material={material} position-y={0.03} rotation-x={-CAMERA_TILT} visible={false} raycast={() => null} />
+    </group>
+  )
+}
 
 /** 배치할 때만 내 쪽에 얇은 육각 테두리가 뜨고, 싸움이 시작되면 사라진다. */
-function Hexes({ fighting }: { fighting: boolean }) {
+function Hexes({ map, fighting }: { map: GameMap; fighting: boolean }) {
   const ref = useRef<THREE.MeshBasicMaterial>(null)
-  const lines = useMemo(() => pixelTexture(hexesOf(map).canvas), [])
+  const lines = useMemo(() => pixelTexture(hexesOf(map).canvas), [map])
   useEffect(() => () => lines.dispose(), [lines])
   useFrame((_, dt) => {
     const m = ref.current!
@@ -56,23 +78,29 @@ function Hexes({ fighting }: { fighting: boolean }) {
 
 /**
  * 땅 그림 한 장과 그 위에 세운 것들. 빛 계산 없이 도트 그림만 쓴다.
- * abroad 면 풍경만 뒤집는다. 칸은 줄마다 반 칸씩 어긋나 있어 뒤집으면 유닛과 맞지 않는다.
+ * 남의 맵(abroad)은 누구의 것이든 1번 도로이고, 내 맵과 헷갈리지 않게 풍경만 뒤집는다. 칸은 줄마다 반 칸씩 어긋나 있어 뒤집으면 유닛과 맞지 않는다.
  */
-export function Field({ fighting, abroad = false }: { fighting: boolean; abroad?: boolean }) {
-  const land = useMemo(() => pixelTexture((painted ??= map.ground().canvas)), [])
+export function Field({ map: id, fighting, abroad = false }: { map: string; fighting: boolean; abroad?: boolean }) {
+  const map = abroad ? MAPS.road : mapOf(id)
+  const land = useMemo(() => {
+    // 처음 남의 맵으로 갈 때 멈추지 않게 로딩 화면 뒤에서 함께 그려 둔다.
+    groundOf(MAPS.road)
+    return pixelTexture(groundOf(map))
+  }, [map])
   useEffect(() => () => land.dispose(), [land])
   return (
     <>
       <color attach="background" args={[map.sky]} />
-      <Hexes fighting={fighting} />
+      <Hexes map={map} fighting={fighting} />
       <group scale-x={abroad ? -1 : 1}>
         <mesh rotation-x={-Math.PI / 2} position={[MAP.x0 + MAP.w / 2, 0, MAP.z0 + MAP.h / 2]} raycast={() => null}>
           <planeGeometry args={[MAP.w, MAP.h]} />
           <meshBasicMaterial map={land} />
         </mesh>
         {map.props.map((p, i) => (
-          <Standing key={i} art={p.art} at={p.at} />
+          <Standing key={`${map.line}${i}`} art={p.art} at={p.at} />
         ))}
+        {map.mons?.map((m) => <Onlooker key={`${m.defId}${m.x}`} mon={m} />)}
       </group>
     </>
   )

@@ -1,13 +1,13 @@
 import { useEffect, useRef } from 'react'
 import { stageOf } from '../data/config'
-import { type TrainerId, trainerOf } from '../data/trainers'
+import type { TrainerId } from '../data/trainers'
 import type { MatchState } from '../game/types'
 import { faceOf, nameOf } from './Players'
 import { Face } from './Profile'
 import { runScene } from './runScene'
 
 /** 판에 들어갈 때 여덟 명의 트레이너를 보여 주고, 남은 사람의 포켓몬이 아래 도로를 함께 달린다. 그동안 뒤에서 보드를 그려 둔다. */
-export function MatchLoading({ rejoined, match, trainer, ready, leaving }: { rejoined: boolean; match: MatchState; trainer: TrainerId | null; ready: boolean; leaving: boolean }) {
+export function MatchLoading({ rejoined, match, cast, ready, leaving }: { rejoined: boolean; match: MatchState; cast: TrainerId[]; ready: boolean; leaving: boolean }) {
   const { stage, step } = stageOf(match.round)
   const canvas = useRef<HTMLCanvasElement>(null)
   const players = useRef(match.players)
@@ -35,7 +35,7 @@ export function MatchLoading({ rejoined, match, trainer, ready, leaving }: { rej
           return (
             <li key={p.id} data-me={p.human} data-out={out}>
               <div>
-                <Face look={trainerOf(p.id, trainer)} />
+                <Face look={cast[p.id]} />
               </div>
               <b>{nameOf(p)}</b>
               {(out || match.round > 1) && <span>{out ? `${p.place}위 탈락` : `체력 ${p.hp} · Lv.${p.level}`}</span>}

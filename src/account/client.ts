@@ -86,11 +86,15 @@ export const client: Api = {
     must({ error })
     return 'ok'
   },
-  async save(uid, data: Data) {
-    // 권한에 막히면 오류 없이 0줄이 바뀐다. 바뀐 줄을 돌려받아 확인한다.
-    const r = await db.from('profiles').update({ data }).eq('id', uid).select('id')
+  async save(uid, data: Data, rev) {
+    const mine = db.from('profiles').update({ data }).eq('id', uid)
+    // 권한에 막히거나 그사이 다른 곳에서 저장했으면 오류 없이 0줄이 바뀐다. 바뀐 줄을 돌려받아 확인한다.
+    const r = await (rev === null ? mine.is('data->>rev', null) : mine.eq('data->>rev', rev)).select('id')
     must(r)
-    return r.data?.length ? 'ok' : 'gone'
+    if (r.data?.length) return 'ok'
+    const now = await db.from('profiles').select('rev:data->>rev').eq('id', uid).maybeSingle()
+    must(now)
+    return !now.data ? 'gone' : now.data.rev === data.rev ? 'ok' : 'late'
   },
   async remove() {
     must(await db.rpc('delete_me'))

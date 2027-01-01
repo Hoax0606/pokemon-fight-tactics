@@ -8,7 +8,7 @@
 - 얼굴 초상화: 같은 곳의 `portrait/<폴더>/Normal.png`. 폴더마다 `portrait.png` 와 `portrait-credits.txt` 로 받아 두고 `node tools/roster/sheets.mjs` 가 한 장으로 묶는다. 138장 가운데 **83장은 원작(CHUNSOFT) 그림이거나 원작이 제작자로 적힌 그림**이다
 - 이자 받침대의 나옹 조각상: 같은 곳의 `sprite/0052` 대기 그림(원작, CHUNSOFT)을 금빛으로 바꾼 것 (`statue.png`)
 - 시즌 패스의 따라큐 이로치 초상화: 같은 곳의 `portrait/0778/0000/0001/Normal.png` (Emmuffin, PMDCollab 2, `src/assets/shiny-mimikyu.png`)
-- 이로치: 2027-01-01에 같은 곳의 목록을 보니 63계열 모두 네 가지 움직임의 이로치가 있다. 얼굴은 벼리짱만 없다. 그림마다 눈으로 보지는 않았다
+- 이로치: 2027-01-01에 같은 곳의 목록을 보니 63계열 모두 네 가지 움직임의 이로치가 있다. 얼굴은 벼리짱만 없다. 파는 열 계열 스물세 마리는 받아서 눈으로 보았고, 장 수와 키가 원래와 같다. 펄기아는 원래와 색이 거의 같다. 폴더마다 `shiny/`에 두고 `node tools/roster/sheets.mjs`가 `src/assets/shiny/`에 묶는다 (1.2MB, 게임을 켤 때는 받지 않는다)
 - 타입 아이콘: https://github.com/partywhale/pokemon-type-icons (MIT, `src/assets/types/LICENSE`). 최근 포켓몬 게임의 타입 아이콘을 팬이 다시 그린 것이다. 그린 파일은 자유롭게 쓸 수 있지만 **모양 자체는 원작의 것**이다
 - 정리한 자료: `tools/roster/season1.json` (파일, 칸 크기, 장 수, 제작자)
 - 우파는 팔데아 모습(`0194/0002`)을 쓴다. 토오는 팔데아 우파에서 진화한다

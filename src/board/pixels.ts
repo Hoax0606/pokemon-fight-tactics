@@ -17,7 +17,7 @@ export function pixelTexture(canvas: HTMLCanvasElement): THREE.Texture {
 const LEAF = ['#1d5144', '#2b7550', '#3f9a58', '#64ba62', '#98d974']
 
 /** 잎 덩어리를 아래에서 위로 쌓은 나무. 왼쪽 위에서 빛을 받는다. */
-export function treeSprite(): Sprite {
+export function treeSprite(leaf = LEAF): Sprite {
   const s = sprite(34, 46)
   const { ink } = s
   // 줄기
@@ -44,10 +44,10 @@ export function treeSprite(): Sprite {
           if (d > 1) continue
           const light = -u * 0.55 - v * 0.85
           const tone = d > 0.84 && light < 0.25 ? 0 : light > 0.62 ? 4 : light > 0.22 ? 3 : light > -0.35 ? 2 : 1
-          ink(LEAF[tone])(x, y)
+          ink(leaf[tone])(x, y)
         }
     }
-  outline(s, LEAF[0])
+  outline(s, leaf[0])
   return s
 }
 

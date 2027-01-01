@@ -12,12 +12,15 @@ export const TRAINERS = [
 ] as const
 export type TrainerId = (typeof TRAINERS)[number]['id']
 
-/** 가입할 때 고르는 둘. 나머지는 상점에서 팔 것이고, 그때까지는 AI 가 쓴다. */
+/** 가입할 때 고르는 둘. 나머지는 상점에서 팔고, AI 도 쓴다. */
 export const STARTERS: readonly TrainerId[] = ['boy', 'girl']
 const OTHERS = TRAINERS.map((t) => t.id).filter((id) => !STARTERS.includes(id))
 
 /** 아직 고르지 않았거나 저장된 값이 이상하면 null */
 export const checkTrainer = (saved: unknown): TrainerId | null => TRAINERS.find((t) => t.id === saved)?.id ?? null
 
-/** 자리마다의 트레이너. 0번은 나이고, 나머지는 저마다 다르다. */
-export const trainerOf = (player: number, mine: TrainerId | null): TrainerId => (player === 0 ? (mine ?? STARTERS[0]) : OTHERS[(player - 1) % OTHERS.length])
+/**
+ * 자리마다의 트레이너 여덟. 0번은 내가 쓰는 것이고, 나머지는 저마다 다르다.
+ * 처음 고른 것(first)은 쉬고 있어도 상대로 나오지 않는다.
+ */
+export const castOf = (mine: TrainerId, first: TrainerId | null): TrainerId[] => [mine, ...[...OTHERS, ...STARTERS].filter((id) => id !== mine && id !== first).slice(0, 7)]

@@ -1,5 +1,5 @@
 import { type BufferGeometry, NearestFilter, PlaneGeometry, SRGBColorSpace, Sphere, Texture, Vector3, type Vector4 } from 'three'
-import { type Cell, SHEET_URLS, type Sheet } from './sheets'
+import type { Cell, Sheet } from './sheets'
 
 const textures = new Map<string, Texture>()
 
@@ -16,8 +16,8 @@ async function load(texture: Texture, url: string) {
 }
 
 /** 처음 쓸 때 받는다. 다 받기 전에는 아무것도 그리지 않는다. */
-export function textureOf(dex: string): Texture {
-  let texture = textures.get(dex)
+export function textureOf(url: string): Texture {
+  let texture = textures.get(url)
   if (!texture) {
     texture = new Texture()
     texture.colorSpace = SRGBColorSpace
@@ -25,8 +25,8 @@ export function textureOf(dex: string): Texture {
     texture.generateMipmaps = false
     texture.minFilter = NearestFilter
     texture.flipY = false
-    textures.set(dex, texture)
-    if (SHEET_URLS[dex]) void load(texture, SHEET_URLS[dex])
+    textures.set(url, texture)
+    void load(texture, url)
   }
   return texture
 }
@@ -41,15 +41,15 @@ export function cellGeometry(): BufferGeometry {
   return geometry
 }
 
-export function setCell(geometry: BufferGeometry, c: Cell, { size: [w, h] }: Sheet, dot: number) {
+export function setCell(geometry: BufferGeometry, c: Cell, { size: [w, h] }: Sheet, dot: number, edge = EDGE) {
   const { position, uv } = geometry.attributes
-  const [near, far] = c.flip ? [c.x + c.w + EDGE, c.x - EDGE] : [c.x - EDGE, c.x + c.w + EDGE]
+  const [near, far] = c.flip ? [c.x + c.w + edge, c.x - edge] : [c.x - edge, c.x + c.w + edge]
   // 왼위, 오른위, 왼아래, 오른아래
   for (let i = 0; i < 4; i++) {
     const right = i % 2 === 1
     const low = i > 1
-    position.setXY(i, (c.left + (right ? c.w + EDGE : -EDGE)) * dot, (c.top - (low ? c.h + EDGE : -EDGE)) * dot)
-    uv.setXY(i, (right ? far : near) / w, (c.y + (low ? c.h + EDGE : -EDGE)) / h)
+    position.setXY(i, (c.left + (right ? c.w + edge : -edge)) * dot, (c.top - (low ? c.h + edge : -edge)) * dot)
+    uv.setXY(i, (right ? far : near) / w, (c.y + (low ? c.h + edge : -edge)) / h)
   }
   position.needsUpdate = uv.needsUpdate = true
 }

@@ -2,7 +2,8 @@ import { existsSync, statSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { UNITS, WILDS } from '../data/units'
 import { sizeOf } from './player'
-import { barTop, dirOf, frameAt, sheetOf, unitSize } from './sheets'
+import { GOODS } from '../data/shop'
+import { barTop, dirOf, formOf, frameAt, sheetOf, shinyUrls, unitSize } from './sheets'
 
 const STARS = [1, 2, 3] as const
 
@@ -103,4 +104,20 @@ test('체력바는 보고 있는 방향의 그림 바로 위에 온다', () => {
         if (def.id === 'pachirisu' || def.id === 'fearow') expect(gap, def.id).toBe(-2)
       }
     }
+})
+
+test('파는 이로치는 모든 단계의 그림이 있고, 없는 것은 원래 색이다', () => {
+  const sold = GOODS.filter((g) => g.kind === 'shiny').map((g) => g.id.slice(6))
+  expect(sold).toHaveLength(10)
+  for (const id of sold)
+    for (const star of [1, 2, 3] as const) {
+      const [plain, shiny] = [formOf(id, star), formOf(id, star, true)]
+      expect(plain.sheet, id).toBe(sheetOf(id, star))
+      expect(shiny.url, `${id} ${star}`).toBeTruthy()
+      expect(shiny.url, `${id} ${star}`).not.toBe(plain.url)
+      // 키가 다르면 체력바의 자리와 크기가 달라진다.
+      expect(shiny.sheet.tall, `${id} ${star}`).toBe(plain.sheet.tall)
+    }
+  expect(formOf('pachirisu', 1, true)).toEqual(formOf('pachirisu', 1))
+  expect(shinyUrls(['palkia', 'charizard', 'later', '__proto__'])).toHaveLength(4)
 })

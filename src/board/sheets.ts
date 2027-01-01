@@ -1,7 +1,8 @@
-import { unitDef } from '../data/units'
+import { UNITS, unitDef } from '../data/units'
 import type { Star } from '../game/types'
 import type { Anim } from './player'
 import json from './sheets.json'
+import shinyJson from './shinySheets.json'
 
 /** 그림판 x, y, 너비, 높이, 몸 가운데에서 왼쪽 끝까지, 땅에서 위쪽 끝까지 */
 type Row = [x: number, y: number, w: number, h: number, left: number, top: number]
@@ -33,12 +34,12 @@ export interface Cell {
   flip: boolean
 }
 
-export const SHEET_URLS = Object.fromEntries(
-  Object.entries(import.meta.glob<string>('../assets/sprites/*.png', { eager: true, query: '?url', import: 'default' })).map(
-    ([path, url]) => [path.slice(path.lastIndexOf('/') + 1, -4), url],
-  ),
-)
+const byName = (files: Record<string, string>) => Object.fromEntries(Object.entries(files).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1, -4), url]))
+export const SHEET_URLS = byName(import.meta.glob<string>('../assets/sprites/*.png', { eager: true, query: '?url', import: 'default' }))
+/** 이로치. 게임을 켤 때 받지 않고, 켜 둔 것과 상점에서 누른 것만 받는다. 얼굴은 <번호>-face 다. */
+export const SHINY_URLS = byName(import.meta.glob<string>('../assets/shiny/*.png', { eager: true, query: '?url', import: 'default' }))
 const SHEETS = json as unknown as Record<string, Sheet>
+const SHINY_SHEETS = shinyJson as unknown as Record<string, Sheet>
 /** 얼굴 초상화 그림판. 폴더 이름 순서로 한 줄에 12칸씩 있다. */
 export const FACE = 40
 const FACE_COLS = 12
@@ -53,12 +54,19 @@ export const ONCE = { attack: 0.4, hurt: 0.2 }
 const PAD = 1
 
 export const sheetOf = (defId: string, star: Star): Sheet => SHEETS[unitDef(defId).dex[star - 1]]
+/** 그림의 주소와 장면. 이로치 그림이 없으면 원래 것 */
+export function formOf(defId: string, star: Star, shiny = false): { url: string; sheet: Sheet } {
+  const dex = unitDef(defId).dex[star - 1]
+  return shiny && SHINY_SHEETS[dex] ? { url: SHINY_URLS[dex], sheet: SHINY_SHEETS[dex] } : { url: SHEET_URLS[dex], sheet: SHEETS[dex] }
+}
+/** 그 계열들의 모든 단계의 이로치 그림. 명단에 없는 이름은 넘어간다. */
+export const shinyUrls = (ids: string[]): string[] => [...new Set(UNITS.filter((u) => ids.includes(u.id)).flatMap((u) => u.dex.flatMap((d) => SHINY_URLS[d] ?? [])))]
 
 /** 0은 앞(아래), 거기서 오른쪽으로 돌아 7은 왼앞이다. */
 export const dirOf = (x: number, z: number): number => (Math.round(Math.atan2(x, z) / (Math.PI / 4)) + 8) % 8
 
 /** 파치리스의 꼬리와 깨비드릴조 · 스왈로의 날개는 머리보다 훨씬 높이 올라온다. 체력바를 그 끝에 바짝 붙여야 떠 보이지도 가리지도 않는다. */
-const CLOSE = new Set([SHEETS['0417'], SHEETS['0022'], SHEETS['0277']])
+const CLOSE = new Set(['0417', '0022', '0277'].flatMap((d) => [SHEETS[d], SHINY_SHEETS[d]]))
 /** 땅에서 체력바까지(px). 보고 있는 방향으로 서 있는 동안 가장 높은 곳의 바로 위다. 높이 뛰는 포켓몬은 체력바까지 떠오르지 않게 막는다. */
 export function barTop(s: Sheet, dir: number): number {
   const top = s.idle.rows[dir > 4 ? 8 - dir : dir][5]

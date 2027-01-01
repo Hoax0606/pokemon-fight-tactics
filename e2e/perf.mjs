@@ -6,6 +6,11 @@ for (const [name, query, cpu, deviceScaleFactor] of [
   ['자동, CPU 6배 느리게', '', 6, 1],
   ['화질 낮음', '&q=low', 1, 1],
   ['화질 높음, 배율 2', '&q=high', 1, 2],
+  ['숲속 유적', '&map=ruins', 1, 1],
+  ['리그 경기장', '&map=stadium', 1, 1],
+  ['바다 위 경기장', '&map=sea', 1, 1],
+  ...['volcano', 'power', 'lake', 'dojo', 'swamp', 'desert', 'sky', 'crystal', 'web', 'cave', 'graves', 'den', 'alley', 'foundry', 'moonlit'].map((m) => [`타입 맵 ${m}`, `&map=${m}`, 1, 1]),
+  ['내 편이 모두 이로치', '&shiny', 1, 1],
 ]) {
   const { b, p, errs } = await open({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor })
   const s = await p.context().newCDPSession(p)

@@ -1,15 +1,14 @@
 import { useEffect, useRef } from 'react'
-import { SHEET_URLS, frameAt, sheetOf } from '../board/sheets'
-import { unitDef } from '../data/units'
+import { formOf, frameAt } from '../board/sheets'
 import type { Star } from '../game/types'
 
 /** 도트 하나의 크기(px) */
 const DOT = 3
 
 /** 앞을 보고 서서 움직이는 포켓몬 */
-export function Sprite({ defId, star }: { defId: string; star: Star }) {
+export function Sprite({ defId, star, shiny }: { defId: string; star: Star; shiny?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null)
-  const sheet = sheetOf(defId, star)
+  const { sheet, url } = formOf(defId, star, shiny)
   const [, , w, h] = sheet.idle.rows[0]
   useEffect(() => {
     const ctx = ref.current!.getContext('2d')!
@@ -28,11 +27,11 @@ export function Sprite({ defId, star }: { defId: string; star: Star }) {
         draw()
       }, 80)
     }
-    image.src = SHEET_URLS[unitDef(defId).dex[star - 1]]
+    image.src = url
     return () => {
       image.onload = null
       clearInterval(timer)
     }
-  }, [defId, star, sheet, w, h])
+  }, [url, sheet, w, h])
   return <canvas ref={ref} className="sprite" width={w} height={h} style={{ width: w * DOT, height: h * DOT }} aria-hidden="true" />
 }

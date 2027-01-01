@@ -10,7 +10,7 @@ import { ART_SIZE, barArt, barScale, INK, itemAt, itemBoxes, LARGE, SMALL, type 
 import { itemPixels } from './itemArt'
 import { EVOLVE, type Look, evolveLook } from './evolve'
 import { type UnitView, sizeOf } from './player'
-import { barTop, type Cell, frameAt, sheetOf, unitSize } from './sheets'
+import { barTop, type Cell, formOf, frameAt, unitSize } from './sheets'
 import { EDGE, cellGeometry, isOpaque, setCell, textureOf } from './sprites'
 import { STATUS_ORDER, statusMaterial } from './statusIcons'
 import { sceneOf } from './ultimateScenes'
@@ -25,11 +25,11 @@ const ALLY = '#1f7ae0'
 const ENEMY = '#d8412f'
 
 const grip = new THREE.CircleGeometry(1.1, 12).rotateX(-Math.PI / 2)
-const shadow = new THREE.CircleGeometry(0.32, 24).rotateX(-Math.PI / 2)
+export const shadow = new THREE.CircleGeometry(0.32, 24).rotateX(-Math.PI / 2)
 // 색을 구분하지 못해도 편을 알 수 있게 아군은 원, 상대는 각진 테두리를 쓴다.
 const ALLY_RING = new THREE.RingGeometry(0.36, 0.43, 32).rotateX(-Math.PI / 2)
 const ENEMY_RING = new THREE.RingGeometry(0.38, 0.5, 4).rotateX(-Math.PI / 2)
-const shadowMaterial = new THREE.MeshBasicMaterial({ color: '#16301f', transparent: true, opacity: 0.35, depthWrite: false })
+export const shadowMaterial = new THREE.MeshBasicMaterial({ color: '#16301f', transparent: true, opacity: 0.35, depthWrite: false })
 const ringMaterials = {
   a: new THREE.MeshBasicMaterial({ color: ALLY }),
   b: new THREE.MeshBasicMaterial({ color: ENEMY }),
@@ -242,6 +242,8 @@ interface Props {
   selected?: boolean
   /** 그림 둘레에 노란 테두리를 두른다. */
   lit?: boolean
+  /** 이로치 색으로 보인다. */
+  shiny?: boolean
   onPointerDown?: (e: ThreeEvent<PointerEvent>) => void
   /** 마우스가 올라오면 true, 벗어나면 false */
   onHover?: (on: boolean) => void
@@ -249,7 +251,7 @@ interface Props {
   onItem?: (item: ItemId | null, x: number, y: number) => void
 }
 
-export function UnitSprite({ view, now, selected = false, lit = false, onPointerDown, onHover, onItem }: Props) {
+export function UnitSprite({ view, now, selected = false, lit = false, shiny = false, onPointerDown, onHover, onItem }: Props) {
   const root = useRef<THREE.Group>(null)
   const body = useRef<THREE.Mesh>(null)
   const bar = useRef<THREE.Mesh>(null)
@@ -257,7 +259,7 @@ export function UnitSprite({ view, now, selected = false, lit = false, onPointer
   const ring = useRef<THREE.Mesh>(null)
   const { defId, star, side, items } = view
   const def = unitDef(defId)
-  const sheet = sheetOf(defId, star)
+  const { sheet, url } = formOf(defId, star, shiny)
   const dot = unitSize(sheet, sizeOf(def, star))
   const cell = useRef({} as Cell)
   const air = useRef(0)
@@ -269,7 +271,7 @@ export function UnitSprite({ view, now, selected = false, lit = false, onPointer
 
   // 진화하는 동안 번갈아 보일 옛 모습
   const past = Math.max(1, star - 1) as Star
-  const pastSheet = sheetOf(defId, past)
+  const { sheet: pastSheet, url: pastUrl } = formOf(defId, past, shiny)
   const pastDot = unitSize(pastSheet, sizeOf(def, past))
 
   const { geometry, material, bars, paint } = useMemo(() => {
@@ -281,10 +283,10 @@ export function UnitSprite({ view, now, selected = false, lit = false, onPointer
     return {
       geometry,
       paint,
-      material: painted(new THREE.MeshBasicMaterial({ map: textureOf(def.dex[star - 1]), alphaTest: 0.5, alphaToCoverage: true }), paint),
+      material: painted(new THREE.MeshBasicMaterial({ map: textureOf(url), alphaTest: 0.5, alphaToCoverage: true }), paint),
       bars: barMaterial(side, star, items),
     }
-  }, [def, sheet, dot, star, side, items])
+  }, [url, sheet, dot, star, side, items])
   useEffect(
     () => () => {
       geometry.dispose()
@@ -321,7 +323,7 @@ export function UnitSprite({ view, now, selected = false, lit = false, onPointer
     const look = view.evolving === undefined ? null : evolveLook(view.evolving, looks.current)
     const old = !!look?.old
     const form = old ? pastSheet : sheet
-    const map = textureOf(def.dex[(old ? past : star) - 1])
+    const map = textureOf(old ? pastUrl : url)
     if (calm.matches) frameAt(form, 'idle', view.dir, 0, c)
     // 되풀이되는 동작은 전체 시계를 따른다. 칸마다 걸음이 처음으로 돌아가지 않고, 나란히 선 유닛이 똑같이 숨 쉬지 않는다.
     else frameAt(form, view.anim, view.dir, view.anim === 'idle' || view.anim === 'walk' ? time + 60 + view.id * 0.37 : t, c)
