@@ -94,14 +94,17 @@ export const onceRows = (p: Pass): Row[] => ONCE.map((m) => rowOf(p, m, 1))
 /** 이번 판으로 얻은 것 */
 export interface Gain {
   xp: number
-  /** 끝낸 임무의 글 */
-  missions: string[]
+  /** 끝낸 임무와 그 경험치. 나머지 경험치는 등수로 받은 것이다. */
+  missions: { text: string; xp: number }[]
   from: number
   to: number
 }
 export const gainOf = (before: Pass, after: Pass): Gain => ({
   xp: passXp(after) - passXp(before),
-  missions: ALL.filter((m) => claimed(after, m) > claimed(before, m)).map((m) => m.text),
+  missions: ALL.flatMap((m) => {
+    const times = claimed(after, m) - claimed(before, m)
+    return times > 0 ? [{ text: m.text, xp: times * m.xp }] : []
+  }),
   from: levelOf(passXp(before)).level,
   to: levelOf(passXp(after)).level,
 })

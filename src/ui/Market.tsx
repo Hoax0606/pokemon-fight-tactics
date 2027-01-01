@@ -6,7 +6,7 @@ import type { AccountView, Bought } from '../account/account'
 import { account } from '../account/useAccount'
 import stardust from '../assets/stardust.png'
 import { trainerFace } from '../board/trainerSheets'
-import { type Good, GOODS, MAP_NAMES } from '../data/shop'
+import { GIFTS, type Good, GOODS, MAP_NAMES } from '../data/shop'
 import { STARTERS, TRAINERS, type TrainerId } from '../data/trainers'
 import { TOOLS } from '../dev/tools'
 import { type Shop, type Wear, balance, owns, uses, wearing, worn } from '../save/shop'
@@ -86,10 +86,10 @@ interface Ware {
 
 const artOf = (aisle: Aisle, key: string) =>
   aisle === 'map' ? MAP_SHOTS[`../assets/maps/${key}.webp`]
-  : aisle === 'shiny' ? SHINY_URLS[`${unitDef(key).dex[2]}-face`]
+  : aisle === 'shiny' ? SHINY_URLS[`${unitDef(key).dex[0]}-face`]
   : trainerFace(key as TrainerId)
 
-/** 파는 것과 처음부터 가진 것 */
+/** 파는 것과 처음부터 가진 것, 패스에서 받는 것 */
 export function waresOf(aisle: Aisle, first: TrainerId | null): Ware[] {
   const mine = first ?? STARTERS[0]
   const ware = (key: string, name: string, id: string | null, price: number): Ware => ({
@@ -97,7 +97,7 @@ export function waresOf(aisle: Aisle, first: TrainerId | null): Ware[] {
     art: { ['--art' as string]: `url("${artOf(aisle, key)}")` },
     has: (shop) => !id || owns(shop, id),
   })
-  const sold = GOODS.filter((g) => g.kind === aisle).map((g) => ware(g.id.slice(aisle.length + 1), g.name, g.id, g.price))
+  const sold = [...GOODS, ...GIFTS].filter((g) => g.kind === aisle).map((g) => ware(g.id.slice(aisle.length + 1), g.name, g.id, g.price))
   if (aisle === 'shiny') return sold
   if (aisle === 'map') return [...sold, ware('road', MAP_NAMES.road, null, 0)]
   return [...sold.sort((a, b) => +(b.key === FRONT) - +(a.key === FRONT)), ware(mine, TRAINERS.find((t) => t.id === mine)!.name, null, 0)]
@@ -127,6 +127,7 @@ export function Market({ user, first, wear, onWear }: MarketProps) {
       <ul className="wares" key={aisle} data-aisle={aisle} aria-label="상품">
         {waresOf(aisle, first).map((g) => {
           const has = g.has(user.shop)
+          if (!has && !g.price) return null
           return (
             <li key={g.key} data-state={using(g) ? 'using' : has ? 'owned' : g.price > balance(user.shop) ? 'short' : 'sale'}>
               <button onClick={(e) => setOpen({ ware: g, at: e.timeStamp })}>

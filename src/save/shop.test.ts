@@ -64,7 +64,11 @@ test('이로치는 여럿을 켜고 끄며, 트레이너와 맵은 하나만 쓴
   expect([uses(now, 'shiny', 'jynx'), uses(now, 'shiny', 'palkia'), uses(now, 'trainer', 'girl'), uses(now, 'map', 'sea')]).toEqual([true, false, true, false])
 })
 
-test('패스에서만 주는 따라큐 이로치는 팔지 않는다', () => {
-  expect(buy(rich(9999), 'shiny:mimikyu')).toBeNull()
-  expect(balance(buy(rich(1000), 'shiny:charizard')!)).toBe(750)
+test('패스에서만 주는 이로치는 팔지 않는다', () => {
+  for (const id of ['mimikyu', 'charizard', 'blastoise', 'venusaur']) expect(buy(rich(9999), `shiny:${id}`)).toBeNull()
+  expect(balance(buy(rich(1000), 'shiny:dragonite')!)).toBe(750)
+})
+
+test('이로치는 진화 전 모습의 이름으로 판다', () => {
+  expect(GOODS.filter((g) => g.kind === 'shiny').map((g) => g.name)).toEqual(['미뇽', '펄기아', '에레키드', '릴링', '이어롤', '뽀뽀라', '냐오불', '야도뇽', '판짱'])
 })

@@ -2,7 +2,7 @@ import { existsSync, statSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { UNITS, WILDS } from '../data/units'
 import { sizeOf } from './player'
-import { GOODS } from '../data/shop'
+import { GIFTS, GOODS } from '../data/shop'
 import { barTop, dirOf, formOf, frameAt, sheetOf, shinyUrls, unitSize } from './sheets'
 
 const STARS = [1, 2, 3] as const
@@ -106,8 +106,8 @@ test('체력바는 보고 있는 방향의 그림 바로 위에 온다', () => {
     }
 })
 
-test('파는 이로치는 모든 단계의 그림이 있고, 없는 것은 원래 색이다', () => {
-  const sold = GOODS.filter((g) => g.kind === 'shiny').map((g) => g.id.slice(6))
+test('파는 이로치와 패스에서 주는 이로치는 모든 단계의 그림이 있고, 없는 것은 원래 색이다', () => {
+  const sold = [...GOODS, ...GIFTS].filter((g) => g.kind === 'shiny').map((g) => g.id.slice(6))
   expect(sold).toHaveLength(10)
   for (const id of sold)
     for (const star of [1, 2, 3] as const) {

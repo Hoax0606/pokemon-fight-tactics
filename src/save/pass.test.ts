@@ -113,16 +113,16 @@ test('1,000 XP마다 한 단계이고 60단계 뒤로는 보너스를 센다', (
 
 test('단계마다 보상의 종류가 있다', () => {
   const all = Array.from({ length: PASS.levels }, (_, i) => rewardAt(i + 1))
-  expect(all.slice(0, 10)).toEqual(['scale', 'face', 'dust', 'scale', 'title', 'dust', 'face', 'scale', 'dust', 'shiny'])
-  expect([15, 20, 25, 30, 40, 50, 55, 60].map(rewardAt)).toEqual(['statue', 'trainer', 'title', 'shiny', 'map', 'shiny', 'statue', 'last'])
+  expect(all.slice(0, 10)).toEqual(['scale', 'face', 'dust', 'scale', 'title', 'dust', 'face', 'scale', 'dust', 'charmander'])
+  expect([15, 20, 25, 30, 40, 50, 55, 60].map(rewardAt)).toEqual(['statue', 'trainer', 'title', 'squirtle', 'map', 'bulbasaur', 'statue', 'last'])
   const count = (r: string) => all.filter((x) => x === r).length
-  expect(['scale', 'dust', 'face', 'title', 'statue', 'shiny', 'trainer', 'map', 'last'].map(count)).toEqual([18, 18, 12, 3, 3, 3, 1, 1, 1])
+  expect(['scale', 'dust', 'face', 'title', 'statue', 'trainer', 'map', 'last'].map(count)).toEqual([18, 18, 12, 3, 3, 1, 1, 1])
 })
 
 test('이번 판으로 얻은 것을 알려준다', () => {
   const before = addPass(NO_PASS, games(3))
   const after = addPass(before, [game({ star3: 1 }, 0, 1)])
-  expect(gainOf(before, after)).toEqual({ xp: 300 + 2000 + 600, missions: [EVERY_WEEK.text, WEEKLY[0].find((m) => m.id === 'star3')!.text], from: 0, to: 3 })
+  expect(gainOf(before, after)).toEqual({ xp: 300 + 2000 + 600, missions: [{ text: EVERY_WEEK.text, xp: 2000 }, { text: WEEKLY[0].find((m) => m.id === 'star3')!.text, xp: 600 }], from: 0, to: 3 })
   expect(gainOf(after, after)).toEqual({ xp: 0, missions: [], from: 3, to: 3 })
 })
 

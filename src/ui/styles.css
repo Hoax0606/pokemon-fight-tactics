@@ -758,7 +758,7 @@ kbd { font: inherit; font-size: 12px; padding: 0 5px; border: 1px solid currentC
 .wares button { position: relative; display: flex; flex-direction: column; justify-content: flex-end; width: 100%; height: 100%; overflow: hidden; text-align: center; background: var(--deep); border: 4px solid var(--line); outline-offset: 0; }
 :is(.wares, .counter) .art { --w: calc(var(--k) * 40px); background: var(--art) center top / var(--w) var(--w) no-repeat; image-rendering: pixelated; }
 .wares .art { position: absolute; inset: 0 0 48px; }
-/* 열 마리가 다섯씩 두 줄로 한눈에 들어온다. */
+/* 다섯씩 두 줄, 열 마리까지 한눈에 들어온다. */
 .market [data-aisle='shiny'] { --k: 5; --cell: 208px; grid-template-columns: repeat(5, var(--cell)); gap: 8px; }
 @container (min-width: 1700px) and (min-height: 900px) { .market [data-aisle='shiny'] { --k: 8; --cell: 328px; } }
 /* 맵 그림은 640×360 이라 1배나 2배로만 보인다. */
@@ -829,6 +829,12 @@ kbd { font: inherit; font-size: 12px; padding: 0 5px; border: 1px solid currentC
 .result h1 svg { width: 42px; height: 42px; }
 .result .gain { grid-area: 2 / 1; display: grid; justify-items: end; gap: 6px; width: 1000px; max-width: calc(100% - 24px); padding-left: 430px; font-size: 20px; line-height: 24px; text-align: right; color: #fffaea; pointer-events: none; }
 .result .gain b { margin-left: 8px; color: #ffd83b; }
+.result .gain button { padding: 0; font: inherit; color: #fffaea; text-decoration: underline; text-underline-offset: 4px; background: none; border: 0; pointer-events: auto; }
+.result .gain button:hover { color: #ffd83b; }
+.earned ul { display: grid; gap: 4px; margin: 0; padding: 4px; list-style: none; background: var(--edge); }
+.earned li { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 10px 14px; word-break: keep-all; background: var(--row); }
+.earned li:last-child { background: var(--deep); }
+.earned li b { flex: none; color: var(--accent); }
 .result:is([data-place='1'], [data-place='2'], [data-place='3'], [data-place='4']) h1 { color: #ffd83b; }
 .result .px { grid-row: 3; width: 1000px; max-width: calc(100% - 24px); }
 .result .record header > :first-child { text-align: center; }

@@ -23,10 +23,13 @@ export const MAP_NAMES: Record<string, string> = {
   den: '용의 굴', alley: '밤의 뒷골목', foundry: '제철소', moonlit: '달빛 꽃밭',
   stadium: '리그 경기장',
 }
-/** 파는 이로치. 따라큐는 패스에서만 준다. 그림은 tools/roster/sprites/<번호>/shiny 에서 묶는다. */
-const SHINIES = ['charizard', 'dragonite', 'palkia', 'electivire', 'cradily', 'lopunny', 'jynx', 'incineroar', 'salazzle', 'pangoro']
+const shiny = (id: string, price: number): Good => ({ id: `shiny:${id}`, kind: 'shiny', name: unitDef(id).names[0], price })
+/** 파는 이로치. 하나를 사면 그 계열이 모두 바뀌므로 진화 전 모습으로 판다. 그림은 tools/roster/sprites/<번호>/shiny 에서 묶는다. */
+const SHINIES = ['dragonite', 'palkia', 'electivire', 'cradily', 'lopunny', 'jynx', 'incineroar', 'salazzle', 'pangoro']
 export const GOODS: Good[] = [
   ...TRAINERS.filter((t) => !STARTERS.includes(t.id)).map((t): Good => ({ id: `trainer:${t.id}`, kind: 'trainer', name: t.name, price: SHOP.price.trainer })),
   ...Object.keys(MAP_NAMES).filter((id) => id !== 'road').map((id): Good => ({ id: `map:${id}`, kind: 'map', name: MAP_NAMES[id], price: SHOP.price.map })),
-  ...SHINIES.map((id): Good => ({ id: `shiny:${id}`, kind: 'shiny', name: unitDef(id).names[2], price: SHOP.price.shiny })),
+  ...SHINIES.map((id) => shiny(id, SHOP.price.shiny)),
 ]
+/** 팔지 않고 패스에서만 주는 것. 가진 사람에게만 보인다. 나머지 셋은 보상 받기를 만들 때 그림과 함께 넣는다. */
+export const GIFTS: Good[] = [shiny('charizard', 0)]

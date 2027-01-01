@@ -73,13 +73,15 @@ export const ONCE: Mission[] = [
   { id: 'goldOrbs', text: '금색 구체 5개 열기', xp: 1000, goal: 5, by: (d) => d.goldOrbs },
 ]
 
-/** scale 하트비늘(패스 상점에서 쓰는 재화), dust 별의모래, face 프로필의 포켓몬 얼굴, title 칭호, statue 이자 받침대의 조각상, shiny 이로치, trainer 와 map 은 이 시즌의 것, last 마지막 단계의 이로치 */
-export type Reward = 'scale' | 'dust' | 'face' | 'title' | 'statue' | 'shiny' | 'trainer' | 'map' | 'last'
+/** scale 하트비늘(패스 상점에서 쓰는 재화), dust 별의모래, face 프로필의 포켓몬 얼굴, title 칭호, statue 이자 받침대의 조각상, trainer 와 map 은 이 시즌의 것, 포켓몬 이름과 last(따라큐)는 그 계열의 이로치 */
+export type Reward = 'scale' | 'dust' | 'face' | 'title' | 'statue' | 'trainer' | 'map' | 'charmander' | 'squirtle' | 'bulbasaur' | 'last'
 export const rewardAt = (level: number): Reward =>
   level === PASS.levels ? 'last'
+  : level === 10 ? 'charmander'
   : level === 20 ? 'trainer'
+  : level === 30 ? 'squirtle'
   : level === 40 ? 'map'
-  : level % 10 === 0 ? 'shiny'
+  : level === 50 ? 'bulbasaur'
   : level % 5 === 0 ? (level % 20 === 5 ? 'title' : 'statue')
   : level % 5 === 2 ? 'face'
   : level % 10 === 3 || level % 10 === 6 || level % 10 === 9 ? 'dust'

@@ -1,10 +1,14 @@
 import { useState } from 'react'
 import heartScale from '../assets/heart-scale.png'
+import bulbasaur from '../assets/shiny-bulbasaur.png'
 import mimikyu from '../assets/shiny-mimikyu.png'
+import squirtle from '../assets/shiny-squirtle.png'
+import charmander from '../assets/shiny/0004-face.png'
 import stardust from '../assets/stardust.png'
 import { PASS, type Reward, rewardAt } from '../data/pass'
 import { type Pass as Saved, daysLeft, levelOf, onceRows, passXp, weeklyRows } from '../save/pass'
 import type { Earned } from '../account/account'
+import { LobbyDialog } from './LobbyDialog'
 import { LobbyIcon, type LobbyIconName } from './LobbyIcon'
 import { Dust } from './Market'
 
@@ -18,10 +22,12 @@ const REWARDS: Record<Reward, { icon: LobbyIconName; name: string } | { img: str
   face: { icon: 'face', name: '프로필 얼굴' },
   title: { icon: 'badge', name: '칭호' },
   statue: { icon: 'statue', name: '이자 조각상' },
-  shiny: { icon: 'shiny', name: '이로치' },
   trainer: { icon: 'trainer', name: '시즌 트레이너' },
   map: { icon: 'map', name: '시즌 맵' },
-  last: { img: mimikyu, width: 80, height: 56, name: '따라큐 이로치' },
+  charmander: { img: charmander, width: 80, height: 48, name: '파이리 이로치' },
+  squirtle: { img: squirtle, width: 80, height: 48, name: '꼬부기 이로치' },
+  bulbasaur: { img: bulbasaur, width: 80, height: 48, name: '이상해씨 이로치' },
+  last: { img: mimikyu, width: 80, height: 48, name: '따라큐 이로치' },
 }
 const num = (n: number) => n.toLocaleString('ko-KR')
 
@@ -156,23 +162,37 @@ export function Pass({ pass }: { pass: Saved }) {
   )
 }
 
-/** 순위표에 보이는, 이번 판으로 얻은 경험치와 별의모래 */
+/** 순위표에 보이는, 이번 판으로 얻은 경험치와 별의모래. 임무를 끝냈으면 눌러서 자세히 본다. */
 export function PassGain({ gain: { xp, missions, from, to, dust } }: { gain: Earned }) {
+  const [open, setOpen] = useState(false)
   return (
-    <p className="gain">
-      <span>
-        {SEASON} <b>+{num(xp)} XP</b>
-        {to > from && <b>Lv.{to} 달성</b>}
-        <b>
-          <Dust n={dust} plus />
-        </b>
-      </span>
-      {missions.length > 0 && (
+    <>
+      <div className="gain">
         <span>
-          임무 완료: {missions.slice(0, 2).join(' · ')}
-          {missions.length > 2 && ` 외 ${missions.length - 2}개`}
+          {SEASON} <b>+{num(xp)} XP</b>
+          {to > from && <b>Lv.{to} 달성</b>}
+          <b>
+            <Dust n={dust} plus />
+          </b>
         </span>
+        {missions.length > 0 && <button onClick={() => setOpen(true)}>완료한 임무 {missions.length}개 보기</button>}
+      </div>
+      {open && (
+        <LobbyDialog title="이번 판의 경험치" className="earned" onClose={() => setOpen(false)}>
+          <ul>
+            {[...missions, { text: '등수', xp: missions.reduce((left, m) => left - m.xp, xp) }].map((m) => (
+              <li key={m.text}>
+                <span>{m.text}</span>
+                <b>+{num(m.xp)} XP</b>
+              </li>
+            ))}
+            <li>
+              <span>합계</span>
+              <b>+{num(xp)} XP</b>
+            </li>
+          </ul>
+        </LobbyDialog>
       )}
-    </p>
+    </>
   )
 }
