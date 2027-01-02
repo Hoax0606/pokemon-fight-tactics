@@ -62,7 +62,7 @@ export const GOODS: Good[] = [
     ...['dragonite', 'palkia', 'electivire', 'cradily', 'lopunny', 'jynx', 'incineroar', 'salazzle', 'pangoro'].map((id) => `shiny:${id}`),
   ]),
   ...goods('scale', [
-    'trainer:green',
+    'trainer:red',
     'shiny:sylveon', 'shiny:lucario', 'shiny:swampert', 'statue:lucario-2', 'statue:mimikyu-1', 'title:saver', 'title:orbs', 'title:comeback',
     'face:mimikyu-1', 'face:lucario-2', 'face:sylveon-2', 'face:dragonite-3', 'face:palkia-1', 'face:pangoro-1',
   ]),

@@ -39,6 +39,7 @@ test('망가진 저장값은 처음부터이고, 모르는 물건과 칸은 남�
 })
 
 test('파는 것은 기본 둘을 뺀 트레이너 일곱이다', () => {
+  expect(GOODS.filter((g) => g.kind === 'trainer' && g.pay === 'scale').map((g) => [g.id, g.price])).toEqual([['trainer:red', 100]])
   expect(GOODS.filter((g) => g.kind === 'trainer' && g.pay === 'dust').map((g) => g.id)).toEqual(TRAINERS.filter((t) => ![...STARTERS, ...SEASON_TRAINERS].includes(t.id)).map((t) => `trainer:${t.id}`))
   expect(new Set(GOODS.map((g) => g.id)).size).toBe(GOODS.length)
   for (const g of GOODS) if (g.kind === 'map' && g.pay === 'dust') expect(Object.keys(MAPS)).toContain(g.id.slice(4))
