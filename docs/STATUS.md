@@ -7,7 +7,7 @@
 - 계획의 1~14번: 규칙, 시너지 18종, AI 7명, 저장, 보드와 전투 재생, 상점 등 화면, 효과, 성능 측정
 - 맵 스무 개. 열여덟 타입마다 하나씩이고 리그 경기장과 태초마을은 타입이 없다 (`src/board/maps.ts`, `typeMaps.ts`, `pallet.ts`, 함께 쓰는 도구는 `mapKit.ts`). 바닥에 타입 문양이 있고 둘레에 그 타입의 포켓몬이 서 있다. 1번 도로(노말)는 누구나 쓰고, 태초마을은 패스에서 주고, 나머지는 상점에서 판다. 남의 맵은 언제나 뒤집은 1번 도로다. 그림을 바꾸면 `node tools/maps.mjs`로 상점의 그림도 다시 만든다
 - 전투 움직임: 곡선으로 걷고, 근거리는 붙어서 때리고 원거리는 제자리에서 쏜다
-- 로비, 게임 선택, 시즌 패스, 설정 화면(화질, 효과음 크기, 단축키) (`src/ui/Title.tsx`, `Friends.tsx`, `Pass.tsx`, `LobbyDialog.tsx`). 친구 목록 모양은 주소 뒤에 `?friends=1` 을 붙여 본다
+- 로비, 게임 선택, 시즌 패스, 설정 화면(화질, 음악과 효과음 크기, 단축키) (`src/ui/Title.tsx`, `Friends.tsx`, `Pass.tsx`, `LobbyDialog.tsx`). 친구 목록 모양은 주소 뒤에 `?friends=1` 을 붙여 본다
 - 시즌 패스: 60단계, 주간 임무와 한 번 임무. 판을 마치면 계정이나 브라우저에 쌓이고 순위표에 얻은 경험치가 나온다 (`src/data/pass.ts`, `src/save/pass.ts`, `src/game/tally.ts`)
 - 패스 보상: 단추 하나로 오른 단계까지 모두 받고, 하트비늘로 패스 상점에서 산다. 프로필 아이콘, 칭호, 조각상은 꾸미기에서 고르고 프로필, 대전 준비 화면, 받침대에 나온다. 20단계는 그린, 40단계는 태초마을이고 레드는 패스 상점에서 판다. AI는 레드와 그린을 쓰지 않는다 (`src/data/trainers.ts`의 `SEASON_TRAINERS`)
 - 상점: 판을 마칠 때마다 등수에 따라 별의모래를 받고, 로비의 상점에서 트레이너 일곱과 맵 열여덟, 이로치 아홉 계열을 산다 (`src/ui/Market.tsx`, `src/save/shop.ts`, 값은 `src/data/shop.ts`). 계정은 읽은 뒤 바뀌지 않았을 때만 저장한다 (`src/account/account.ts`의 `push`)
@@ -39,6 +39,7 @@
 - 시즌 정보 사이트 (`/info/`, `src/site`): 포켓몬 63마리의 기술과 능력치, 시너지, 아이템 조합, 그림 제작자. 게임의 데이터를 그대로 쓰므로 수치를 바꾸면 함께 바뀐다. 게임과 서로 잇는 단추와 패스 화면은 아직 없다
 - 울음소리: 포켓몬을 고르거나 사면 운다. 시즌 1의 130가지 모습과 야생 8마리에 모두 있다 (`src/sound.ts`, `src/assets/cries`. 크기를 고르게 맞추는 값은 `gain.json`). Safari는 18.4부터 들린다 [추정]
 - 전투가 시작되면 등장 연출과 함께 시작 소리가 난다. 아이템 라운드에는 나지 않는다 (`src/assets/sounds/battle-start.mp3`, CC0)
+- 배경음악을 넣을 자리: 로비, 준비, 전투, 후반 전투, 우승, 탈락. 곡은 아직 없어 조용하다 (`src/music.ts`, 파일 이름은 `src/assets/music/README.md`). 되풀이할 때 틈이 나는지는 곡을 넣은 뒤 확인한다
 - 재료 8, 완성품 36과 저마다의 효과, 아이콘 (`src/data/items.ts`, `src/game/battle/itemEffects.ts`). 설계는 `docs/specs/2026-12-27-items-design.md`
 
 ## 다음 할 일

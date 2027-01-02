@@ -19,6 +19,7 @@ import { givenUp } from './save/career'
 import type { Earned } from './account/account'
 import { NO_SHOP, NO_WEAR, type Wear, type Worn, worn } from './save/shop'
 import { type Plans, SETTINGS, type Settings, clearMatch, loadClock, loadMatch, loadPlans, loadSettings, saveClock, savePlans, saveSettings } from './save/save'
+import { playMusic, resume, sceneOf } from './music'
 import { boughtStar, playBattleStart, playCry } from './sound'
 import { Kbd, KeysContext } from './ui/Kbd'
 import { actionOf } from './ui/keys'
@@ -91,6 +92,15 @@ export function App() {
   }, [])
   const [open, setOpen] = useState(false)
   const [boot, enter] = useCurtain(hasWebGL)
+  const scene = sceneOf(match)
+  useEffect(() => {
+    if (boot !== 'closed') playMusic(scene, settings.music)
+  }, [boot, scene, settings.music])
+  useEffect(() => {
+    const on = ['pointerdown', 'keydown', 'visibilitychange'] as const
+    for (const e of on) document.addEventListener(e, resume)
+    return () => on.forEach((e) => document.removeEventListener(e, resume))
+  }, [])
   const change = (s: Settings) => {
     setSettings(s)
     saveSettings(s)

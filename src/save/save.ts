@@ -19,6 +19,8 @@ export interface Settings {
   wear: Wear
   /** 효과음의 크기. 0(끔) ~ 100 */
   effects: number
+  /** 배경음악의 크기. 0(끔) ~ 100 */
+  music: number
 }
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
@@ -153,6 +155,8 @@ export function saveSettings(s: Settings, store?: Store): boolean {
   })
 }
 
+const checkVolume = (v: unknown, other: number) => (typeof v === 'number' && v >= 0 && v <= 100 ? v : other)
+
 export function loadSettings(store?: Store): Settings {
   const s = guard<Partial<Settings> | null>(null, () =>
     JSON.parse((store ?? localStorage).getItem(SETTINGS) ?? 'null'),
@@ -164,6 +168,7 @@ export function loadSettings(store?: Store): Settings {
     shortcuts: s?.shortcuts !== false,
     trainer: checkTrainer(s?.trainer),
     wear: checkWear(s?.wear),
-    effects: Number.isFinite(s?.effects) && s!.effects! >= 0 && s!.effects! <= 100 ? s!.effects! : 60,
+    effects: checkVolume(s?.effects, 60),
+    music: checkVolume(s?.music, 50),
   }
 }
