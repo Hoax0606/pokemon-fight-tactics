@@ -1,15 +1,23 @@
 // 배치, 구매, 저장, 결과 화면까지 실제로 눌러 본다.
-import { PREP, menu, ok, open, reconnect, shot as save_ } from './common.mjs'
+import { PREP, menu, ok, open, reconnect, shot as save_, still } from './common.mjs'
 const { b, p, errs } = await open(); const shot = (n) => save_(p, `play-${n}`)
 const banner = () => p.locator('.banner').innerText().then((t) => t.replace(/\s+/g, ' '))
 const drag = async (x, y, x2, y2) => { await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move((x + x2) / 2, (y + y2) / 2, { steps: 4 }); await p.mouse.move(x2, y2, { steps: 4 }); await p.waitForTimeout(80); if (x2 === 640) await shot('a-drag'); await p.mouse.up(); await p.waitForTimeout(150) }
 const save = () => p.evaluate(() => JSON.parse(localStorage['pft:match']))
 const patch = (f) => p.evaluate(`{const s=JSON.parse(localStorage['pft:match']);${PREP}(${f})(s);localStorage['pft:match']=JSON.stringify(s)}`)
 try {
+  // 소리는 들을 수 없으므로 무엇을 얼마나 크게 틀었는지 적어 둔다.
+  await p.evaluate(() => { window.played = []; const play = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { const row = { volume: this.volume, failed: false }; window.played.push(row); return play.call(this).catch((e) => { row.failed = e.name !== 'AbortError'; throw e }) } })
+  const cries = async () => { await p.waitForTimeout(400); return p.evaluate(() => window.played.splice(0)) }
   await menu(p, 'AI 대전'); await p.waitForSelector('canvas'); await p.waitForTimeout(900)
   // 처음 받은 것과 산 두 장이 모두 같으면 2성으로 합쳐져 칸이 빈다. 다섯 장이 다 같지 않는 한 다른 것을 산다.
   const cards = (await save()).players[0].shop; const second = Math.max(1, cards.findIndex((c) => c !== cards[0]))
   await p.locator('button.card').nth(0).click(); await p.locator('button.card').nth(second).click(); await p.waitForTimeout(200)
+  const bought = await cries(); ok(`살 때마다 한 번 운다 ${JSON.stringify(bought)}`, bought.length === 2 && bought.every((c) => c.volume > 0 && !c.failed))
+  await p.mouse.click(376, 540); const tapped = await cries(); ok('누르면 한 번 운다', tapped.length === 1 && !tapped[0].failed)
+  await p.mouse.click(376, 540, { button: 'right' }); ok('정보 창을 열 때도 한 번만 운다', (await cries()).length === 1); await p.keyboard.press('Escape')
+  await p.getByRole('button', { name: '설정' }).click(); await p.getByRole('slider', { name: '효과음' }).fill('0'); await still(p); await shot('a-settings'); await p.keyboard.press('Escape')
+  await p.mouse.click(376, 540); ok('효과음을 끄면 울지 않는다', !(await cries()).length); await p.mouse.click(700, 200)
   await drag(381, 515, 625, 400); ok('벤치에서 보드로', (await banner()) === '배치 1/1')
   let s = await save(); ok('놓은 칸', s.players[0].units.some((u) => u.pos.zone === 'board' && [2, 3].includes(u.pos.row)))
   await drag(446, 515, 520, 350); ok('배치 수 초과 거절: ' + (await p.locator('.toast').innerText()), (await p.locator('.toast').getAttribute('data-failed')) === 'true')

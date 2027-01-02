@@ -254,7 +254,7 @@ await step('로비 크기', async () => {
   await at('로고', '.lobby h1 img', [14, 10, 348, 84]); await at('플레이', '.play', [888, 550, 372, 124]); await at('친구 창', '.friends', [1008, 74, 256, 236]); await at('상점', '.lobby nav button:nth-last-child(3)', [938, 14, 94, 48])
   await q.locator('.play').click(); await at('첫 카드', '.modes li', [196, 148, 280, 404]); await at('선택', '.start-match', [212, 468, 248, 64]); await q.keyboard.press('Escape')
   await q.locator('.pass-card').click(); await at('첫 보상', '.rewards li', [40, 200, 140, 196]); await at('주간 임무', '.missions', [40, 416, 1200, 256]); await q.keyboard.press('Escape')
-  await q.getByRole('button', { name: '설정' }).click(); await at('설정 창', '.settings', [320, 111, 640, 498]); await at('닫기', '.settings .close', [906, 121, 44, 44]); await q.keyboard.press('Escape')
+  await q.getByRole('button', { name: '설정' }).click(); await at('설정 창', '.settings', [320, 79, 640, 562]); await at('닫기', '.settings .close', [906, 89, 44, 44]); await q.keyboard.press('Escape')
   const sizes = []; for (const h of [720, 800, 880, 960, 1040, 1080]) sizes.push(await dot(Math.round((h * 16) / 9), h))
   ok(`창을 키우면 마을이 조금씩 커짐 ${sizes.map((d) => d.toFixed(2))}`, sizes.every((d, i) => !i || (d > sizes[i - 1] && d - sizes[i - 1] < 0.3)))
   for (const [w, h] of [[1920, 1080], [1785, 968], [1600, 900], [1280, 720], [1100, 620], [960, 540], [2560, 1440], [1280, 1000]]) {

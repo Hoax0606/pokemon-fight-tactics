@@ -50,6 +50,13 @@ export function CreditsText() {
         에서 가져왔습니다. 그림의 권리는 Nintendo, Creatures Inc., GAME FREAK Inc.에 있습니다.
       </p>
       <p>
+        포켓몬의 울음소리는{' '}
+        <a href="https://github.com/PokeAPI/cries" target="_blank" rel="noreferrer">
+          PokeAPI
+        </a>
+        에서 가져온 원작 게임의 소리입니다. 소리의 권리는 The Pokémon Company에 있으며, 허락받은 것이 아닙니다.
+      </p>
+      <p>
         트레이너 레드와 그린, 맵 태초마을은 원작의 인물과 장소를 보고 새로 그린 것입니다. 인물과 장소의 권리는 Nintendo, Creatures Inc., GAME FREAK Inc.에 있습니다.
       </p>
       <p>

@@ -987,6 +987,10 @@ kbd { font: inherit; font-size: 12px; padding: 0 5px; border: 1px solid currentC
 .option { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 64px; border-bottom: 2px solid var(--row); }
 .option:last-child { border-bottom: 0; }
 .option h3 { font: 700 24px/24px Galmuri11, sans-serif; }
+.volume h3 { margin-right: auto; }
+.volume input { width: 240px; height: 36px; accent-color: var(--accent); cursor: pointer; }
+.volume input:focus-visible { outline: 4px solid #fff; outline-offset: 2px; }
+.volume span { width: 40px; text-align: right; color: var(--pale); }
 .segments { display: flex; padding: 4px; background: var(--deep); }
 .segments label { position: relative; display: grid; place-items: center; width: 88px; height: 36px; color: var(--pale); cursor: pointer; }
 .segments label:hover { color: #fff; background: var(--row); }

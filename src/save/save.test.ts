@@ -144,11 +144,11 @@ test('깨졌거나 버전이 다른 저장은 broken이다', () => {
 
 test('설정을 저장하고 잘못된 값은 기본값으로 바꾼다', () => {
   const store = memory()
-  expect(loadSettings(store)).toEqual({ quality: 'auto', battleSpeed: 1, keys: DEFAULT_KEYS, shortcuts: true, trainer: null, wear: NO_WEAR })
-  expect(saveSettings({ quality: 'low', battleSpeed: 2, keys: DEFAULT_KEYS, shortcuts: false, trainer: 'girl', wear: NO_WEAR }, store)).toBe(true)
-  expect(loadSettings(store)).toEqual({ quality: 'low', battleSpeed: 2, keys: DEFAULT_KEYS, shortcuts: false, trainer: 'girl', wear: NO_WEAR })
+  expect(loadSettings(store)).toEqual({ quality: 'auto', battleSpeed: 1, keys: DEFAULT_KEYS, shortcuts: true, trainer: null, wear: NO_WEAR, effects: 60 })
+  expect(saveSettings({ quality: 'low', battleSpeed: 2, keys: DEFAULT_KEYS, shortcuts: false, trainer: 'girl', wear: NO_WEAR, effects: 60 }, store)).toBe(true)
+  expect(loadSettings(store)).toEqual({ quality: 'low', battleSpeed: 2, keys: DEFAULT_KEYS, shortcuts: false, trainer: 'girl', wear: NO_WEAR, effects: 60 })
   expect(loadSettings(memory({ 'pft:settings': '{"quality":"초고화질","battleSpeed":2}' }))).toEqual({
-    quality: 'auto', battleSpeed: 2, keys: DEFAULT_KEYS, shortcuts: true, trainer: null, wear: NO_WEAR,
+    quality: 'auto', battleSpeed: 2, keys: DEFAULT_KEYS, shortcuts: true, trainer: null, wear: NO_WEAR, effects: 60,
   })
 })
 
@@ -156,10 +156,16 @@ test('저장소가 막혀 있어도 멈추지 않는다', () => {
   expect(saveMatch(startMatch(7), blocked)).toBe(false)
   expect(loadMatch(blocked)).toBe('none')
   expect(() => clearMatch(blocked)).not.toThrow()
-  expect(saveSettings({ quality: 'high', battleSpeed: 1, keys: DEFAULT_KEYS, shortcuts: true, trainer: 'girl', wear: NO_WEAR }, blocked)).toBe(false)
-  expect(loadSettings(blocked)).toEqual({ quality: 'auto', battleSpeed: 1, keys: DEFAULT_KEYS, shortcuts: true, trainer: null, wear: NO_WEAR })
+  expect(saveSettings({ quality: 'high', battleSpeed: 1, keys: DEFAULT_KEYS, shortcuts: true, trainer: 'girl', wear: NO_WEAR, effects: 60 }, blocked)).toBe(false)
+  expect(loadSettings(blocked)).toEqual({ quality: 'auto', battleSpeed: 1, keys: DEFAULT_KEYS, shortcuts: true, trainer: null, wear: NO_WEAR, effects: 60 })
   // node에는 localStorage가 없거나 막혀 있을 수 있다. 저장소를 넘기지 않아도 안전해야 한다.
   expect(() => loadSettings()).not.toThrow()
+})
+
+test('효과음 크기는 0부터 100까지만 받는다', () => {
+  const effects = (v: unknown) => loadSettings(memory({ 'pft:settings': JSON.stringify({ effects: v }) })).effects
+  expect([0, 35, 100].map(effects)).toEqual([0, 35, 100])
+  expect([-1, 101, '50', null].map(effects)).toEqual([60, 60, 60, 60])
 })
 
 test('짜 둔 팀을 저장하고, 깨진 값은 걸러 낸다', () => {

@@ -10,7 +10,7 @@ import { startStats } from './game/battle/sim'
 import type { BattleLog } from './game/battleLog'
 import { interest } from './game/economy'
 import { freeSpot } from './game/units'
-import { hpLosses, nextFoes, replay } from './game/match'
+import { apply, hpLosses, nextFoes, replay } from './game/match'
 import { noRoom } from './game/orbs'
 import type { Player, Fight, Command, ItemId, MatchState, Orb, Side, Star, TypeId, Unit } from './game/types'
 import { account, useAccount } from './account/useAccount'
@@ -19,6 +19,7 @@ import { givenUp } from './save/career'
 import type { Earned } from './account/account'
 import { NO_SHOP, NO_WEAR, type Wear, type Worn, worn } from './save/shop'
 import { type Plans, SETTINGS, type Settings, clearMatch, loadClock, loadMatch, loadPlans, loadSettings, saveClock, savePlans, saveSettings } from './save/save'
+import { boughtStar, playCry } from './sound'
 import { Kbd, KeysContext } from './ui/Kbd'
 import { actionOf } from './ui/keys'
 import { About, Items, Offer, REMOVER } from './ui/Items'
@@ -470,7 +471,12 @@ function Game({ rejoined, match, cast, map, shinies, looks, view, saveFailed, di
   const mine = !out && (viewing === 0 || match.players[viewing].place !== null)
   const shown = mine || fallen ? me : match.players[viewing]
   const units = shown.units
-  const send = (cmd: Command) => dispatch({ t: 'cmd', cmd })
+  const send = (cmd: Command) => {
+    const id = cmd.t === 'buy' && me.shop[cmd.slot]
+    const done = id && apply(match, 0, cmd)
+    if (done && done.ok) playCry(id, boughtStar(me.units, done.state.players[0].units, id), settings.effects)
+    dispatch({ t: 'cmd', cmd })
+  }
   // 상점 카드나 시너지를 가리키면 보드에 있는 그 포켓몬의 발밑이 빛난다.
   const [card, setCard] = useState<number | null>(null)
   const [type, setType] = useState<TypeId | null>(null)
@@ -496,6 +502,11 @@ function Game({ rejoined, match, cast, map, shinies, looks, view, saveFailed, di
     const f = fight && t?.on === 'fighter' ? log?.units.get(t.id) : null
     return f?.alive ? f : null
   }
+  // 고를 때마다 selected 가 새것이라, 같은 포켓몬을 다시 눌러도 운다.
+  useEffect(() => {
+    const u = unitOf(selected) ?? fighterOf(selected)
+    if (u) playCry(u.defId, u.star, settings.effects)
+  }, [selected])
   const pointed = [hovered, selected].find((t) => unitOf(t) || fighterOf(t)) ?? null
   const unit = unitOf(pointed)
   const chosen = inspecting ? unitOf(selected) : null

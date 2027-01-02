@@ -17,6 +17,8 @@ export interface Settings {
   trainer: TrainerId | null
   /** 상점에서 산 것 가운데 쓰는 것 */
   wear: Wear
+  /** 효과음의 크기. 0(끔) ~ 100 */
+  effects: number
 }
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
@@ -162,5 +164,6 @@ export function loadSettings(store?: Store): Settings {
     shortcuts: s?.shortcuts !== false,
     trainer: checkTrainer(s?.trainer),
     wear: checkWear(s?.wear),
+    effects: Number.isFinite(s?.effects) && s!.effects! >= 0 && s!.effects! <= 100 ? s!.effects! : 60,
   }
 }
