@@ -19,6 +19,19 @@ test('장면마다 음악이 정해진다', () => {
   expect(sceneOf(at('battle', [5, null, null, null, null, 8, 7, 6]))).toBe('lose')
 })
 
+test('순위표로 나가면 순위표 음악이고, 파일이 없으면 우승이나 탈락 음악이 이어진다', () => {
+  const won = at('over', [1, 2, 3, 4, 8, 7, 6, 5])
+  const lost = at('battle', [5, null, null, null, null, 8, 7, 6])
+  const files = { './assets/music/win.mp3': '/w', './assets/music/lose.mp3': '/x' }
+  expect(sceneOf(won, true, files)).toBe('win')
+  expect(sceneOf(lost, true, files)).toBe('lose')
+  const more = { ...files, './assets/music/result.mp3': '/r' }
+  expect(sceneOf(won, true, more)).toBe('result')
+  expect(sceneOf(lost, true, more)).toBe('result')
+  expect(sceneOf(lost, false, more)).toBe('lose')
+  expect(sceneOf(null, true, more)).toBe('lobby')
+})
+
 test('후반 전투 파일이 없으면 전투 파일을 쓰고, 나머지는 파일이 없으면 조용하다', () => {
   const files = { './assets/music/battle.mp3': '/b', './assets/music/lobby.ogg': '/l' }
   expect(trackOf('lobby', files)).toBe('/l')

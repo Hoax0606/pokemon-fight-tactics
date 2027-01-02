@@ -39,7 +39,7 @@
 - 시즌 정보 사이트 (`/info/`, `src/site`): 포켓몬 63마리의 기술과 능력치, 시너지, 아이템 조합, 그림 제작자. 게임의 데이터를 그대로 쓰므로 수치를 바꾸면 함께 바뀐다. 게임과 서로 잇는 단추와 패스 화면은 아직 없다
 - 울음소리: 포켓몬을 고르거나 사면 운다. 시즌 1의 130가지 모습과 야생 8마리에 모두 있다 (`src/sound.ts`, `src/assets/cries`. 크기를 고르게 맞추는 값은 `gain.json`). Safari는 18.4부터 들린다 [추정]
 - 전투가 시작되면 등장 연출과 함께 시작 소리가 난다. 아이템 라운드에는 나지 않는다 (`src/assets/sounds/battle-start.mp3`, CC0)
-- 배경음악을 넣을 자리: 로비, 준비, 전투, 후반 전투, 우승, 탈락. 곡은 아직 없어 조용하다 (`src/music.ts`, 파일 이름은 `src/assets/music/README.md`). 되풀이할 때 틈이 나는지는 곡을 넣은 뒤 확인한다
+- 배경음악을 넣을 자리: 로비, 준비, 전투, 후반 전투, 우승, 탈락, 순위표. 저장소에는 아직 곡이 없다 (`src/music.ts`, 파일 이름은 `src/assets/music/README.md`). 되풀이할 때 틈이 나는지는 곡을 넣은 뒤 확인한다
 - 재료 8, 완성품 36과 저마다의 효과, 아이콘 (`src/data/items.ts`, `src/game/battle/itemEffects.ts`). 설계는 `docs/specs/2026-12-27-items-design.md`
 
 ## 다음 할 일

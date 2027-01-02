@@ -92,7 +92,9 @@ export function App() {
   }, [])
   const [open, setOpen] = useState(false)
   const [boot, enter] = useCurtain(hasWebGL)
-  const scene = sceneOf(match)
+  /** 승리 화면의 확인이나 나가기를 눌렀다. 판이 끝나지 않았어도 순위표를 보여 준다. */
+  const [left, setLeft] = useState(false)
+  const scene = sceneOf(match, left)
   useEffect(() => {
     if (boot !== 'closed') playMusic(scene, settings.music)
   }, [boot, scene, settings.music])
@@ -141,8 +143,6 @@ export function App() {
   }, [ended])
   /** 로비로 나갔다. 아니면 메인 화면이다. */
   const [inRoom, setInRoom] = useState(false)
-  /** 승리 화면의 확인이나 나가기를 눌렀다. 판이 끝나지 않았어도 순위표를 보여 준다. */
-  const [left, setLeft] = useState(false)
   const quit = (room = false) => {
     setOpen(false)
     setInRoom(room)

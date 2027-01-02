@@ -2,10 +2,12 @@ import type { MatchState } from './game/types'
 
 const FILES = import.meta.glob<string>('./assets/music/*.{mp3,ogg}', { eager: true, query: '?url', import: 'default' })
 
-export type Scene = 'lobby' | 'prep' | 'battle' | 'late' | 'win' | 'lose'
+export type Scene = 'lobby' | 'prep' | 'battle' | 'late' | 'win' | 'lose' | 'result'
 
-export function sceneOf(match: MatchState | null): Scene {
+/** board: 순위표를 보고 있다. 순위표 곡이 없으면 우승이나 탈락의 곡이 이어진다. */
+export function sceneOf(match: MatchState | null, board = false, files = FILES): Scene {
   if (!match) return 'lobby'
+  if (board && trackOf('result', files)) return 'result'
   const { place } = match.players[0]
   if (place !== null) return place === 1 ? 'win' : 'lose'
   if (match.phase !== 'battle') return 'prep'

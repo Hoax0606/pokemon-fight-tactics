@@ -7,9 +7,9 @@ const save = () => p.evaluate(() => JSON.parse(localStorage['pft:match']))
 const patch = (f) => p.evaluate(`{const s=JSON.parse(localStorage['pft:match']);${PREP}(${f})(s);localStorage['pft:match']=JSON.stringify(s)}`)
 try {
   // 소리는 들을 수 없으므로 무엇을 얼마나 크게 틀었는지 적어 둔다.
-  const listen = () => { window.played = []; const play = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { const row = { src: this.src, volume: this.volume, failed: false }; window.played.push(row); return play.call(this).catch((e) => { row.failed = e.name !== 'AbortError'; throw e }) } }
+  const listen = () => { window.played = []; const play = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { const row = { loop: this.loop, src: this.src, volume: this.volume, failed: false }; window.played.push(row); return play.call(this).catch((e) => { row.failed = e.name !== 'AbortError'; throw e }) } }
   await p.addInitScript(listen); await p.evaluate(listen)
-  const cries = async () => { await p.waitForTimeout(400); return p.evaluate(() => window.played.splice(0)) }
+  const cries = async () => { await p.waitForTimeout(400); return (await p.evaluate(() => window.played.splice(0))).filter((c) => !c.loop) }
   await menu(p, 'AI 대전'); await p.waitForSelector('canvas'); await p.waitForTimeout(900)
   // 처음 받은 것과 산 두 장이 모두 같으면 2성으로 합쳐져 칸이 빈다. 다섯 장이 다 같지 않는 한 다른 것을 산다.
   const cards = (await save()).players[0].shop; const second = Math.max(1, cards.findIndex((c) => c !== cards[0]))
