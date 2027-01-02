@@ -1,4 +1,5 @@
 import GAINS from './assets/cries/gain.json'
+import battleStart from './assets/sounds/battle-start.mp3'
 import { unitDef } from './data/units'
 import type { Star, Unit } from './game/types'
 
@@ -18,15 +19,23 @@ export const cryOf = (defId: string, star: Star) => CRIES[unitDef(defId).dex[sta
 export const boughtStar = (before: Unit[], after: Unit[], defId: string): Star =>
   after.find((u) => u.defId === defId && !before.some((o) => o.uid === u.uid && o.star === u.star))?.star ?? 1
 
+/** volume 은 0 ~ 100, gain 은 소리마다 크기를 맞추는 값 */
+function play(url: string, gain: number, volume: number): HTMLAudioElement | undefined {
+  if (!volume) return
+  const sound = new Audio(url)
+  sound.volume = (volume / 100) * gain
+  // 소리를 못 내도 게임은 이어져야 한다.
+  sound.play().catch(() => {})
+  return sound
+}
+
+export const playBattleStart = (volume: number) => void play(battleStart, 0.78, volume)
+
 let last: HTMLAudioElement | undefined
 
-/** 앞의 울음은 멈추고 운다. volume 은 0 ~ 100 */
+/** 앞의 울음은 멈추고 운다. */
 export function playCry(defId: string, star: Star, volume: number): void {
   last?.pause()
   const cry = cryOf(defId, star)
-  if (!volume) return
-  last = new Audio(cry.url)
-  last.volume = (volume / 100) * cry.gain
-  // 소리를 못 내도 게임은 이어져야 한다.
-  last.play().catch(() => {})
+  last = play(cry.url, cry.gain, volume)
 }

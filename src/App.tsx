@@ -19,7 +19,7 @@ import { givenUp } from './save/career'
 import type { Earned } from './account/account'
 import { NO_SHOP, NO_WEAR, type Wear, type Worn, worn } from './save/shop'
 import { type Plans, SETTINGS, type Settings, clearMatch, loadClock, loadMatch, loadPlans, loadSettings, saveClock, savePlans, saveSettings } from './save/save'
-import { boughtStar, playCry } from './sound'
+import { boughtStar, playBattleStart, playCry } from './sound'
 import { Kbd, KeysContext } from './ui/Kbd'
 import { actionOf } from './ui/keys'
 import { About, Items, Offer, REMOVER } from './ui/Items'
@@ -435,6 +435,10 @@ function Game({ rejoined, match, cast, map, shinies, looks, view, saveFailed, di
     // 구경하다가 끝나면 기록이 내 전투로 돌아오므로 이름도 되돌린다.
     else if (began) setNames(sidesOf(began, match.players))
   }
+  // 싸우다 다시 들어온 것은 시작이 아니다. 등장하는 중이었으면 연출과 함께 다시 난다.
+  useEffect(() => {
+    if (own && !from?.tick) playBattleStart(settings.effects)
+  }, [own?.seed])
   const seed = out ? undefined : own?.seed
   useEffect(() => {
     if (seed === undefined || !log) return

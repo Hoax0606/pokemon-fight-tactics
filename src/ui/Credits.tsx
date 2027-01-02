@@ -55,6 +55,11 @@ export function CreditsText() {
           PokeAPI
         </a>
         에서 가져온 원작 게임의 소리입니다. 소리의 권리는 The Pokémon Company에 있으며, 허락받은 것이 아닙니다.
+        전투가 시작될 때의 소리는 Joth의{' '}
+        <a href="https://opengameart.org/content/porkymon-battle-theme" target="_blank" rel="noreferrer">
+          Porkymon Battle Theme
+        </a>
+        (CC0)입니다.
       </p>
       <p>
         트레이너 레드와 그린, 맵 태초마을은 원작의 인물과 장소를 보고 새로 그린 것입니다. 인물과 장소의 권리는 Nintendo, Creatures Inc., GAME FREAK Inc.에 있습니다.

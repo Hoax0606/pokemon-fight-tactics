@@ -7,7 +7,8 @@ const save = () => p.evaluate(() => JSON.parse(localStorage['pft:match']))
 const patch = (f) => p.evaluate(`{const s=JSON.parse(localStorage['pft:match']);${PREP}(${f})(s);localStorage['pft:match']=JSON.stringify(s)}`)
 try {
   // 소리는 들을 수 없으므로 무엇을 얼마나 크게 틀었는지 적어 둔다.
-  await p.evaluate(() => { window.played = []; const play = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { const row = { volume: this.volume, failed: false }; window.played.push(row); return play.call(this).catch((e) => { row.failed = e.name !== 'AbortError'; throw e }) } })
+  const listen = () => { window.played = []; const play = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { const row = { src: this.src, volume: this.volume, failed: false }; window.played.push(row); return play.call(this).catch((e) => { row.failed = e.name !== 'AbortError'; throw e }) } }
+  await p.addInitScript(listen); await p.evaluate(listen)
   const cries = async () => { await p.waitForTimeout(400); return p.evaluate(() => window.played.splice(0)) }
   await menu(p, 'AI 대전'); await p.waitForSelector('canvas'); await p.waitForTimeout(900)
   // 처음 받은 것과 산 두 장이 모두 같으면 2성으로 합쳐져 칸이 빈다. 다섯 장이 다 같지 않는 한 다른 것을 산다.
@@ -18,6 +19,7 @@ try {
   await p.mouse.click(376, 540, { button: 'right' }); ok('정보 창을 열 때도 한 번만 운다', (await cries()).length === 1); await p.keyboard.press('Escape')
   await p.getByRole('button', { name: '설정' }).click(); await p.getByRole('slider', { name: '효과음' }).fill('0'); await still(p); await shot('a-settings'); await p.keyboard.press('Escape')
   await p.mouse.click(376, 540); ok('효과음을 끄면 울지 않는다', !(await cries()).length); await p.mouse.click(700, 200)
+  await p.getByRole('button', { name: '설정' }).click(); await p.getByRole('slider', { name: '효과음' }).fill('60'); await p.keyboard.press('Escape')
   await drag(381, 515, 625, 400); ok('벤치에서 보드로', (await banner()) === '배치 1/1')
   let s = await save(); ok('놓은 칸', s.players[0].units.some((u) => u.pos.zone === 'board' && [2, 3].includes(u.pos.row)))
   await drag(446, 515, 520, 350); ok('배치 수 초과 거절: ' + (await p.locator('.toast').innerText()), (await p.locator('.toast').getAttribute('data-failed')) === 'true')
@@ -44,7 +46,9 @@ try {
   await p.mouse.move(i1.x + 20, i1.y + 160, { steps: 4 }); await p.mouse.up(); await p.waitForTimeout(100); ok('다 찬 뒤에 다른 데로 가져가 놓으면 안 합쳐짐', (await bag()).length === 5)
   await hold(1250); await p.mouse.up(); await p.waitForTimeout(100); ok('다 찬 뒤에 놓으면 합쳐짐', (await bag()).includes('hp+atk') && !(await p.locator('.brew').count()))
   await shot('b-late'); await p.keyboard.press('KeyD'); await p.waitForTimeout(100); ok('D 새로고침', (await save()).players[0].gold === 85)
-  await p.getByRole('button', { name: '전투 시작' }).click(); await p.waitForTimeout(4500); await shot('b-battle')
+  await cries(); await p.getByRole('button', { name: '전투 시작' }).click(); await p.waitForTimeout(4500); await shot('b-battle')
+  const began = await cries(); ok(`전투가 시작될 때 한 번 난다 ${began.map((c) => c.src.split('/').pop())}`, began.length === 1 && began[0].src.includes('battle-start') && !began[0].failed)
+  await p.waitForFunction(() => JSON.parse(localStorage['pft:clock'] ?? '{}').tick > 0); await p.reload(); await reconnect(p); ok('싸우다 다시 들어오면 또 나지 않는다', !(await cries()).length)
   ok('전투 중에는 싸우던 판을 저장', (await save()).phase === 'battle')
   await patch(`s=>{s.players[0].hp=1;s.players[0].units=[]}`); await p.reload(); await reconnect(p); await p.waitForTimeout(500)
   await p.getByRole('button', { name: '전투 시작' }).click(); await p.waitForSelector('.knocked', { timeout: 15000 }); await shot('c-result')
