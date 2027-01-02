@@ -19,8 +19,9 @@ import { givenUp } from './save/career'
 import type { Earned } from './account/account'
 import { NO_SHOP, NO_WEAR, type Wear, type Worn, worn } from './save/shop'
 import { type Plans, SETTINGS, type Settings, clearMatch, loadClock, loadMatch, loadPlans, loadSettings, saveClock, savePlans, saveSettings } from './save/save'
+import { buttonSound } from './ui/buttonSound'
 import { playMusic, resume, sceneOf } from './music'
-import { boughtStar, playBattleStart, playCry } from './sound'
+import { boughtStar, playBallOpen, playBattleStart, playCry } from './sound'
 import { Kbd, KeysContext } from './ui/Kbd'
 import { actionOf } from './ui/keys'
 import { About, Items, Offer, REMOVER } from './ui/Items'
@@ -94,10 +95,15 @@ export function App() {
   const [boot, enter] = useCurtain(hasWebGL)
   /** 승리 화면의 확인이나 나가기를 눌렀다. 판이 끝나지 않았어도 순위표를 보여 준다. */
   const [left, setLeft] = useState(false)
-  const scene = sceneOf(match, left)
+  /** 탈락한 뒤 나가지 않고 남은 사람을 구경한다. */
+  const [watching, setWatching] = useState(false)
+  const scene = sceneOf(match, left, watching)
   useEffect(() => {
     if (boot !== 'closed') playMusic(scene, settings.music)
   }, [boot, scene, settings.music])
+  const effects = useRef(settings.effects)
+  useEffect(() => void (effects.current = settings.effects), [settings.effects])
+  useEffect(() => buttonSound(() => effects.current), [])
   useEffect(() => {
     const on = ['pointerdown', 'keydown', 'visibilitychange'] as const
     for (const e of on) document.addEventListener(e, resume)
@@ -147,6 +153,7 @@ export function App() {
     setOpen(false)
     setInRoom(room)
     setLeft(false)
+    setWatching(false)
     // 탈락하거나 우승한 판은 그때 이미 남겼다.
     if (match?.players[0].place === null) {
       account.finish(givenUp(match))
@@ -195,6 +202,8 @@ export function App() {
         plans={plans}
         plan={plan}
         openSettings={() => setOpen(true)}
+        watching={watching}
+        onWatch={() => setWatching(true)}
         onLeave={() => setLeft(true)}
       />
     )
@@ -317,9 +326,11 @@ interface GameProps {
   onLeave: () => void
   /** 튕겼다가 돌아온 판 */
   rejoined: boolean
+  watching: boolean
+  onWatch: () => void
 }
 
-function Game({ rejoined, match, cast, map, shinies, looks, view, saveFailed, dispatch, settings, onSettings, plans, plan, openSettings, onLeave }: GameProps) {
+function Game({ rejoined, match, cast, map, shinies, looks, view, saveFailed, dispatch, settings, onSettings, plans, plan, openSettings, watching, onWatch, onLeave }: GameProps) {
   const [curtain, lift] = useCurtain()
   const waiting = curtain === 'closed'
   const [drawn, setDrawn] = useState(false)
@@ -371,7 +382,6 @@ function Game({ rejoined, match, cast, map, shinies, looks, view, saveFailed, di
   const won = over && me.place === 1
   /** 탈락했다. 내 보드가 없으므로 늘 남은 사람의 보드를 본다. */
   const out = me.place !== null && !won
-  const [watching, setWatching] = useState(false)
   /** 탈락한 순간. 내 빈 보드를 보여 주고, 나갈지 관전할지 고를 때까지 다음 라운드를 멈춘다. 관전하던 판이 끝나도 같다. */
   const fallen = out && (!watching || over)
   if (round !== match.round) {
@@ -388,7 +398,7 @@ function Game({ rejoined, match, cast, map, shinies, looks, view, saveFailed, di
   const flight = useRef(0)
   const visit = (id: number) => {
     setStuck(null)
-    if (out) setWatching(true)
+    if (out) onWatch()
     if (id === viewing && !cloudy) return
     clearTimeout(flight.current)
     const land = () => {
@@ -449,6 +459,12 @@ function Game({ rejoined, match, cast, map, shinies, looks, view, saveFailed, di
   useEffect(() => {
     if (own && !from?.tick) playBattleStart(settings.effects)
   }, [own?.seed])
+  useEffect(() => {
+    if (stage !== 'arrive') return
+    // 볼은 떨어지고 나서 열린다 (entrance.ts 의 comeOut).
+    const id = setTimeout(() => playBallOpen(settings.effects), 400)
+    return () => clearTimeout(id)
+  }, [stage])
   const seed = out ? undefined : own?.seed
   useEffect(() => {
     if (seed === undefined || !log) return
@@ -808,7 +824,7 @@ function Game({ rejoined, match, cast, map, shinies, looks, view, saveFailed, di
         )}
         <Toast view={view} />
         {fallen && <Knocked place={me.place!} onLeave={onLeave} onWatch={over ? undefined : () => {
-          setWatching(true)
+          onWatch()
           // 누른 단추가 사라지므로, 볼 사람을 고르는 목록으로 초점을 옮긴다.
           document.querySelector<HTMLElement>('.players')?.focus()
         }} />}

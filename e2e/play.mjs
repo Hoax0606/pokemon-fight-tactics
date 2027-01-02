@@ -9,7 +9,7 @@ try {
   // 소리는 들을 수 없으므로 무엇을 얼마나 크게 틀었는지 적어 둔다.
   const listen = () => { window.played = []; const play = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { const row = { loop: this.loop, src: this.src, volume: this.volume, failed: false }; window.played.push(row); return play.call(this).catch((e) => { row.failed = e.name !== 'AbortError'; throw e }) } }
   await p.addInitScript(listen); await p.evaluate(listen)
-  const cries = async () => { await p.waitForTimeout(400); return (await p.evaluate(() => window.played.splice(0))).filter((c) => !c.loop) }
+  const cries = async () => { await p.waitForTimeout(400); return (await p.evaluate(() => window.played.splice(0))).filter((c) => !c.loop && !/\/(ui-|ball-open)/.test(c.src)) }
   await menu(p, 'AI 대전'); await p.waitForSelector('canvas'); await p.waitForTimeout(900)
   // 처음 받은 것과 산 두 장이 모두 같으면 2성으로 합쳐져 칸이 빈다. 다섯 장이 다 같지 않는 한 다른 것을 산다.
   const cards = (await save()).players[0].shop; const second = Math.max(1, cards.findIndex((c) => c !== cards[0]))
@@ -17,7 +17,9 @@ try {
   const bought = await cries(); ok(`살 때마다 한 번 운다 ${JSON.stringify(bought)}`, bought.length === 2 && bought.every((c) => c.volume > 0 && !c.failed))
   await p.mouse.click(376, 540); const tapped = await cries(); ok('누르면 한 번 운다', tapped.length === 1 && !tapped[0].failed)
   await p.mouse.click(376, 540, { button: 'right' }); ok('정보 창을 열 때도 한 번만 운다', (await cries()).length === 1); await p.keyboard.press('Escape')
-  await p.getByRole('button', { name: '설정' }).click(); await p.getByRole('slider', { name: '효과음' }).fill('0'); await still(p); await shot('a-settings'); await p.keyboard.press('Escape')
+  const ui = () => p.evaluate(() => window.played.splice(0).map((c) => c.src.match(/ui-(hover|click)/)?.[1]).filter(Boolean).join())
+  await ui(); await p.getByRole('button', { name: '설정' }).hover(); await p.waitForTimeout(100); const over = await ui(); await p.getByRole('button', { name: '설정' }).click(); await p.waitForTimeout(100); const press = await ui(); ok(`단추에 올리면 한 번, 누르면 한 번 난다 (${over} / ${press})`, over === 'hover' && press.startsWith('click') && press.split('click').length === 2)
+  await p.getByRole('slider', { name: '효과음' }).fill('0'); await still(p); await shot('a-settings'); await p.keyboard.press('Escape')
   await p.mouse.click(376, 540); ok('효과음을 끄면 울지 않는다', !(await cries()).length); await p.mouse.click(700, 200)
   await p.getByRole('button', { name: '설정' }).click(); await p.getByRole('slider', { name: '효과음' }).fill('60'); await p.keyboard.press('Escape')
   await drag(381, 515, 625, 400); ok('벤치에서 보드로', (await banner()) === '배치 1/1')

@@ -1,5 +1,8 @@
 import GAINS from './assets/cries/gain.json'
-import battleStart from './assets/sounds/battle-start.mp3'
+import ballOpen from './assets/sounds/ball-open.ogg'
+import uiClick from './assets/sounds/ui-click.ogg'
+import uiHover from './assets/sounds/ui-hover.ogg'
+import battleStart from './assets/sounds/battle-start.ogg'
 import { unitDef } from './data/units'
 import type { Star, Unit } from './game/types'
 
@@ -30,6 +33,11 @@ function play(url: string, gain: number, volume: number): HTMLAudioElement | und
 }
 
 export const playBattleStart = (volume: number) => void play(battleStart, 0.78, volume)
+/** 여럿이 잇달아 나와도 한 번만 난다. */
+export const playBallOpen = (volume: number) => void play(ballOpen, 0.54, volume)
+
+const UI = { hover: { url: uiHover, gain: 0.3 }, click: { url: uiClick, gain: 0.55 } }
+export const playUi = (kind: keyof typeof UI, volume: number) => void play(UI[kind].url, UI[kind].gain, volume)
 
 let last: HTMLAudioElement | undefined
 
