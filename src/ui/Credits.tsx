@@ -70,7 +70,7 @@ export function CreditsText() {
         <a href="https://opengameart.org/content/ice-cream-truck-theme" target="_blank" rel="noreferrer">
           Ice Cream Truck Theme
         </a>
-        에 들어 있는 Childhood Flavors(CC0)를 느리고 잔잔하게 고친 것입니다. 준비 단계의 음악은 F_kaiba의{' '}
+        에 들어 있는 Childhood Flavors(CC0)를 느리고 길게 다시 엮은 것입니다. 준비 단계의 음악은 F_kaiba의{' '}
         <a href="https://opengameart.org/content/overworld-modern-loop" target="_blank" rel="noreferrer">
           Overworld modern loop
         </a>
