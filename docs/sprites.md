@@ -8,6 +8,7 @@
 - 얼굴 초상화: 같은 곳의 `portrait/<폴더>/Normal.png`. 폴더마다 `portrait.png` 와 `portrait-credits.txt` 로 받아 두고 `node tools/roster/sheets.mjs` 가 한 장으로 묶는다. 138장 가운데 **83장은 원작(CHUNSOFT) 그림이거나 원작이 제작자로 적힌 그림**이다
 - 이자 받침대의 나옹 조각상: 같은 곳의 `sprite/0052` 대기 그림(원작, CHUNSOFT)을 금빛으로 바꾼 것 (`statue.png`)
 - 시즌 패스의 조각상: 이브이, 피카츄, 미뇽, 루카리오, 따라큐의 대기 그림 첫 장을 금빛 여섯 단계로 바꾼 것 (`src/assets/statues/`, 같은 명령이 만든다). 제작자는 그 포켓몬과 같다
+- 트레이너 레드와 그린, 맵 태초마을: 원작 그림을 가져오지 않고 새로 그렸다 (2027-01-02). 그래도 **인물과 장소는 원작의 것**이고 사용 허락을 받지 않았다
 - 이로치: 2027-01-01에 같은 곳의 목록을 보니 63계열 모두 네 가지 움직임의 이로치가 있다. 얼굴은 벼리짱만 없다. 상점의 아홉 계열, 패스에서 주는 네 계열, 패스 상점의 세 계열, 모두 서른일곱 마리를 받았다. 키가 원래와 같은지는 시험이 확인한다. 펄기아는 원래와 색이 거의 같다. 폴더마다 `shiny/`에 두고 `node tools/roster/sheets.mjs`가 `src/assets/shiny/`에 묶는다 (1.8MB, 게임을 켤 때는 받지 않는다)
 - 타입 아이콘: https://github.com/partywhale/pokemon-type-icons (MIT, `src/assets/types/LICENSE`). 최근 포켓몬 게임의 타입 아이콘을 팬이 다시 그린 것이다. 그린 파일은 자유롭게 쓸 수 있지만 **모양 자체는 원작의 것**이다
 - 정리한 자료: `tools/roster/season1.json` (파일, 칸 크기, 장 수, 제작자)

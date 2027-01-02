@@ -6,6 +6,7 @@ import waterIcon from '../assets/types/water.svg?raw'
 import { type Sprite, sprite, stamp } from './canvas'
 import { CORNERS, DECK, type GameMap, MAP, type Place, type RGB, type Solid, benchOn, blob, blossom, brand, branded, brazier, clamp, crag, crew, deck, fromDeck, hash, hexLines, mushrooms, noise, paint, pal, parasol, ramp, rgb, shadowed, shelf, slab, terrain, times, tint } from './mapKit'
 import { PX, fenceSprite, signSprite, tallGrassSprite, treeSprite } from './pixels'
+import { pallet } from './pallet'
 import { TYPE_MAPS } from './typeMaps'
 
 // ── 1. 리그 경기장 ────────────────────────────────────
@@ -509,7 +510,7 @@ const road: GameMap = {
   ],
 }
 
-export const MAPS: Record<string, GameMap> = { road, stadium, sea, ruins, volcano, ...TYPE_MAPS }
+export const MAPS: Record<string, GameMap> = { road, stadium, sea, ruins, volcano, ...TYPE_MAPS, pallet }
 /** 모르는 이름이면 1번 도로 */
 export const mapOf = (id: string): GameMap => (Object.hasOwn(MAPS, id) ? MAPS[id] : road)
 

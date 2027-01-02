@@ -7,7 +7,7 @@ import type { AccountView, Bought } from '../account/account'
 import { account } from '../account/useAccount'
 import stardust from '../assets/stardust.png'
 import { trainerFace } from '../board/trainerSheets'
-import { type Good, GOODS, MAP_NAMES, SEASON } from '../data/shop'
+import { type Good, GOODS, MAP_NAMES } from '../data/shop'
 import { STARTERS, TRAINERS, type TrainerId } from '../data/trainers'
 import { TOOLS } from '../dev/tools'
 import { type Shop, type Wear, type Worn, balance, owns, scales, uses, wearing, worn } from '../save/shop'
@@ -77,7 +77,7 @@ export function Aisles({ at, only, onPick }: { at: Aisle; only?: readonly Aisle[
   )
 }
 
-const MAP_SHOTS = import.meta.glob<string>('../assets/maps/*.webp', { eager: true, query: '?url', import: 'default' })
+export const MAP_SHOTS = import.meta.glob<string>('../assets/maps/*.webp', { eager: true, query: '?url', import: 'default' })
 /** 맨 앞의 큰 칸에 거는 트레이너 */
 const FRONT: TrainerId = 'heroine'
 
@@ -102,9 +102,6 @@ const ART: Record<Aisle, (key: string) => CSSProperties> = {
   title: () => ({}),
   statue: (key) => picture(STATUE_URLS[key]),
 }
-
-/** 그림까지 있는 것. 시즌 트레이너와 시즌 맵은 그림을 그리면 보인다. */
-const drawn = ({ id }: Good) => !(id in SEASON)
 
 const wareOf = (g: Good): Ware => {
   const key = g.id.slice(g.kind.length + 1)
@@ -131,7 +128,7 @@ const soldFor = (coin: Coin, aisle: Aisle, first: TrainerId | null): Ware[] => {
 }
 /** 가진 것과 처음 모습 */
 export const ownedWares = (aisle: Aisle, shop: Shop, first: TrainerId | null): Ware[] => [
-  ...GOODS.filter((g) => g.kind === aisle && drawn(g) && owns(shop, g.id)).map(wareOf),
+  ...GOODS.filter((g) => g.kind === aisle && owns(shop, g.id)).map(wareOf),
   ...startOf(aisle, first),
 ]
 
@@ -182,7 +179,9 @@ export function Market({ user, coin, first, wear, onWear }: MarketProps) {
         })}
       </ul>
       {open && (
+        // 닫히는 중인 창을 다시 쓰면 열리지 않는다. 열 때마다 새로 만든다.
         <Counter
+          key={open.at}
           user={user}
           coin={coin}
           now={now}

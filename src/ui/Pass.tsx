@@ -3,23 +3,22 @@ import heartScale from '../assets/heart-scale.png'
 import stardust from '../assets/stardust.png'
 import { account } from '../account/useAccount'
 import { SHINY_URLS, STATUE_URLS } from '../board/sheets'
+import { trainerFace } from '../board/trainerSheets'
 import { PASS, rewardAt } from '../data/pass'
 import { GOODS, type Kind, monOf } from '../data/shop'
+import type { TrainerId } from '../data/trainers'
 import { unitDef } from '../data/units'
-import { TOOLS } from '../dev/tools'
 import { type Pass as Saved, daysLeft, levelOf, onceRows, passXp, waiting, weeklyRows } from '../save/pass'
 import { scales } from '../save/shop'
 import type { AccountView, Earned } from '../account/account'
 import { LobbyDialog } from './LobbyDialog'
 import { LobbyIcon } from './LobbyIcon'
-import { Dust } from './Market'
+import { Dust, MAP_SHOTS } from './Market'
 import { Portrait } from './bits'
 
 export const SEASON_PASS = `시즌 ${PASS.season} 패스`
 /** 한 쪽에 보이는 보상 */
 const SHOWN = 8
-/** 시즌 트레이너(20단계)와 시즌 맵(40단계)의 그림을 그리기 전에는 시험할 때만 받을 수 있다. 보상은 앞에서부터 차례로 받기 때문이다. */
-const OPEN = TOOLS
 
 /** 보상 한 칸의 그림과 이름 */
 function Reward({ of }: { of: string }) {
@@ -36,7 +35,9 @@ function Reward({ of }: { of: string }) {
       {kind === 'face' ? <Portrait {...monOf(key)} />
       : kind === 'shiny' ? <img src={SHINY_URLS[`${unitDef(key).dex[0]}-face`]} alt="" width={80} height={64} />
       : kind === 'statue' ? <img src={STATUE_URLS[key]} alt="" width={56} height={56} />
-      : <LobbyIcon name={kind === 'title' ? 'badge' : kind} width={64} />}
+      : kind === 'trainer' ? <img src={trainerFace(key as TrainerId)} alt="" width={80} height={64} />
+      : kind === 'map' ? <img src={MAP_SHOTS[`../assets/maps/${key}.webp`]} alt="" width={80} height={64} />
+      : <LobbyIcon name="badge" width={64} />}
       <span>
         {GOODS.find((g) => g.id === of)!.name}
         <small>{KINDS[kind]}</small>
@@ -70,7 +71,7 @@ const leftText = ({ level, into }: ReturnType<typeof levelOf>) => `${level < PAS
 /** 로비 왼쪽 아래의 패스 카드 */
 export function PassCard({ pass, onOpen, autoFocus }: { pass: Saved; onOpen: () => void; autoFocus: boolean }) {
   const now = levelOf(passXp(pass))
-  const n = OPEN ? waiting(pass) : 0
+  const n = waiting(pass)
   return (
     <button className="pass-card" onClick={onOpen} autoFocus={autoFocus} aria-label={`${SEASON_PASS}, 레벨 ${now.level}, ${leftText(now)}${n ? `, 받을 보상 ${n}개` : ''}`}>
       <span className="px">
@@ -100,7 +101,6 @@ export function PassHead({ user, onShop }: { user: AccountView; onShop: () => vo
   const [got, setGot] = useState<string[]>([])
   const n = waiting(user.pass)
   const cut = user.state === 'offline' || user.state === 'loading'
-  if (!OPEN) return <span className="soon">보상 받기는 준비 중입니다</span>
   const take = async () => {
     if (busy || cut || !n) return
     setBusy(true)
@@ -192,7 +192,7 @@ export function Pass({ pass }: { pass: Saved }) {
                 <Reward of={rewardAt(level)} />
                 <small>
                   {state === 'got' && <LobbyIcon name="check" width={20} />}
-                  {state === 'got' ? '받음' : state === 'done' ? (OPEN ? '받을 수 있음' : '달성') : '잠김'}
+                  {state === 'got' ? '받음' : state === 'done' ? '받을 수 있음' : '잠김'}
                 </small>
               </div>
             </li>

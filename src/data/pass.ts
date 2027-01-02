@@ -76,7 +76,7 @@ export const ONCE: Mission[] = [
 /** 프로필 아이콘은 끝자리 2와 7, 칭호와 조각상은 번갈아 끝자리 5에서 받는다. 이름의 끝 숫자는 별이다. */
 const ICONS = ['raichu-2', 'sylveon-1', 'blastoise-1', 'charizard-1', 'venusaur-1', 'slowbro-1', 'lucario-1', 'chandelure-1', 'dragonite-1', 'swampert-1', 'lapras-1', 'charizard-3']
 const FIVES = ['title:sprout', 'statue:sylveon-1', 'title:streak', 'statue:raichu-2', 'title:pioneer', 'statue:dragonite-1']
-const TENS = ['shiny:charizard', 'trainer:stargazer', 'shiny:blastoise', 'map:starfest', 'shiny:venusaur', 'shiny:mimikyu']
+const TENS = ['shiny:charizard', 'trainer:red', 'shiny:blastoise', 'map:pallet', 'shiny:venusaur', 'shiny:mimikyu']
 
 /** 그 단계에서 받는 것. scale 은 하트비늘, dust 는 별의모래, 나머지는 src/data/shop.ts 의 물건 이름이다. 60단계 뒤는 모두 하트비늘이다. */
 export function rewardAt(level: number): string {

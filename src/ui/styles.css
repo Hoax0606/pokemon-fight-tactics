@@ -671,7 +671,6 @@ kbd { font: inherit; font-size: 12px; padding: 0 5px; border: 1px solid currentC
 .pass-xp b { color: var(--accent); }
 .bar { display: block; height: 20px; padding: 4px; background: var(--edge); }
 .bar i { display: block; height: 12px; background: repeating-linear-gradient(90deg, #46f0dd 0 14px, #052320 14px 16px); box-shadow: inset 0 4px 0 #fff6; }
-:is(.pass-card, .page > header) .soon { padding: 4px 10px 6px; font-size: 20px; line-height: 20px; }
 
 /* 게임 선택과 패스. 내용은 1280×720 자리 그대로 화면 가운데에 둔다. */
 .page { position: absolute; inset: 0 0 28px; background: #041e1bd1; }
@@ -773,7 +772,7 @@ kbd { font: inherit; font-size: 12px; padding: 0 5px; border: 1px solid currentC
 .wares { flex: 1; display: grid; grid-template-columns: repeat(4, var(--cell)); grid-auto-rows: calc(var(--k) * 37px + 56px); gap: 12px; align-content: start; justify-content: center; margin-top: 72px; padding: 12px 0 24px; overflow-y: auto; scrollbar-color: var(--accent) #03161480; }
 .market [data-aisle='trainer'] li:first-child { --k: 13; grid-area: span 2 / span 2; }
 @container (min-width: 1700px) and (min-height: 900px) { .market [data-aisle='trainer'] li:first-child { --k: 21; } }
-.market [data-aisle='trainer'] li:last-child { grid-column: span 2; }
+.market [data-aisle='trainer'] li:last-child:not(:first-child) { grid-column: span 2; }
 .wares button { position: relative; display: flex; flex-direction: column; justify-content: flex-end; width: 100%; height: 100%; overflow: hidden; text-align: center; background: var(--deep); border: 4px solid var(--line); outline-offset: 0; }
 :is(.wares, .counter) .art { --w: calc(var(--k) * 40px); background: var(--art) center top / var(--w) var(--w) no-repeat; image-rendering: pixelated; }
 .wares .art { position: absolute; inset: 0 0 48px; }
@@ -796,7 +795,7 @@ kbd { font: inherit; font-size: 12px; padding: 0 5px; border: 1px solid currentC
 [data-aisle='title'] .art { display: none; }
 [data-aisle='title'] b { flex: 1; display: grid; place-content: center; background: none; }
 /* 넓은 칸은 그림의 양 끝 한 줄을 늘여 배경을 잇는다. */
-.market [data-aisle='trainer'] li:last-child .art { inset: 0 0 auto; height: var(--w); background: none; border: 0 solid transparent; border-width: 0 calc((var(--cell) * 2 + 4px - var(--w)) / 2); border-image: var(--art) 0 1 fill; }
+.market [data-aisle='trainer'] li:last-child:not(:first-child) .art { inset: 0 0 auto; height: var(--w); background: none; border: 0 solid transparent; border-width: 0 calc((var(--cell) * 2 + 4px - var(--w)) / 2); border-image: var(--art) 0 1 fill; }
 .wares b { position: relative; padding: 14px 8px 6px; line-height: 28px; text-shadow: 2px 2px 0 var(--edge), -2px 2px 0 var(--edge); background: linear-gradient(#05232000, #052320d9 50%); }
 .market [data-aisle='trainer'] li:first-child b { padding: 40px 8px 14px; font-size: 36px; line-height: 40px; }
 .wares :is(small, .dust) { position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; flex: none; height: 48px; font-size: 24px; background: var(--edge); border-top: 2px solid var(--line); }

@@ -29,11 +29,11 @@ await step('받기와 쓰기', async () => {
   await q.reload(); await q.waitForSelector('.boot', { state: 'detached' }); ok('새로고침해도 받은 것이 남음', !(await q.locator('.pass-card').innerText()).includes('보상'))
 
   await q.locator('.pass-card').click(); await q.getByRole('button', { name: '패스 상점' }).focus(); await q.keyboard.press('Enter'); await q.locator('.market').waitFor()
-  ok('패스 상점에는 이로치, 프로필 아이콘, 칭호, 조각상', (await q.locator('.aisles button').allInnerTexts()).join() === '이로치,프로필 아이콘,칭호,조각상')
-  await cell(q, '이브이').click(); const panel = q.locator('.counter')
+  ok('패스 상점에는 트레이너, 이로치, 프로필 아이콘, 칭호, 조각상', (await q.locator('.aisles button').allInnerTexts()).join() === '트레이너,이로치,프로필 아이콘,칭호,조각상')
+  await aisle(q, '이로치').click(); await cell(q, '이브이').click(); const panel = q.locator('.counter')
   ok('모자라면 얼마가 더 필요한지 알림', (await panel.getByRole('status').innerText()).includes('하트비늘 40이 더 필요') && !(await panel.locator('.main').count())); await esc(q)
-  await aisle(q, '프로필 아이콘').focus(); await q.keyboard.press('Enter'); await cell(q, '따라큐').focus(); await q.keyboard.press('Enter'); await still(q)
-  await q.keyboard.press('Tab'); ok('하트비늘로 사는 단추', (await focused()) === '하트비늘 20으로 사기'); await q.keyboard.press('Enter'); await panel.getByText('샀습니다').waitFor()
+  await aisle(q, '프로필 아이콘').focus(); await q.keyboard.press('Enter'); await cell(q, '따라큐').focus(); await q.keyboard.press('Enter'); await panel.waitFor(); await still(q)
+  await q.keyboard.press('Tab'); ok(`하트비늘로 사는 단추 ${await focused()}`, (await focused()) === '하트비늘 20으로 사기'); await q.keyboard.press('Enter'); await panel.getByText('샀습니다').waitFor()
   await q.keyboard.press('Enter'); ok('키보드로 사고 씀', (await cell(q, '따라큐').innerText()).includes('쓰는 중') && (await q.locator('.purse .dust').innerText()).includes('40')); await shot(q, 'pass-shop-own'); await esc(q)
   await esc(q); ok('뒤로 가면 패스', (await q.locator('.rewards').count()) === 1); await esc(q)
   ok('로비의 프로필이 아이콘으로 바뀜', (await q.locator('.profile span.trainer-face').count()) === 1)
@@ -49,19 +49,19 @@ for (const size of [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }]
     const q = await start(size, { xp: 62_000 }), at = size.width
     await q.locator('.pass-card').click(); await q.waitForSelector('.rewards'); await still(q)
     let good = true
-    for (let i = 0; i < 8; i++) { good = (await fits(q, '.rewards .px2')) && good; await q.getByRole('button', { name: '이전 보상' }).click({ force: true }) }
+    for (let i = 0; i < 8; i++) { good = (await fits(q, '.rewards .px2')) && good; if (i === 3 || i === 5) { await still(q); await shot(q, `pass-row-${i}-${at}`) } await q.getByRole('button', { name: '이전 보상' }).click({ force: true }) }
     ok(`${at} 60단계까지 보상의 글자가 안 잘림`, good)
     await q.locator('.pass-do .main').click(); await q.locator('.got').waitFor(); await still(q)
     ok(`${at} 받은 보상의 글자가 안 잘림`, await fits(q, '.got li')); await esc(q)
     ok(`${at} 60단계 뒤의 하트비늘까지`, (await q.locator('.pass-do .dust').innerText()).includes('400'))
     await q.getByRole('button', { name: '패스 상점' }).click()
-    for (const [file, name] of Object.entries({ shiny: '이로치', face: '프로필 아이콘', title: '칭호', statue: '조각상' })) {
-      await aisle(q, name).click(); ok(`${at} 패스 상점 ${name}의 글자가 안 잘림`, await fits(q, '.wares :is(b, .dust)')); await shot(q, `pass-shop-${file}-${at}`)
+    for (const [file, name] of Object.entries({ trainer: '트레이너', shiny: '이로치', face: '프로필 아이콘', title: '칭호', statue: '조각상' })) {
+      await aisle(q, name).click(); ok(`${at} 패스 상점 ${name}의 글자가 안 잘림`, await fits(q, '.wares :is(b, .dust)')); await still(q); await shot(q, `pass-shop-${file}-${at}`)
       await q.locator('.wares button').first().click(); await still(q); ok(`${at} ${name} 사는 창의 글자가 안 잘림`, await fits(q, '.counter .dialog-body > div:last-child')); await esc(q)
     }
     await esc(q); await esc(q); await q.locator('.lobby nav').getByRole('button', { name: '꾸미기' }).click(); await still(q)
     ok(`${at} 꾸미기의 여섯 종류가 상점 단추와 안 겹침`, await q.evaluate(() => document.querySelector('.aisles li:last-child').getBoundingClientRect().bottom <= document.querySelector('.to-shop').getBoundingClientRect().top))
-    for (const [file, name] of Object.entries({ face: '프로필 아이콘', title: '칭호', statue: '조각상' })) { await aisle(q, name).click(); ok(`${at} 꾸미기 ${name}의 글자가 안 잘림`, await fits(q, '.wares :is(b, small)')); await shot(q, `pass-locker-${file}-${at}`) }
+    for (const [file, name] of Object.entries({ trainer: '트레이너', map: '맵', face: '프로필 아이콘', title: '칭호', statue: '조각상' })) { await aisle(q, name).click(); ok(`${at} 꾸미기 ${name}의 글자가 안 잘림`, await fits(q, '.wares :is(b, small)')); await still(q); await shot(q, `pass-locker-${file}-${at}`) }
     await q.context().close()
   })
 await step('판에서', async () => {

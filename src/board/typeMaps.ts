@@ -27,7 +27,7 @@ interface Scene {
   /** 단 바깥의 땅. d 는 단까지의 거리다. */
   out: (x: number, y: number, wx: number, wz: number, d: number) => RGB
 }
-const scene = ({ icon, floor, mark, deck: style, bench, out }: Scene) => () => {
+export const scene = ({ icon, floor, mark, deck: style, bench, out }: Scene) => () => {
   const top: ReturnType<typeof deck> = deck({ ...style, field: branded(terrain(floor), icon, pal(...mark)) })
   const s = paint(MAP.w, MAP.h, MAP.x0, MAP.z0, (x, y, wx, wz) => {
     const d = fromDeck(wx, wz)
@@ -36,7 +36,7 @@ const scene = ({ icon, floor, mark, deck: style, bench, out }: Scene) => () => {
   benchOn(s, bench)
   return s
 }
-const at = (...xz: [number, number][]): Place[] => xz.map(([x, z]) => ({ x, z }))
+export const at = (...xz: [number, number][]): Place[] => xz.map(([x, z]) => ({ x, z }))
 /** 네 귀퉁이의 드러난 바위 */
 const CHIPS = [[-5.2, -4.8, 1.5, 1.2], [5.4, 4.6, 1.5, 1.3], [5.2, -5, 1.2, 1], [-5.4, 4.9, 1.2, 1]]
 const mix = (a: RGB, b: RGB, k: number): RGB => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]
@@ -47,7 +47,7 @@ const scatter = (x: number, y: number, cell: number) => {
   const [gx, gy] = [Math.floor(x / cell), Math.floor(y / cell)]
   return { id: hash(gx + 17, gy + 5), dx: x - gx * cell - cell / 2 - (hash(gx, gy) - 0.5) * cell * 0.5, dy: y - gy * cell - cell / 2 - (hash(gy, gx) - 0.5) * cell * 0.5 }
 }
-const isBlade = (x: number, y: number) => {
+export const isBlade = (x: number, y: number) => {
   const [gx, gy] = [Math.floor(x / 8), Math.floor(y / 8)]
   const [bx, by] = [x - gx * 8 - Math.floor(hash(gx, gy) * 5), y - gy * 8 - Math.floor(hash(gy, gx) * 5)]
   return hash(gx + 9, gy) > 0.5 && by >= 0 && by < 3 && (bx === 0 || bx === 2 || (bx === 1 && by === 2))

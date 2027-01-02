@@ -50,7 +50,10 @@ export function CreditsText() {
         에서 가져왔습니다. 그림의 권리는 Nintendo, Creatures Inc., GAME FREAK Inc.에 있습니다.
       </p>
       <p>
-        처음 고르는 둘을 뺀 트레이너 일곱의 그림은{' '}
+        트레이너 레드와 그린, 맵 태초마을은 원작의 인물과 장소를 보고 새로 그린 것입니다. 인물과 장소의 권리는 Nintendo, Creatures Inc., GAME FREAK Inc.에 있습니다.
+      </p>
+      <p>
+        상점에서 파는 트레이너 일곱의 그림은{' '}
         <a href="https://github.com/Tuxemon/Tuxemon" target="_blank" rel="noreferrer">
           Tuxemon
         </a>

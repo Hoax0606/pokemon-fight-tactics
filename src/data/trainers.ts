@@ -9,12 +9,16 @@ export const TRAINERS = [
   { id: 'cooldude', name: '선글라스' },
   { id: 'florist', name: '꽃집 주인' },
   { id: 'beachcomber', name: '바닷가 소년' },
+  { id: 'red', name: '레드' },
+  { id: 'green', name: '그린' },
 ] as const
 export type TrainerId = (typeof TRAINERS)[number]['id']
 
 /** 가입할 때 고르는 둘. 나머지는 상점에서 팔고, AI 도 쓴다. */
 export const STARTERS: readonly TrainerId[] = ['boy', 'girl']
-const OTHERS = TRAINERS.map((t) => t.id).filter((id) => !STARTERS.includes(id))
+/** 시즌 패스와 패스 상점에서만 얻는 둘. AI 는 쓰지 않는다. */
+export const SEASON_TRAINERS: readonly TrainerId[] = ['red', 'green']
+const OTHERS = TRAINERS.map((t) => t.id).filter((id) => !STARTERS.includes(id) && !SEASON_TRAINERS.includes(id))
 
 /** 아직 고르지 않았거나 저장된 값이 이상하면 null */
 export const checkTrainer = (saved: unknown): TrainerId | null => TRAINERS.find((t) => t.id === saved)?.id ?? null

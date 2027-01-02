@@ -114,7 +114,7 @@ test('1,000 XP마다 한 단계이고 60단계 뒤로는 보너스를 센다', (
 test('단계마다 보상의 종류가 있다', () => {
   const all = Array.from({ length: PASS.levels }, (_, i) => rewardAt(i + 1))
   expect(all.slice(0, 10)).toEqual(['scale', 'face:raichu-2', 'dust', 'scale', 'title:sprout', 'dust', 'face:sylveon-1', 'scale', 'dust', 'shiny:charizard'])
-  expect([15, 20, 25, 30, 40, 50, 55, 60].map(rewardAt)).toEqual(['statue:sylveon-1', 'trainer:stargazer', 'title:streak', 'shiny:blastoise', 'map:starfest', 'shiny:venusaur', 'statue:dragonite-1', 'shiny:mimikyu'])
+  expect([15, 20, 25, 30, 40, 50, 55, 60].map(rewardAt)).toEqual(['statue:sylveon-1', 'trainer:red', 'title:streak', 'shiny:blastoise', 'map:pallet', 'shiny:venusaur', 'statue:dragonite-1', 'shiny:mimikyu'])
   expect([61, 62, 200].map(rewardAt)).toEqual(['scale', 'scale', 'scale'])
   const count = (r: string) => all.filter((x) => x.split(':')[0] === r).length
   expect(['scale', 'dust', 'face', 'title', 'statue', 'trainer', 'map', 'shiny'].map(count)).toEqual([18, 18, 12, 3, 3, 1, 1, 4])

@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { GOODS } from '../data/shop'
 import { MAPS } from '../board/maps'
-import { STARTERS, TRAINERS } from '../data/trainers'
+import { SEASON_TRAINERS, STARTERS, TRAINERS } from '../data/trainers'
 import { newTally } from '../game/tally'
 import { PASS, rewardAt } from '../data/pass'
 import { NO_PASS } from './pass'
@@ -39,7 +39,7 @@ test('망가진 저장값은 처음부터이고, 모르는 물건과 칸은 남�
 })
 
 test('파는 것은 기본 둘을 뺀 트레이너 일곱이다', () => {
-  expect(GOODS.filter((g) => g.kind === 'trainer' && g.pay === 'dust').map((g) => g.id)).toEqual(TRAINERS.filter((t) => !STARTERS.includes(t.id)).map((t) => `trainer:${t.id}`))
+  expect(GOODS.filter((g) => g.kind === 'trainer' && g.pay === 'dust').map((g) => g.id)).toEqual(TRAINERS.filter((t) => ![...STARTERS, ...SEASON_TRAINERS].includes(t.id)).map((t) => `trainer:${t.id}`))
   expect(new Set(GOODS.map((g) => g.id)).size).toBe(GOODS.length)
   for (const g of GOODS) if (g.kind === 'map' && g.pay === 'dust') expect(Object.keys(MAPS)).toContain(g.id.slice(4))
 })
@@ -118,10 +118,10 @@ test('하트비늘과 별의모래는 서로 섞이지 않는다', () => {
   expect(buy(rich(9999), NO_PASS, 'face:mimikyu-1')).toBeNull()
 })
 
-test('패스 상점에서 파는 것은 열네 가지이고 모두 사면 630이다', () => {
+test('패스 상점에서 파는 것은 열다섯 가지이고 모두 사면 730이다', () => {
   const sold = GOODS.filter((g) => g.pay === 'scale')
   expect(['face', 'title', 'statue', 'shiny'].map((k) => sold.filter((g) => g.kind === k).length)).toEqual([6, 3, 2, 3])
-  expect(sold.reduce((sum, g) => sum + g.price, 0)).toBe(630)
+  expect(sold.reduce((sum, g) => sum + g.price, 0)).toBe(730)
 })
 
 test('패스에서 받는 것은 모두 이름이 있고 살 수 없다', () => {
