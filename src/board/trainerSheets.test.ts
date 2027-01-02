@@ -12,7 +12,7 @@ const sizeOf = (url: string) => {
   return [at(16), at(20)]
 }
 
-test('트레이너 아홉의 그림이 모두 같은 크기다', () => {
+test('트레이너 열하나의 그림이 모두 같은 크기다', () => {
   for (const { id } of TRAINERS) {
     expect(sizeOf(SHEETS[`../assets/trainers/${id}.png`]), id).toEqual([TRAINER.w * POSES, TRAINER.h * FACINGS])
     expect(sizeOf(FACES[`../assets/trainer-faces/${id}.png`]), id).toEqual([40, 40])
