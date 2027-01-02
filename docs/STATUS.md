@@ -37,7 +37,7 @@
 - 야생 라운드의 구체: 쓰러지는 순간 떨어지고 트레이너가 걸어가 닿으면 열린다. 포켓몬과 아이템은 바로 들어오고 금화는 흩어져 또 걸어가 줍는다. 줍지 않은 것은 언제까지나 남는다 (`src/game/orbs.ts`, `src/data/orbs.ts`, `src/board/Orbs.tsx`, `src/ui/Loot.tsx`)
 - 포켓몬마다 다른 일반 공격 63개 (`src/board/attackScenes.ts`), 시너지 효과의 전용 그림 (`src/board/synergyScenes.ts`)
 - 시즌 정보 사이트 (`/info/`, `src/site`): 포켓몬 63마리의 기술과 능력치, 시너지, 아이템 조합, 그림 제작자. 게임의 데이터를 그대로 쓰므로 수치를 바꾸면 함께 바뀐다. 게임과 서로 잇는 단추와 패스 화면은 아직 없다
-- 울음소리: 포켓몬을 고르거나 사면 운다. 시즌 1의 130가지 모습에 모두 있고 야생 포켓몬에는 없다 (`src/sound.ts`, `src/assets/cries`. 크기를 고르게 맞추는 값은 `gain.json`). Safari는 18.4부터 들린다 [추정]
+- 울음소리: 포켓몬을 고르거나 사면 운다. 시즌 1의 130가지 모습과 야생 8마리에 모두 있다 (`src/sound.ts`, `src/assets/cries`. 크기를 고르게 맞추는 값은 `gain.json`). Safari는 18.4부터 들린다 [추정]
 - 재료 8, 완성품 36과 저마다의 효과, 아이콘 (`src/data/items.ts`, `src/game/battle/itemEffects.ts`). 설계는 `docs/specs/2026-12-27-items-design.md`
 
 ## 다음 할 일

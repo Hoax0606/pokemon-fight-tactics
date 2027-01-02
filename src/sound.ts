@@ -12,8 +12,7 @@ export const CRIES: Record<string, { url: string; gain: number }> = Object.fromE
   }),
 )
 
-/** 야생 포켓몬은 울음소리가 없다. */
-export const cryOf = (defId: string, star: Star): { url: string; gain: number } | undefined => CRIES[unitDef(defId).dex[star - 1]]
+export const cryOf = (defId: string, star: Star) => CRIES[unitDef(defId).dex[star - 1]]
 
 /** 산 뒤의 모습. 합쳐져 진화했으면 진화한 모습이다. */
 export const boughtStar = (before: Unit[], after: Unit[], defId: string): Star =>
@@ -25,7 +24,7 @@ let last: HTMLAudioElement | undefined
 export function playCry(defId: string, star: Star, volume: number): void {
   last?.pause()
   const cry = cryOf(defId, star)
-  if (!cry || !volume) return
+  if (!volume) return
   last = new Audio(cry.url)
   last.volume = (volume / 100) * cry.gain
   // 소리를 못 내도 게임은 이어져야 한다.
